@@ -20,6 +20,7 @@
     "ffmpeg:build:mac": "bash scripts/buildFfmpegMac.sh"
   },
   "dependencies": {
+    "koffi": "3.3.8",
     "zod": "4.6.7"
   },
   "devDependencies": {

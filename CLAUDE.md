@@ -8,7 +8,7 @@ weak uploads and network drops. Beamline reuses that engine and builds a creator
 around it.
 
 **Status (2026-11-22):** project set up. The engine's modules are ported with their tests
-(`src/engine/`, 75 tests passing); the Electron helpers and the hardware encoder are ported
+(`src/engine/`, 82 tests passing); the Electron helpers and the hardware encoder are ported
 (`src/electron/`, `src/renderer/encoder/`); ffmpeg build scripts and binaries are in place. **Not
 built yet:** the Electron app, the session controller, scenes/sources, the UI. Next steps are in
 `docs/roadmap.md`.
@@ -55,14 +55,18 @@ ffmpeg binaries for mac-arm64, mac-x64 and win-x64 were copied from Lampstand in
 
 ```
 src/engine/            the streaming engine (pure Node) — ported from Lampstand main/stream + core
-src/electron/          main-process helpers that need Electron (textureRelay)
+src/engine/ndi/        NDI sender: runtime discovery + worker (koffi, NDI Tools' runtime)
+src/electron/          main-process helpers that need Electron: textureRelay, secretStore
+                       (safeStorage), atomic (crash-safe JSON writes)
+src/electron/preload/  preload helpers: gpuFrames (shared texture → VideoFrame), listen
 src/renderer/encoder/  the GPU pipeline's encoder (WebCodecs, in a worker) + the PCM audio tap
 scripts/               buildFfmpegMac.sh, prepareFfmpeg.mjs, throttle.py (slow-uplink relay for tests)
 resources/ffmpeg/      platform ffmpeg binaries (gitignored) + README
 docs/engine.md         how the engine works, measurements, and why
 docs/roadmap.md        what to build next
-reference/lampstand/   Lampstand's controller, stream window, stream page and e2e harnesses —
-                       NOT compiled/linted; read and port from it
+reference/lampstand/   Lampstand code to port from (controller, stream window/page, preloads, IPC,
+                       Live console UI, mixer, switcher, NDI controller, hardening, packaging,
+                       e2e harnesses) — NOT compiled/linted; see its README.md
 ```
 
 ## Engine modules (`src/engine/`)
@@ -87,7 +91,16 @@ reference/lampstand/   Lampstand's controller, stream window, stream page and e2
 | `performance.ts` | Light/Balanced/Quality/Custom profiles; Auto from the machine | `resolvePerformance`, `autoMode`, `performanceProfile`, `streamSize` |
 | `logger.ts` | Logger interface + a console logger that redacts keys | `Logger`, `consoleLogger` |
 
-Electron side: `src/electron/textureRelay.ts` (`TextureRelay`, `sharedTexturesAvailable`) imports
+NDI (`src/engine/ndi/`): `ndiRuntime.ts` (`findNdiRuntime`: `BEAMLINE_NDI_LIB`, then NDI Tools'
+install places; Beamline never ships the runtime) and `ndiWorker.ts` (a worker thread that loads it
+with koffi and sends BGRA video + planar float audio). The controller that feeds it is in
+`reference/lampstand/main/ndiController.ts`; macOS needs `disable-library-validation` to load it.
+
+Electron side: `src/electron/secretStore.ts` (`SecretStore`: stream keys encrypted with
+`safeStorage`; `set`, `get` for main only, `has`, `delete`, `names`) on `src/electron/atomic.ts`
+(`writeJsonAtomic`, `readJson`, `cleanupTempFiles`). `src/electron/preload/gpuFrames.ts`
+(`receiveGpuFrames`: the page's side of the shared-texture hand-off) and `listen.ts` (subscribe
+without exposing the IPC event). `src/electron/textureRelay.ts` (`TextureRelay`, `sharedTexturesAvailable`) imports
 each offscreen paint's shared texture and sends it to the encoding page and preview windows
 (one in flight at a time; newest wins). Renderer side: `src/renderer/encoder/encoder.ts`
 (`StreamEncoder`, talks over an `EncoderChannel`), `encoder.worker.ts` (frame clock + WebCodecs
@@ -180,6 +193,10 @@ restarted.
 - **Windows**: ffmpeg 9.0.2 (Gyan's build) pinned in `prepareFfmpeg.mjs`; every hardware encoder
   is listed whatever the GPU, hence `probeEncoders`. WebCodecs hardware H.264 goes through Media
   Foundation; `isConfigSupported` decides GPU vs CPU.
+- **`ELECTRON_RUN_AS_NODE`** is set in this machine's shell (from the editor): Electron then runs
+  as plain Node. Launch the app and Playwright with `env -u ELECTRON_RUN_AS_NODE …`.
+- **pnpm build scripts** are allow-listed in `pnpm-workspace.yaml` (Electron's download yes;
+  koffi no — it ships prebuilt binaries). A new native dependency needs an entry there.
 - **Tests that open listeners** (local RTMP server, proxies) are blocked by Claude Code's Bash
   sandbox: run those suites with the sandbox disabled.
 - **Licensing**: ffmpeg is a separate program. Builds with x264 are GPL (v3 for the Mac build,

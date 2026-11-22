@@ -2,5 +2,6 @@
   "//": "The engine (plain Node) and the Electron main-process helpers.",
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "types": ["node"] },
-  "include": ["src/engine", "src/electron", "vitest.config.ts"]
+  "include": ["src/engine", "src/electron", "vitest.config.ts"],
+  "exclude": ["src/electron/preload"]
 }

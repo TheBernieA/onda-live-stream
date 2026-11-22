@@ -129,6 +129,13 @@ export interface StreamStatus {
   pipeline: 'gpu' | 'cpu';
 }
 
+/** A picture on the GPU as a page receives it (a WebCodecs VideoFrame; close it when done). */
+export interface GpuFrame {
+  readonly displayWidth: number;
+  readonly displayHeight: number;
+  close(): void;
+}
+
 /** What the encoding page is asked to encode. */
 export interface EncodeConfig {
   width: number;
@@ -155,7 +162,7 @@ export type EncoderReport =
  */
 export interface EncoderChannel {
   /** Each new picture, as a frame on the GPU (a WebCodecs VideoFrame; close it when done). */
-  onFrame(cb: (frame: unknown) => void): void;
+  onFrame(cb: (frame: GpuFrame) => void): void;
   /** Start encoding, change the bitrate on the fly, ask for a keyframe, or stop (null). */
   onEncode(
     cb: (cmd: EncodeConfig | { keyframe: true } | { bitrate: number } | null) => void,
