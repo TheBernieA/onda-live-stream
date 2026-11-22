@@ -1,0 +1,6 @@
+{
+  "//": "Renderer code (the encoding page and its worker): browser APIs, no Node.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"] },
+  "include": ["src/renderer", "src/engine/types.ts", "src/engine/frameClock.ts"]
+}

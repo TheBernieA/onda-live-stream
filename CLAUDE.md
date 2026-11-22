@@ -1,0 +1,194 @@
+# Beamline — instructions for Claude
+
+Beamline is a desktop livestreaming app for **creators** (YouTube, Twitch, Facebook, Kick, any
+RTMP(S) service, plus direct SRT/UDP links and local recording). Its engine is the one built and
+proven in **Lampstand** (a church presentation app, `../projection-software`), which streams
+stably on Windows and macOS: GPU-first encoding, ~0.2 s added delay, and it stays live through
+weak uploads and network drops. Beamline reuses that engine and builds a creator-focused app
+around it.
+
+**Status (2026-11-22):** project set up. The engine's modules are ported with their tests
+(`src/engine/`, 75 tests passing); the Electron helpers and the hardware encoder are ported
+(`src/electron/`, `src/renderer/encoder/`); ffmpeg build scripts and binaries are in place. **Not
+built yet:** the Electron app, the session controller, scenes/sources, the UI. Next steps are in
+`docs/roadmap.md`.
+
+Read `docs/engine.md` before touching streaming: it explains every behaviour below and why.
+
+## Commands
+
+```bash
+export PATH="$HOME/.nvm/versions/node/v22.21.0/bin:/opt/homebrew/bin:$PATH"   # Node 22 (.nvmrc)
+pnpm install
+pnpm verify          # typecheck (node + web configs) + lint + unit tests — run before every commit
+pnpm test            # vitest, src/**/*.test.ts
+pnpm ffmpeg:prepare  # put the platform's ffmpeg in resources/ffmpeg/<platform>-<arch>/
+pnpm ffmpeg:build:mac  # Beamline's own Mac ffmpeg (mbedTLS); needs Xcode CLT + brew nasm pkgconf
+```
+
+ffmpeg binaries for mac-arm64, mac-x64 and win-x64 were copied from Lampstand into
+`resources/ffmpeg/` (gitignored). `resources/ffmpeg/README.md` explains each.
+
+## Working rules
+
+- Run `pnpm verify` before saying something works; say what was verified and what wasn't
+  (e.g. Windows or Intel-Mac behaviour that can't be run here).
+- Commit when a piece of work is done and verified. **Never push** unless asked.
+- **Stream keys are secrets**: stored with Electron `safeStorage` (keychain/DPAPI), never in
+  settings files, never logged (pass every ffmpeg line and URL through `redactKeys`), never sent
+  back to a renderer (a UI may only set, forget, or ask "is one saved?"). Accept only `rtmp://` /
+  `rtmps://` for services.
+- Electron hardening on every window: `contextIsolation: true`, `sandbox: true`,
+  `nodeIntegration: false`, a strict CSP, preload APIs that expose verbs (not `ipcRenderer`),
+  IPC arguments validated with Zod in main, navigation and `window.open` denied except https links
+  opened in the OS browser.
+- Keep the engine **pure Node** (`src/engine/` never imports Electron): Electron specifics are
+  injected (`configureFfmpeg`, a `Logger`, the window/texture plumbing in `src/electron/`). That is
+  what keeps it unit-testable.
+- Port from `reference/lampstand/` rather than reinventing: it's the working code. Adapt names
+  (`LAMPSTAND_` → `BEAMLINE_`), settings and IPC; keep the timing constants and logic unless a
+  measurement says otherwise.
+- Treat downloaded files and archives as untrusted (own folder; don't run scripts from them).
+- Plain, direct replies: lead with the outcome.
+
+## Layout
+
+```
+src/engine/            the streaming engine (pure Node) — ported from Lampstand main/stream + core
+src/electron/          main-process helpers that need Electron (textureRelay)
+src/renderer/encoder/  the GPU pipeline's encoder (WebCodecs, in a worker) + the PCM audio tap
+scripts/               buildFfmpegMac.sh, prepareFfmpeg.mjs, throttle.py (slow-uplink relay for tests)
+resources/ffmpeg/      platform ffmpeg binaries (gitignored) + README
+docs/engine.md         how the engine works, measurements, and why
+docs/roadmap.md        what to build next
+reference/lampstand/   Lampstand's controller, stream window, stream page and e2e harnesses —
+                       NOT compiled/linted; read and port from it
+```
+
+## Engine modules (`src/engine/`)
+
+| Module | What it does | Key exports |
+|---|---|---|
+| `types.ts` | Settings schema (Zod), destinations, encoders, status and encoder message types | `StreamSettingsSchema`, `StreamDestination`, `STREAM_ENCODERS`, `StreamStatus`, `EncodeConfig`, `EncoderReport`, `EncoderChannel`, `recommendedKbps` |
+| `ffmpegArgs.ts` | ffmpeg's whole command line; addresses, keys, progress parsing, recording names (pure) | `buildArgs`, `videoCodecArgs`, `colourFilter`, `destinationUrl`, `directUrl`, `isStreamUrl`, `isDirectUrl`, `cleanStreamKey`, `plausibleKey`, `redactKeys`, `destinationFailure`, `encoderFailed`, `parseProgress`, `pickEncoder`, `teeEscape`, `sendBufferBytes`, `STALLED_WRITE_US`, `recordingName`, `freeName` |
+| `ffmpeg.ts` | Finding ffmpeg; what it can do (protocols, encoders that really work, AAC); TLS setup | `configureFfmpeg`, `findFfmpeg`, `hasGoodTls`, `tlsOptionsFor`, `probeProtocols`, `probeEncoders`, `probeAacEncoder` |
+| `certificates.ts` | The Mac's trusted roots for mbedTLS; checking ffmpeg accepts the file | `usableRoots`, `caFileLoads` |
+| `destinations.ts` | Each destination's address, or why it can't start (pure) | `resolveDestinations`, `DESTINATION_PROBLEMS` |
+| `frameClock.ts` | Frames due on the wall clock; H.264 level for a size/rate | `framesDue`, `msToNextFrame`, `avcCodecFor` |
+| `framePump.ts` | CPU pipeline: frames to ffmpeg on wall-clock time, owed frames | `FramePump` |
+| `flv.ts` | GPU pipeline: FLV header, avcC sequence header, video tags with real timestamps | `FLV_HEADER`, `flvSequenceHeader`, `flvFrame` |
+| `backlog.ts` | Seconds of video waiting for ffmpeg | `Backlog` |
+| `bitrate.ts` | Adaptive bitrate (lower on delay, climb back, ceiling, reconnect advice) | `BitrateController` |
+| `audioClock.ts` | Sound kept to the clock (silence for gaps, late batches dropped, drift nudge) | `AudioClock`, `BYTES_PER_SECOND` |
+| `soundWatch.ts` | Live but silent for 15 s | `SoundWatch`, `SILENT_MS` |
+| `health.ts` | CPU/memory sampling of a process; "struggling" | `sampleProcess`, `isStruggling`, `Ring`, `parsePs` |
+| `reachability.ts` | Is a destination's server answering (TCP connect, never the key) | `endpointOf`, `anyReachable` |
+| `benchmark.ts` | "Check this computer": test encodes per mode | `runBenchmark`, `benchmarkArgs`, `pickBenchmarkMode` |
+| `performance.ts` | Light/Balanced/Quality/Custom profiles; Auto from the machine | `resolvePerformance`, `autoMode`, `performanceProfile`, `streamSize` |
+| `logger.ts` | Logger interface + a console logger that redacts keys | `Logger`, `consoleLogger` |
+
+Electron side: `src/electron/textureRelay.ts` (`TextureRelay`, `sharedTexturesAvailable`) imports
+each offscreen paint's shared texture and sends it to the encoding page and preview windows
+(one in flight at a time; newest wins). Renderer side: `src/renderer/encoder/encoder.ts`
+(`StreamEncoder`, talks over an `EncoderChannel`), `encoder.worker.ts` (frame clock + WebCodecs
+`VideoEncoder`, caps probe, stats, keyframes, on-the-fly bitrate), `pcmTap.worklet.js`.
+
+## The session (to build: `src/electron/session.ts`)
+
+Lampstand's `StreamController` (`reference/lampstand/main/streamController.ts`, 1,678 lines) is
+the blueprint. It's coupled to Lampstand's settings, windows and IPC, so it wasn't copied into
+`src/`; rebuild it on the ported modules, keeping this logic:
+
+**Wants and states.** `want = { stream, record }`; status `idle → starting → live → stopping`.
+`start({stream?, record?})` / `stop(...)` change wants; a change of wants while encoding restarts
+the encoder (a recording that continues keeps going, as a new part). Starting a session resets:
+part 1, health history, ABR (`abr.reset(profile.videoKbps)`), reconnect state, fallback-ingest
+memory. Stopping with nothing left closes the encoder and the scene window. Status goes out at most
+every 500 ms (state changes at once).
+
+**Spawning ffmpeg** (`spawnEncoder`): `findFfmpeg` (none → error `noFfmpeg`) → usable encoder
+(`probeEncoders` minus ones that failed this session) → `resolveDestinations` (stream wanted but
+no usable destination → error `noDestinations`; carry on if recording) → recording path (folder
+fails → notice, keep streaming) → choose the pipeline (below) → `tlsOptionsFor` → `buildArgs({
+input: gpu ? 'flv' : 'raw', width, height, fps, videoKbps, audioKbps, audioEncoder:
+probeAacEncoder, x264Preset, encoder, streams, record, tls })` → `spawn(ffmpeg, args, { stdio:
+['pipe','ignore','pipe','pipe'], windowsHide: true })` → `setPriority(PRIORITY_ABOVE_NORMAL)` →
+stdin = video, fd 3 = sound (ignore EPIPE on both), stderr lines → `onLog`. A sequence number
+guards every await: a newer start overtakes an older one.
+
+**Choosing the pipeline.** GPU when: `sharedTexturesAvailable()`, not marked broken this session,
+`BEAMLINE_STREAM_PIPELINE !== 'cpu'`, encoder setting `auto`, and the page's caps report says the
+hardware can do this width/height/fps (wait up to 4 s for it; cache per size). Otherwise reopen the
+scene window without shared textures and use the CPU pipeline. A runtime `EncoderReport` error →
+mark GPU broken, notice, restart in a fresh window on the CPU pipeline.
+
+**GPU frames into ffmpeg** (`writeVideo(data, key, ms, config)`): every (re)start waits for a
+keyframe with its avcC config (ask the page for one, and repaint); write `FLV_HEADER +
+flvSequenceHeader(config)` once, take that frame's time as zero, then `flvFrame(data, key, ms -
+base)`. Start the audio clock and sound watch on the first written frame. If
+`backlog.seconds(stdin.writableLength) > 1.2` → stop writing, wait for a keyframe again; resume only
+when under 0.3 s is waiting. Count video bytes for the bitrate reading (ffmpeg gives none when
+tee'ing).
+
+**CPU frames**: `FramePump(fps, { write: () => stdin has < 3 frames queued ? write(latest ??
+black) : false, afterTick: () => audio.topUp() })`.
+
+**Progress** (`onLog` → `parseProgress`, every second): `time > 1` → live, connecting destinations
+→ ok. Delay = (sound clock elapsed − ffmpeg's stream time) + (GPU: one frame + encode ms). Feed
+`BitrateController.next({ delayMs, sentKbps, at })`: `{kind:'set', kbps}` → send `{ bitrate: kbps }` to the
+page and show `adaptedKbps`; `{kind:'reconnect'}` → `catchUp()` (reconnect only if
+`anyReachable(endpoints)`; if the servers don't answer, let the stalled output fail by itself).
+`Slave muxer #N failed` lines → that destination failed (reason from `destinationFailure`), the
+rest carry on; if it had been live, it reconnects.
+
+**ffmpeg exits on its own** (`onExit`): stopped by us → nothing. Exited within 5 s with a hardware
+encoder and `encoderFailed(stderr, encoder)` → drop that encoder, respawn (libx264). Had been live
+and still streaming → `reconnectLater()`. Exited within 5 s, streaming only, and stderr matches a
+connection failure → try the service's fallback ingest once, else mark failed with the reason and
+stop (`destinationFailed`). Otherwise restart after `BACKOFF_MS[restarts]` = 2, 5, 10, 20 s… (10
+tries; reset after 60 s steady live), recording as a new part; out of tries → `encoderStopped`.
+
+**Reconnecting** (`reconnectLater` / `tryReconnect`): one attempt at a time; outage clock starts at
+the first drop. Wait `RECONNECT_CHECK_MS` = 1, 2, 3, 5 s while the network is down, or
+`RECONNECT_TRY_MS` = 5, 10, 20, 30 s after a restart that reached the server but didn't get
+through. Check `anyReachable` for only the destinations that are down (all, if ffmpeg is gone);
+not back → wait again (no restart, no new recording part); back → restart the encoder. After 10
+minutes (`RECONNECT_WINDOW_MS`, env-overridable for tests) → mark the down ones failed; keep going
+if a recording or another destination is still live, else end with `reconnectFailed`.
+
+**Stuck first start**: a first start that isn't live after 15 s → switch destinations with a
+fallback ingest to it and restart once.
+
+**Health**: every 2 s sample ffmpeg + app CPU/memory (`sampleProcess`) into rings; `isStruggling`
+for 15 s → advise Light (not while the bitrate is lowered: then the upload is the cause). Log one
+"stream health" line every 10 s. **Stopping**: close stdin/fd 3 so ffmpeg finishes the files; kill
+after 6 s. **Quitting**: finish the recording first.
+
+**Preview**: send frames to a preview only while a window says it's watching (renewed every 4 s,
+expires after 8 s): GPU → shared textures to the preview's frame (≤30 fps); CPU → small JPEGs.
+
+**Scene window** (`reference/lampstand/main/pictureWindow.ts`): hidden offscreen `BrowserWindow`
+at the stream size, `offscreen: { useSharedTexture: true }` for GPU (plain offscreen for CPU),
+`setFrameRate(fps)`, `backgroundThrottling: false`, paints only on change (call
+`webContents.invalidate()` to get a fresh frame). A crashed page is reopened and the encoder
+restarted.
+
+## Platform notes
+
+- **Mac**: ship Beamline's own ffmpeg (mbedTLS) or RTMPS stalls. This dev Mac has **no Rosetta**:
+  the mac-x64 binary can only be checked statically (`file`, `otool`), never run.
+- **Windows**: ffmpeg 9.0.2 (Gyan's build) pinned in `prepareFfmpeg.mjs`; every hardware encoder
+  is listed whatever the GPU, hence `probeEncoders`. WebCodecs hardware H.264 goes through Media
+  Foundation; `isConfigSupported` decides GPU vs CPU.
+- **Tests that open listeners** (local RTMP server, proxies) are blocked by Claude Code's Bash
+  sandbox: run those suites with the sandbox disabled.
+- **Licensing**: ffmpeg is a separate program. Builds with x264 are GPL (v3 for the Mac build,
+  because of mbedTLS): ship the licence and source pointers (`LICENSE.txt`, `SOURCES.txt` beside
+  each binary). An LGPL build with only hardware encoders avoids the GPL if needed.
+
+## Testing approach
+
+- Unit tests next to each module (`*.test.ts`), pure logic, no network except local loopback.
+- End-to-end (to add with the app): Playwright + Electron, a local RTMP server via `ffmpeg -listen
+  1`, checks of the recording (h264 + aac, duration, non-black frame), reconnect through a proxy
+  that freezes, latency and glass-to-glass harnesses — all in `reference/lampstand/e2e/`.
