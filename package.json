@@ -1,5 +1,5 @@
 {
-  "name": "beamline",
+  "name": "onda",
   "version": "0.1.0",
   "private": true,
   "description": "Livestreaming for creators: a GPU-first, stay-live streaming engine (ported from Lampstand).",

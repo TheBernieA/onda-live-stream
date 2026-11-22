@@ -103,7 +103,7 @@ build() { # arm64 | x64
   chmod 755 "$out/ffmpeg"
   cp "$work/ffmpeg-$FFMPEG_VERSION/COPYING.GPLv3" "$out/LICENSE.txt"
   cat >"$out/SOURCES.txt" <<EOF
-This ffmpeg was built by Beamline (scripts/buildFfmpegMac.sh) from these
+This ffmpeg was built by Onda (scripts/buildFfmpegMac.sh) from these
 unmodified sources, and is licensed under the GNU GPL version 3 (see LICENSE.txt).
 
 ffmpeg $FFMPEG_VERSION   https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz

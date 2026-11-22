@@ -21,7 +21,7 @@ describe('NDI runtime', () => {
     // An explicit path wins.
     expect(
       findNdiRuntime(
-        { BEAMLINE_NDI_LIB: '/x/libndi.so' },
+        { ONDA_NDI_LIB: '/x/libndi.so' },
         'linux',
         () => true,
         () => [],

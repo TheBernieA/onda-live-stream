@@ -1,6 +1,6 @@
 # The streaming engine
 
-How Beamline gets a picture and sound from the computer to YouTube, Twitch, Facebook, any RTMP(S)
+How Onda gets a picture and sound from the computer to YouTube, Twitch, Facebook, any RTMP(S)
 service, a direct SRT/UDP receiver and a recording file, and stays live while doing it. This is
 the design proven in Lampstand (stable on Windows and macOS, measured below); the code in
 `src/engine/` is ported from it unchanged except for names and Electron paths. Lampstand's own
@@ -45,7 +45,7 @@ it to ffmpeg, which only packages it (`-c:v copy`). Nothing is copied to the CPU
   encoder warm-up never shifts the sync.
 - Used when `sharedTexture` exists, the page reports hardware support for the size and rate
   (`VideoEncoder.isConfigSupported`), the encoder setting is Automatic, and
-  `BEAMLINE_STREAM_PIPELINE` isn't `cpu`. If the hardware encoder fails mid-stream, the session
+  `ONDA_STREAM_PIPELINE` isn't `cpu`. If the hardware encoder fails mid-stream, the session
   continues on the CPU pipeline (the recording continues as part 2).
 
 **CPU (fallback).** Main reads each painted frame into memory (one BGRA buffer, the only frame
@@ -155,7 +155,7 @@ RTMP(S) output gets `rw_timeout` 5 s (`STALLED_WRITE_US`) and a send buffer of ~
 ## Secure streaming (RTMPS) on the Mac
 
 `ffmpeg-static`'s Mac builds have no TLS library, so ffmpeg falls back on Apple's SecureTransport,
-whose RTMPS uploads **stall after a few frames**. Beamline's Mac ffmpeg (`scripts/buildFfmpegMac.sh`,
+whose RTMPS uploads **stall after a few frames**. Onda's Mac ffmpeg (`scripts/buildFfmpegMac.sh`,
 ffmpeg 9.0.2 + mbedTLS 3.6.8 + x264, GPL v3) fixes that. mbedTLS has no trust store: the app writes
 the Mac's trusted roots (system + admin-added) to a file, keeping only the kinds mbedTLS reads
 (`usableRoots`: one unreadable cert makes ffmpeg refuse the whole file), checks offline that ffmpeg
@@ -163,7 +163,7 @@ accepts it (`caFileLoads`: a local listener that hangs up), and passes it as `ca
 (`tlsOptionsFor`). Failing that, it streams without checking certificates rather than not at all.
 Windows uses ffmpeg 9.0.2 (Gyan's build; Schannel TLS works).
 
-ffmpeg is found in this order (`findFfmpeg`): `BEAMLINE_FFMPEG`; the shipped copy
+ffmpeg is found in this order (`findFfmpeg`): `ONDA_FFMPEG`; the shipped copy
 (`configureFfmpeg({ shippedDir })`, from the source `resources/ffmpeg/<platform>-<arch>`); system
 installs (Homebrew, /usr/local, PATH); `ffmpeg-static` — preferring one that can stream securely
 (`hasGoodTls`).

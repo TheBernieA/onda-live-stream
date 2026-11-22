@@ -41,14 +41,14 @@ export class Ring {
 export interface HealthSample {
   /** ffmpeg's speed (1 = keeping up). */
   speed: number;
-  /** Frames sent and dropped by Beamline since the last sample. */
+  /** Frames sent and dropped by Onda since the last sample. */
   sent: number;
   dropped: number;
 }
 
 /**
  * Is this computer struggling? Yes when, over the last 15 s (8 samples), the encoder has been
- * slower than real time, or Beamline has had to drop more than 2% of frames.
+ * slower than real time, or Onda has had to drop more than 2% of frames.
  */
 export function isStruggling(samples: readonly HealthSample[], window = 8): boolean {
   if (samples.length < window) return false;

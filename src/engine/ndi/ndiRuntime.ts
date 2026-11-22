@@ -2,10 +2,10 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * Where the NDI runtime is, in order: BEAMLINE_NDI_LIB; the NDI SDK or NDI Tools install
+ * Where the NDI runtime is, in order: ONDA_NDI_LIB; the NDI SDK or NDI Tools install
  * (macOS: /Library/NDI SDK for Apple, /usr/local/lib; Windows: the NDI_RUNTIME_DIR_V6/V5
- * folder; Linux: /usr/lib, /usr/local/lib). Beamline never ships it: people install NDI Tools
- * (free) and Beamline uses it. Null: NDI is off.
+ * folder; Linux: /usr/lib, /usr/local/lib). Onda never ships it: people install NDI Tools
+ * (free) and Onda uses it. Null: NDI is off.
  */
 export function findNdiRuntime(
   env: NodeJS.ProcessEnv = process.env,
@@ -20,7 +20,7 @@ export function findNdiRuntime(
   },
 ): string | null {
   const candidates: string[] = [];
-  if (env.BEAMLINE_NDI_LIB) candidates.push(env.BEAMLINE_NDI_LIB);
+  if (env.ONDA_NDI_LIB) candidates.push(env.ONDA_NDI_LIB);
   if (platform === 'darwin') {
     candidates.push(
       '/Library/NDI SDK for Apple/lib/macOS/libndi.dylib',

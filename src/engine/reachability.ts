@@ -1,7 +1,7 @@
 import { connect } from 'node:net';
 
 /**
- * Is the network back? While a stream is reconnecting after a drop, Beamline checks that a
+ * Is the network back? While a stream is reconnecting after a drop, Onda checks that a
  * destination's server answers before starting the encoder again, so an outage doesn't churn
  * through restarts (or split a recording into a part per attempt).
  */

@@ -1,5 +1,5 @@
 /**
- * Beamline's streaming engine: ported from Lampstand's livestream (stable on Windows and macOS).
+ * Onda's streaming engine: ported from Lampstand's livestream (stable on Windows and macOS).
  * Plain Node (child_process, net, crypto): no Electron, so it's unit-tested directly. The
  * session controller that drives it is still to be written; see CLAUDE.md › "The session".
  */

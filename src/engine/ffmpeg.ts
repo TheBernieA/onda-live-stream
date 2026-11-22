@@ -99,7 +99,7 @@ function macRoots(): string | null {
 const tlsSettled = new Map<string, TlsOptions | undefined>();
 
 /**
- * How this ffmpeg checks a secure server's certificate. Beamline's Mac build uses mbedTLS,
+ * How this ffmpeg checks a secure server's certificate. Onda's Mac build uses mbedTLS,
  * which has no trust store of its own: it's given the Mac's trusted roots (kept current by
  * macOS updates), once ffmpeg is found to accept them. Failing that, it streams without
  * checking, as ffmpeg used to by default, rather than not at all. Other builds use their TLS
@@ -122,7 +122,7 @@ export async function tlsOptionsFor(ffmpeg: string): Promise<TlsOptions | undefi
 }
 
 /**
- * Where ffmpeg is: BEAMLINE_FFMPEG if set; else, of the copy shipped with the app
+ * Where ffmpeg is: ONDA_FFMPEG if set; else, of the copy shipped with the app
  * (`configureFfmpeg({ shippedDir })`; from the source, resources/ffmpeg/<platform>-<arch>), a
  * system install (Homebrew, /usr/local, PATH) and the `ffmpeg-static`
  * package (development), the first that can stream securely (see hasGoodTls), else the first
@@ -131,9 +131,9 @@ export async function tlsOptionsFor(ffmpeg: string): Promise<TlsOptions | undefi
 let found: { env: string | undefined; path: string } | null = null;
 
 export function findFfmpeg(): string | null {
-  // Found once (until BEAMLINE_FFMPEG changes); not found is looked for again next time.
-  if (found && found.env === process.env.BEAMLINE_FFMPEG) return found.path;
-  const own = process.env.BEAMLINE_FFMPEG;
+  // Found once (until ONDA_FFMPEG changes); not found is looked for again next time.
+  if (found && found.env === process.env.ONDA_FFMPEG) return found.path;
+  const own = process.env.ONDA_FFMPEG;
   const candidates: string[] = [];
   // The ffmpeg the app ships; from the source, the one a build prepared in resources/ffmpeg
   // (scripts/prepareFfmpeg.mjs), so what's tested is what ships.

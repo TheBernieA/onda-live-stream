@@ -6,7 +6,7 @@ import { cleanupTempFiles, writeJsonAtomic } from './atomic';
 
 let dir: string;
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'beamline-atomic-'));
+  dir = await mkdtemp(join(tmpdir(), 'onda-atomic-'));
 });
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true });

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { findFfmpeg, hasGoodTls, probeEncoders, probeProtocols } from './ffmpeg';
 
-// Runs the real ffmpeg (resources/ffmpeg/<platform>-<arch>, BEAMLINE_FFMPEG or a system one).
+// Runs the real ffmpeg (resources/ffmpeg/<platform>-<arch>, ONDA_FFMPEG or a system one).
 // Skipped where there is none.
 const ffmpeg = findFfmpeg();
 
-describe.skipIf(!ffmpeg)('the ffmpeg Beamline uses', () => {
+describe.skipIf(!ffmpeg)('the ffmpeg Onda uses', () => {
   it('can stream securely (a Mac build without a TLS library stalls on RTMPS)', () => {
     expect(hasGoodTls(ffmpeg!)).toBe(true);
   });

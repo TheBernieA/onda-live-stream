@@ -1,4 +1,4 @@
-# Beamline
+# Onda
 
 Livestreaming for creators, built on a streaming engine that stays live: GPU-first hardware
 encoding (about 0.2 s added delay, near-zero CPU), adaptive bitrate on weak uploads, quiet

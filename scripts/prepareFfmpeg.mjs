@@ -3,7 +3,7 @@
 //
 //   node scripts/prepareFfmpeg.mjs <mac|win> [arm64|x64]     (arch defaults to this computer's)
 //
-// Mac: Beamline's own ffmpeg build (scripts/buildFfmpegMac.sh: secure streaming through
+// Mac: Onda's own ffmpeg build (scripts/buildFfmpegMac.sh: secure streaming through
 // mbedTLS, GPU encoding), built here the first time (a few minutes) and kept for later builds.
 // Windows: a pinned release of Gyan's Windows build (the one ffmpeg.org links to), downloaded
 // once, checked against its SHA-256 and kept; on any computer, so the Windows installer made on
@@ -50,7 +50,7 @@ function secureOnMac(ffmpeg) {
     const conf = execFileSync(ffmpeg, ['-hide_banner', '-buildconf'], { encoding: 'utf8' });
     return /--enable-(openssl|gnutls|mbedtls|libtls)\b/.test(conf);
   } catch {
-    // Can't run it (the Intel build on an Apple-silicon Mac without Rosetta): Beamline's own
+    // Can't run it (the Intel build on an Apple-silicon Mac without Rosetta): Onda's own
     // build says how it was made in SOURCES.txt.
     const sources = join(dirname(ffmpeg), 'SOURCES.txt');
     return existsSync(sources) && readFileSync(sources, 'utf8').includes('--enable-mbedtls');
@@ -59,7 +59,7 @@ function secureOnMac(ffmpeg) {
 
 const WEAK_TLS = `\n⚠ ffmpeg: this Mac build can't stream securely (no OpenSSL or mbedTLS). YouTube
   will use its standard RTMP address and Facebook (secure only) won't work. To fix it, install
-  what Beamline's own build needs (xcode-select --install; brew install nasm pkgconf) and build
+  what Onda's own build needs (xcode-select --install; brew install nasm pkgconf) and build
   again: bash scripts/buildFfmpegMac.sh ${arch}\n`;
 
 /** The Windows ffmpeg: Gyan's "essentials" build of this release (GPL v3), pinned. */
@@ -144,22 +144,20 @@ if (os === 'win' && arch === 'x64') {
   console.warn('  Falling back on what else there is (an older ffmpeg).\n');
 }
 
-// An ffmpeg that streams securely (Beamline's own build, from an earlier run or placed here by
+// An ffmpeg that streams securely (Onda's own build, from an earlier run or placed here by
 // hand) is kept, not overwritten.
 if (existsSync(target) && os === 'mac' && secureOnMac(target)) {
   console.log(`ffmpeg: using the one in resources/ffmpeg/${os}-${arch}/ (streams securely)`);
   process.exit(0);
 }
 
-// Mac, on a Mac: make Beamline's own build (either Mac kind builds both).
+// Mac, on a Mac: make Onda's own build (either Mac kind builds both).
 if (os === 'mac' && here === 'mac') {
-  console.log(`ffmpeg: building Beamline's own for mac-${arch} (first time only, a few minutes)…`);
+  console.log(`ffmpeg: building Onda's own for mac-${arch} (first time only, a few minutes)…`);
   const script = join(dirname(fileURLToPath(import.meta.url)), 'buildFfmpegMac.sh');
   const built = spawnSync('bash', [script, arch], { stdio: 'inherit' });
   if (built.status === 0 && existsSync(target) && secureOnMac(target)) process.exit(0);
-  console.warn(
-    "\n⚠ ffmpeg: Beamline's own build failed (see above); falling back on ffmpeg-static.",
-  );
+  console.warn("\n⚠ ffmpeg: Onda's own build failed (see above); falling back on ffmpeg-static.");
 }
 
 if (here === os && arch === process.arch) {

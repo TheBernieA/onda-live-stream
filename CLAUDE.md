@@ -1,10 +1,10 @@
-# Beamline — instructions for Claude
+# Onda — instructions for Claude
 
-Beamline is a desktop livestreaming app for **creators** (YouTube, Twitch, Facebook, Kick, any
+Onda is a desktop livestreaming app for **creators** (YouTube, Twitch, Facebook, Kick, any
 RTMP(S) service, plus direct SRT/UDP links and local recording). Its engine is the one built and
 proven in **Lampstand** (a church presentation app, `../projection-software`), which streams
 stably on Windows and macOS: GPU-first encoding, ~0.2 s added delay, and it stays live through
-weak uploads and network drops. Beamline reuses that engine and builds a creator-focused app
+weak uploads and network drops. Onda reuses that engine and builds a creator-focused app
 around it.
 
 **Status (2026-11-22):** project set up. The engine's modules are ported with their tests
@@ -23,7 +23,7 @@ pnpm install
 pnpm verify          # typecheck (node + web configs) + lint + unit tests — run before every commit
 pnpm test            # vitest, src/**/*.test.ts
 pnpm ffmpeg:prepare  # put the platform's ffmpeg in resources/ffmpeg/<platform>-<arch>/
-pnpm ffmpeg:build:mac  # Beamline's own Mac ffmpeg (mbedTLS); needs Xcode CLT + brew nasm pkgconf
+pnpm ffmpeg:build:mac  # Onda's own Mac ffmpeg (mbedTLS); needs Xcode CLT + brew nasm pkgconf
 ```
 
 ffmpeg binaries for mac-arm64, mac-x64 and win-x64 were copied from Lampstand into
@@ -46,7 +46,7 @@ ffmpeg binaries for mac-arm64, mac-x64 and win-x64 were copied from Lampstand in
   injected (`configureFfmpeg`, a `Logger`, the window/texture plumbing in `src/electron/`). That is
   what keeps it unit-testable.
 - Port from `reference/lampstand/` rather than reinventing: it's the working code. Adapt names
-  (`LAMPSTAND_` → `BEAMLINE_`), settings and IPC; keep the timing constants and logic unless a
+  (`LAMPSTAND_` → `ONDA_`), settings and IPC; keep the timing constants and logic unless a
   measurement says otherwise.
 - Treat downloaded files and archives as untrusted (own folder; don't run scripts from them).
 - Plain, direct replies: lead with the outcome.
@@ -91,8 +91,8 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
 | `performance.ts` | Light/Balanced/Quality/Custom profiles; Auto from the machine | `resolvePerformance`, `autoMode`, `performanceProfile`, `streamSize` |
 | `logger.ts` | Logger interface + a console logger that redacts keys | `Logger`, `consoleLogger` |
 
-NDI (`src/engine/ndi/`): `ndiRuntime.ts` (`findNdiRuntime`: `BEAMLINE_NDI_LIB`, then NDI Tools'
-install places; Beamline never ships the runtime) and `ndiWorker.ts` (a worker thread that loads it
+NDI (`src/engine/ndi/`): `ndiRuntime.ts` (`findNdiRuntime`: `ONDA_NDI_LIB`, then NDI Tools'
+install places; Onda never ships the runtime) and `ndiWorker.ts` (a worker thread that loads it
 with koffi and sends BGRA video + planar float audio). The controller that feeds it is in
 `reference/lampstand/main/ndiController.ts`; macOS needs `disable-library-validation` to load it.
 
@@ -130,7 +130,7 @@ stdin = video, fd 3 = sound (ignore EPIPE on both), stderr lines → `onLog`. A 
 guards every await: a newer start overtakes an older one.
 
 **Choosing the pipeline.** GPU when: `sharedTexturesAvailable()`, not marked broken this session,
-`BEAMLINE_STREAM_PIPELINE !== 'cpu'`, encoder setting `auto`, and the page's caps report says the
+`ONDA_STREAM_PIPELINE !== 'cpu'`, encoder setting `auto`, and the page's caps report says the
 hardware can do this width/height/fps (wait up to 4 s for it; cache per size). Otherwise reopen the
 scene window without shared textures and use the CPU pipeline. A runtime `EncoderReport` error →
 mark GPU broken, notice, restart in a fresh window on the CPU pipeline.
@@ -188,7 +188,7 @@ restarted.
 
 ## Platform notes
 
-- **Mac**: ship Beamline's own ffmpeg (mbedTLS) or RTMPS stalls. This dev Mac has **no Rosetta**:
+- **Mac**: ship Onda's own ffmpeg (mbedTLS) or RTMPS stalls. This dev Mac has **no Rosetta**:
   the mac-x64 binary can only be checked statically (`file`, `otool`), never run.
 - **Windows**: ffmpeg 9.0.2 (Gyan's build) pinned in `prepareFfmpeg.mjs`; every hardware encoder
   is listed whatever the GPU, hence `probeEncoders`. WebCodecs hardware H.264 goes through Media

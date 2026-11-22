@@ -273,8 +273,8 @@ describe('progress and names', () => {
 
   it('names recordings by date, with parts after a restart', () => {
     const at = new Date(2026, 10, 16, 9, 5);
-    expect(recordingName(at)).toBe('Beamline 2026-11-16 09-05.mp4');
-    expect(recordingName(at, 2)).toBe('Beamline 2026-11-16 09-05 part 2.mp4');
+    expect(recordingName(at)).toBe('Onda 2026-11-16 09-05.mp4');
+    expect(recordingName(at, 2)).toBe('Onda 2026-11-16 09-05 part 2.mp4');
   });
 });
 

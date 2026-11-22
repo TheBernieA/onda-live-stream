@@ -354,7 +354,7 @@ const STREAM_OPTIONS = {
 
 /**
  * How a secure (rtmps) destination checks the server's certificate, for an ffmpeg whose TLS
- * library has no trust store of its own (mbedTLS, in Beamline's Mac build): the trusted root
+ * library has no trust store of its own (mbedTLS, in Onda's Mac build): the trusted root
  * certificates' file, or not checking at all.
  */
 export interface TlsOptions {
@@ -536,11 +536,11 @@ export function parseProgress(line: string): Progress | null {
   };
 }
 
-/** "Beamline 2026-11-16 20-41.mp4" (with " part 2" after a restart). */
+/** "Onda 2026-11-16 20-41.mp4" (with " part 2" after a restart). */
 export function recordingName(at: Date, part = 1): string {
   const p = (n: number): string => String(n).padStart(2, '0');
   const stamp = `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())} ${p(at.getHours())}-${p(at.getMinutes())}`;
-  return `Beamline ${stamp}${part > 1 ? ` part ${part}` : ''}.mp4`;
+  return `Onda ${stamp}${part > 1 ? ` part ${part}` : ''}.mp4`;
 }
 
 /** A file name nothing else is using: "x.mp4", else "x (2).mp4", "x (3).mp4"… */

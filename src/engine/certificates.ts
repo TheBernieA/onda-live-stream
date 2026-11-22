@@ -3,7 +3,7 @@ import { X509Certificate } from 'node:crypto';
 import { createServer } from 'node:net';
 
 /**
- * Trusted root certificates for an ffmpeg built with mbedTLS (Beamline's Mac build), which has
+ * Trusted root certificates for an ffmpeg built with mbedTLS (Onda's Mac build), which has
  * no trust store of its own. ffmpeg refuses the whole file if mbedTLS can't read any one
  * certificate in it, so only the kinds it reads are kept, and the file is tried before use.
  */

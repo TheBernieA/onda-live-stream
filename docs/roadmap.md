@@ -1,6 +1,6 @@
 # Roadmap
 
-Beamline = Lampstand's streaming engine + a studio built for creators. Order is a suggestion;
+Onda = Lampstand's streaming engine + a studio built for creators. Order is a suggestion;
 each step should end with `pnpm verify` green and, from step 2, an end-to-end test.
 
 ## 1. The app shell

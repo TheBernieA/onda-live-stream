@@ -13,7 +13,7 @@ export interface Logger {
  * A console logger for development. Every message and value goes through `redactKeys`, so a
  * stream key that slips into an ffmpeg line or an address is never printed.
  */
-export function consoleLogger(module = 'beamline'): Logger {
+export function consoleLogger(module = 'onda'): Logger {
   const clean = (data?: Record<string, unknown>): string =>
     data ? ` ${redactKeys(JSON.stringify(data))}` : '';
   const line = (level: string, msg: string, data?: Record<string, unknown>): string =>
