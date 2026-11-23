@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { Channels, type EncoderSupport } from '../ipcContract';
+import { Channels, type AppMetrics, type EncoderSupport } from '../ipcContract';
 
 /**
  * The studio window's API. Verbs only, never `ipcRenderer` (CLAUDE.md › Working rules). It grows
@@ -11,6 +11,9 @@ const api = {
   /** Which encoders work on this computer (null if main refused: not Onda's own page). */
   detectEncoders: (): Promise<EncoderSupport | null> =>
     ipcRenderer.invoke(Channels.detectEncoders) as Promise<EncoderSupport | null>,
+  /** Onda's CPU and memory use (null if refused). */
+  appMetrics: (): Promise<AppMetrics | null> =>
+    ipcRenderer.invoke(Channels.appMetrics) as Promise<AppMetrics | null>,
   /**
    * Stream keys: saved encrypted by main (OS keychain). The page can save one, ask which
    * destinations have one, or forget one; it can never read a key back.

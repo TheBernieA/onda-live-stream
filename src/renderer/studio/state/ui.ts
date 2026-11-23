@@ -2,19 +2,17 @@ import { create } from 'zustand';
 import type { PlatformId } from '../platforms/platforms';
 
 export type View = 'studio' | 'settings';
-export const SETTINGS_SECTIONS = [
-  'guide',
-  'features',
-  'destinations',
-  'output',
-  'audio',
-  'cameras',
-  'plugins',
-  'appearance',
-  'shortcuts',
-  'about',
-] as const;
-export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+export type SettingsSection =
+  | 'guide'
+  | 'features'
+  | 'destinations'
+  | 'output'
+  | 'audio'
+  | 'cameras'
+  | 'plugins'
+  | 'appearance'
+  | 'shortcuts'
+  | 'about';
 
 export interface Toast {
   id: number;

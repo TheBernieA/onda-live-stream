@@ -53,7 +53,7 @@ export function OutputSection() {
           {tab === 'audio' && <AudioTab />}
           {tab === 'recording' && <RecordingTab />}
           {tab === 'replay' && (
-            <div className="rounded-2xl border border-line bg-panel">
+            <div className="rounded-2xl surface">
               <SoonPanel feature="replay" />
             </div>
           )}

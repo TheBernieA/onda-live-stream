@@ -17,10 +17,13 @@ const MODES: {
   { id: 'quality', name: 'Quality', blurb: 'Full HD for strong machines' },
 ];
 
-function spec(m: (typeof MODES)[number]['id']): string {
-  if (m === 'auto') return 'Light, Balanced or Quality';
+function spec(m: (typeof MODES)[number]['id']): [string, string] {
+  if (m === 'auto') return ['Light, Balanced', 'or Quality'];
   const p = performanceProfile(m satisfies PerformanceMode);
-  return `${p.height}p${p.fps} · ${(p.videoKbps / 1000).toFixed(1)} Mb/s · ${p.audioKbps} kb/s audio`;
+  return [
+    `${p.height}p${p.fps} · ${(p.videoKbps / 1000).toFixed(1)} Mb/s`,
+    `${p.audioKbps} kb/s audio`,
+  ];
 }
 
 /** One choice decides size, frame rate, bitrates and encoder effort. */
@@ -49,7 +52,9 @@ export function SimpleOutput() {
             <div className="text-[14px] font-semibold">{m.name}</div>
             <div className="mt-0.5 text-[12px] text-ink-3">{m.blurb}</div>
             <div className="mt-3 font-mono text-[10.5px] leading-relaxed text-ink-2">
-              {spec(m.id)}
+              {spec(m.id).map((line) => (
+                <div key={line}>{line}</div>
+              ))}
             </div>
           </button>
         ))}

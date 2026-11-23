@@ -70,7 +70,7 @@ export function LevelMeter({ deviceId, label }: { deviceId: string; label: strin
 
   return (
     <div className="flex w-44 items-center gap-2" role="meter" aria-label={`${label} level`}>
-      <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-black/60 ring-1 ring-white/[0.06]">
+      <div className="relative h-2 flex-1 overflow-hidden rounded-[2px] bg-white/[0.05] [mask-image:repeating-linear-gradient(to_right,#000_0_3px,transparent_3px_4px)]">
         <div
           ref={bar}
           className="absolute inset-0"

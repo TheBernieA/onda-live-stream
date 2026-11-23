@@ -46,10 +46,7 @@ export function DestinationsSection() {
           const info = PLATFORMS[d.platform];
           const needsKey = info.server !== 'address';
           return (
-            <li
-              key={d.id}
-              className="flex items-center gap-4 rounded-2xl border border-line bg-panel p-4"
-            >
+            <li key={d.id} className="flex items-center gap-4 rounded-2xl surface p-4">
               <PlatformMark platform={d.platform} size={36} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[14px] font-semibold">{d.name}</div>

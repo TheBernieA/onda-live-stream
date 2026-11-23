@@ -1,9 +1,8 @@
-import { ArrowLeft, Circle, Settings2 } from 'lucide-react';
-import { Button, IconButton } from '../components/Button';
+import { Circle } from 'lucide-react';
+import { Button } from '../components/Button';
 import { cn } from '../lib/cn';
 import { useUiStore } from '../state/ui';
 import { ChannelsMenu } from './ChannelsMenu';
-import { DocksMenu } from './DocksMenu';
 import { GoLive } from './GoLive';
 import { LiveTitle } from './LiveTitle';
 import { Wordmark } from './Wordmark';
@@ -11,56 +10,51 @@ import { Wordmark } from './Wordmark';
 const mac = window.onda.platform === 'darwin';
 
 /**
- * The window's title bar (drag to move the window): brand, the live title, and the controls for
- * going live. Room is left for the Mac's traffic lights or Windows' caption buttons.
+ * The window's title bar (drag to move the window): brand and channels, the live title in the
+ * middle, the session's state and the controls for going live. Room is left for the Mac's
+ * traffic lights or Windows' caption buttons.
  */
 export function TopBar() {
-  const view = useUiStore((s) => s.view);
-  const openSettings = useUiStore((s) => s.openSettings);
-  const openStudio = useUiStore((s) => s.openStudio);
   const notify = useUiStore((s) => s.notify);
-
   return (
     <header
       className={cn(
-        'drag-region flex h-[52px] shrink-0 items-center gap-3 px-3',
-        mac ? 'pl-[84px]' : 'pr-[148px]',
+        'drag-region grid h-[52px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 px-3',
+        mac ? 'pl-[86px]' : 'pr-[148px]',
       )}
     >
-      <Wordmark />
-      {view === 'studio' ? (
-        <>
-          <ChannelsMenu />
-          <div className="flex flex-1 justify-center">
-            <LiveTitle />
-          </div>
-          <div className="flex items-center gap-1.5">
-            <DocksMenu />
-            <IconButton icon={Settings2} label="Settings" onClick={() => openSettings()} />
-            <div className="mx-1 h-5 w-px bg-line" />
-            <Button
-              icon={Circle}
-              onClick={() =>
-                notify({
-                  tone: 'soon',
-                  title: 'Recording is almost here',
-                  body: 'It arrives together with going live.',
-                })
-              }
-            >
-              Record
-            </Button>
-            <GoLive />
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="flex-1" />
-          <Button variant="ghost" icon={ArrowLeft} onClick={openStudio}>
-            Back to studio
-          </Button>
-        </>
-      )}
+      <div className="flex min-w-0 items-center gap-3">
+        <Wordmark />
+        <span className="h-5 w-px bg-line" />
+        <ChannelsMenu />
+      </div>
+      <LiveTitle />
+      <div className="flex items-center justify-end gap-2">
+        <SessionState />
+        <Button
+          icon={Circle}
+          onClick={() =>
+            notify({
+              tone: 'soon',
+              title: 'Recording is almost here',
+              body: 'It arrives together with going live.',
+            })
+          }
+        >
+          Record
+        </Button>
+        <GoLive />
+      </div>
     </header>
+  );
+}
+
+/** Offline, live or recording, at a glance (with timers once the session is connected). */
+function SessionState() {
+  return (
+    <div className="no-drag flex h-8 items-center gap-2 rounded-full border border-line bg-white/[0.02] px-3 text-[11px] font-semibold tracking-wider text-ink-3">
+      <span className="size-1.5 rounded-full bg-ink-3" />
+      OFFLINE
+    </div>
   );
 }

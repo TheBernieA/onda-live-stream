@@ -1,11 +1,11 @@
-import { Check, LayoutDashboard, RotateCcw } from 'lucide-react';
-import { IconButton } from '../components/Button';
+import { Check, PanelsTopLeft, RotateCcw } from 'lucide-react';
 import { MenuItem, MenuLabel, Popover } from '../components/Popover';
 import { DOCKS } from '../docks/registry';
 import { DOCK_IDS } from '../layout/dockLayout';
 import { useLayoutStore } from '../state/layout';
+import { RailItem } from './NavRail';
 
-/** Show or hide panels, and put the layout back as it came. */
+/** Show or hide panels, and put the layout back as it came (from the rail). */
 export function DocksMenu() {
   const hidden = useLayoutStore((s) => s.layout.hidden);
   const show = useLayoutStore((s) => s.show);
@@ -13,10 +13,10 @@ export function DocksMenu() {
   const reset = useLayoutStore((s) => s.reset);
   return (
     <Popover
-      align="end"
-      className="w-60"
+      side="top"
+      className="left-12! w-60"
       trigger={({ toggle, open }) => (
-        <IconButton icon={LayoutDashboard} label="Panels" active={open} onClick={toggle} />
+        <RailItem icon={PanelsTopLeft} label="Panels" active={open} onClick={toggle} />
       )}
     >
       {(close) => (

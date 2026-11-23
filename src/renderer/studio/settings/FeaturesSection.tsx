@@ -21,10 +21,7 @@ export function FeaturesSection() {
           </h2>
           <ul className="grid gap-3 md:grid-cols-2">
             {ALL.filter((f) => f.status === status).map((f) => (
-              <li
-                key={f.title}
-                className="flex gap-3.5 rounded-2xl border border-line bg-panel p-4"
-              >
+              <li key={f.title} className="flex gap-3.5 rounded-2xl surface p-4">
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-raised">
                   <f.icon size={17} />
                 </span>

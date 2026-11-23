@@ -11,7 +11,10 @@ export function Meter({ left, right }: { left: number; right: number }) {
   return (
     <div className="flex h-full gap-[2px] py-2" aria-hidden>
       {[left, right].map((db, i) => (
-        <div key={i} className="relative h-full w-[5px] overflow-hidden rounded-full bg-black/60">
+        <div
+          key={i}
+          className="relative h-full w-[5px] overflow-hidden rounded-[2px] bg-white/[0.04] [mask-image:repeating-linear-gradient(to_top,#000_0_2px,transparent_2px_3px)]"
+        >
           <div
             className="absolute inset-0"
             style={{

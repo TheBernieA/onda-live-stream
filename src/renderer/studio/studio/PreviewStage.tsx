@@ -5,6 +5,7 @@ import { Segmented } from '../components/Segmented';
 import { cn } from '../lib/cn';
 import { useDrag } from '../lib/useDrag';
 import { dropLogo, logoBox, type Box } from '../overlay/logoPlacement';
+import { outputSummary } from '../lib/outputSummary';
 import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
 
@@ -22,7 +23,7 @@ export function PreviewStage() {
   return (
     <section
       aria-label="Preview"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-(--radius-panel) border border-line bg-panel"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-(--radius-panel) surface"
     >
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3">
         <MonitorPlay size={15} className="text-ink-2" />
@@ -61,17 +62,13 @@ export function PreviewStage() {
 }
 
 function QualityChip() {
-  const mode = usePrefsStore((s) => s.outputMode);
   const performance = usePrefsStore((s) => s.performance);
-  const height = usePrefsStore((s) => s.quality.height);
-  const fps = usePrefsStore((s) => s.quality.fps);
-  const text =
-    mode === 'advanced' || performance === 'custom'
-      ? `${height}p${fps}`
-      : `${performance === 'auto' ? 'Auto' : performance} quality`;
+  const outputMode = usePrefsStore((s) => s.outputMode);
+  const quality = usePrefsStore((s) => s.quality);
+  const out = outputSummary({ performance, outputMode, quality });
   return (
-    <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11px] font-medium text-ink-3 capitalize">
-      {text}
+    <span className="rounded-md border border-line bg-white/[0.03] px-1.5 py-px font-mono text-[10.5px] text-ink-3">
+      {out.fps ? `${out.size} · ${out.fps}` : `${out.size} quality`}
     </span>
   );
 }
@@ -219,11 +216,23 @@ function Stage({ guides, editable = false, sceneId, caption, fadeMs = 0, badge }
         <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_20%_10%,color-mix(in_oklab,var(--accent)_22%,transparent),transparent_60%),radial-gradient(70%_60%_at_90%_100%,color-mix(in_oklab,var(--accent-2)_16%,transparent),transparent_60%)]" />
         <div className="absolute inset-0 bg-[linear-gradient(rgb(255_255_255_/_0.025)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255_/_0.025)_1px,transparent_1px)] bg-size-[6.25%_11.11%]" />
         <div className="absolute inset-0 grid place-items-center">
-          <div className="text-center">
-            <div className="text-[clamp(13px,4.5cqw,22px)] font-semibold tracking-tight text-white/80">
+          <div className="flex flex-col items-center text-center">
+            <span className="mb-[3cqw] grid size-[clamp(28px,7cqw,52px)] place-items-center rounded-[28%] border border-white/10 bg-white/[0.04] shadow-[inset_0_1px_0_rgb(255_255_255_/_0.08)]">
+              <svg viewBox="0 0 24 24" className="size-1/2 text-white/70" aria-hidden>
+                <path
+                  d="M3 14c2.5 0 2.5-5 5-5s2.5 7 5 7 2.5-9 5-9 2 4 3 4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+            <div className="text-[clamp(12px,3.2cqw,20px)] font-semibold tracking-tight text-white/85">
               {caption ?? 'Your picture appears here'}
             </div>
-            <div className="mt-1 text-[clamp(10px,2.2cqw,13px)] text-white/40">
+            <div className="mt-1 text-[clamp(10px,1.7cqw,12.5px)] text-white/40">
               Cameras, screens and media arrive with sources
             </div>
           </div>

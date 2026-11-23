@@ -12,7 +12,16 @@ export const Channels = {
   /** Which destinations have a key saved (never the keys). */
   savedStreamKeys: 'onda:stream-key:saved',
   forgetStreamKey: 'onda:stream-key:forget',
+  /** Onda's own CPU and memory use, for the status bar. */
+  appMetrics: 'onda:app-metrics',
 } as const;
+
+export interface AppMetrics {
+  /** Share of the whole computer's CPU used by Onda's processes, 0–100. */
+  cpu: number;
+  /** Memory in use by Onda's processes, in MB. */
+  memoryMB: number;
+}
 
 export interface EncoderSupport {
   /** An ffmpeg was found (none: streaming can't start, see docs/engine.md). */

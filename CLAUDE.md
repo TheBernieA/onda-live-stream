@@ -142,6 +142,14 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   (`state/streamKeys.ts`).
 - **Docks**: `docks/registry.tsx` maps each `DockId` to its title, icon, body, header actions and
   feature. A new dock = an id in `DOCK_IDS` + `HOME_ZONE`, and a registry entry.
+- **Look**: four surface levels (`bg` canvas, `panel`, `raised`, `overlay`), hairline borders and a
+  light top edge (`--edge`) instead of shadows; `surface` (panels) and `surface-raised` (cards)
+  utilities in `styles.css`; off-white text; a faint accent glow and grain on the canvas. No
+  continuous animations (they repaint every frame on machines that are also encoding).
+- **Shell**: `shell/TopBar` (brand, channels, title, OFFLINE/LIVE state, Record, Go live),
+  `shell/NavRail` (Studio, Channels, Settings; Panels and Guide at the bottom), `shell/StatusBar`
+  (output summary from `lib/outputSummary.ts`, Onda's real CPU and memory via
+  `window.onda.appMetrics`, polled every 2 s while visible).
 - **Reusable UI** in `components/` (Button, IconButton, Badge/StatusBadge/FeatureBadge, Switch,
   Slider, Segmented, Row/TextInput/Select, Popover/MenuItem, EmptyState, PlatformMark,
   SoonPanel). Tooltips are CSS (`data-tip`). Design tokens are in `styles.css` (`@theme`); the

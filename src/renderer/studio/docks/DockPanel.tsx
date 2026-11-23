@@ -34,7 +34,7 @@ export function DockPanel({ id, row, onDragOver }: DockPanelProps) {
       <section
         aria-label={dock.title}
         onDragOver={onDragOver}
-        className="flex w-10 shrink-0 flex-col items-center gap-2 rounded-(--radius-panel) border border-line bg-panel py-2"
+        className="flex w-10 shrink-0 flex-col items-center gap-2 rounded-(--radius-panel) surface py-2"
       >
         <IconButton
           icon={ChevronDown}
@@ -62,7 +62,7 @@ export function DockPanel({ id, row, onDragOver }: DockPanelProps) {
       onDragOver={onDragOver}
       style={row && !collapsed ? { flexGrow: dock.grow } : undefined}
       className={cn(
-        'group/dock flex min-h-0 min-w-0 flex-col overflow-hidden rounded-(--radius-panel) border border-line bg-panel transition-opacity',
+        'group/dock flex min-h-0 min-w-0 flex-col overflow-hidden rounded-(--radius-panel) surface transition-opacity',
         collapsed ? 'shrink-0' : row ? 'min-w-56 basis-0' : 'min-h-40 flex-1 basis-0',
         dragging && 'opacity-40',
       )}

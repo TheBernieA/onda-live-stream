@@ -7,10 +7,11 @@ type Size = 'sm' | 'md' | 'lg';
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    'accent-gradient text-white shadow-[0_6px_20px_-6px_var(--accent)] hover:brightness-110 active:brightness-95',
-  secondary: 'bg-raised text-ink border border-line hover:bg-hover hover:border-line-strong',
+    'accent-gradient text-white shadow-[inset_0_1px_0_rgb(255_255_255_/_0.28),0_8px_22px_-10px_var(--accent)] hover:brightness-110 active:brightness-95',
+  secondary:
+    'bg-white/[0.04] text-ink border border-line shadow-(--edge) hover:bg-white/[0.075] hover:border-line-strong',
   ghost: 'text-ink-2 hover:text-ink hover:bg-hover',
-  live: 'bg-live text-white shadow-[0_6px_24px_-6px_var(--color-live)] hover:brightness-110',
+  live: 'bg-linear-to-b from-[#ff5470] to-[#e3214a] text-white shadow-[inset_0_1px_0_rgb(255_255_255_/_0.3),0_8px_24px_-10px_var(--color-live)] hover:brightness-110 active:brightness-95',
   danger: 'text-live hover:bg-live/10',
 };
 const SIZES: Record<Size, string> = {

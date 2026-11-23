@@ -34,6 +34,16 @@ export function GoLive() {
   const keyless = enabled.filter((d) => PLATFORMS[d.platform].server !== 'address' && !saved[d.id]);
 
   const titled = enabled.filter((d) => d.syncTitle).map((d) => d.platform);
+  const keysCheck: PreflightCheck[] = enabled.length
+    ? [
+        {
+          ok: keyless.length === 0,
+          label: keyless.length
+            ? `Add a stream key for ${keyless.map((d) => d.name).join(', ')}`
+            : 'Stream keys saved',
+        },
+      ]
+    : [];
   const checks: PreflightCheck[] = [
     {
       ok: enabled.length > 0,
@@ -41,12 +51,7 @@ export function GoLive() {
         ? `${enabled.length} destination${enabled.length > 1 ? 's' : ''} on`
         : 'Turn on at least one destination',
     },
-    {
-      ok: keyless.length === 0,
-      label: keyless.length
-        ? `Add a stream key for ${keyless.map((d) => d.name).join(', ')}`
-        : 'Stream keys saved',
-    },
+    ...keysCheck,
     { ok: title.trim().length > 0, label: title.trim() ? 'Title set' : 'Add a live title' },
     { ok: !titleFits(title, titled).some((f) => f.over), label: 'Title fits every platform' },
   ];

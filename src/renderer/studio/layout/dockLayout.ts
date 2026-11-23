@@ -37,7 +37,7 @@ const HOME_ZONE: Record<DockId, Zone> = {
   scenes: 'left',
   sources: 'left',
   brand: 'left',
-  camerafx: 'bottom',
+  camerafx: 'right',
   chat: 'right',
   guests: 'right',
   mixer: 'bottom',
@@ -47,11 +47,11 @@ const HOME_ZONE: Record<DockId, Zone> = {
 export const DEFAULT_LAYOUT: DockLayout = {
   zones: {
     left: ['scenes', 'sources', 'brand'],
-    right: ['chat', 'guests'],
-    bottom: ['mixer', 'camerafx', 'stats'],
+    right: ['chat', 'camerafx', 'guests'],
+    bottom: ['mixer', 'stats'],
   },
   hidden: [],
-  collapsed: ['guests'],
+  collapsed: ['camerafx', 'guests'],
   sizes: { left: 280, right: 340, bottom: 300 },
 };
 

@@ -8,7 +8,6 @@ import {
   Image,
   ImagePlus,
   Link2,
-  MessageCircle,
   Monitor,
   PhoneCall,
   Send,
@@ -20,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../components/Button';
 import { PlatformMark } from '../components/PlatformMark';
+import type { PlatformId } from '../platforms/platforms';
 import { SoonGrid, SoonPanel } from '../components/SoonPanel';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
@@ -71,31 +71,50 @@ export function CameraFxDock() {
   );
 }
 
+/** Ghost messages: how the unified feed will read, with each platform's mark. */
+const GHOSTS = [
+  { w: '72%', lines: 1 },
+  { w: '88%', lines: 2 },
+  { w: '54%', lines: 1 },
+  { w: '80%', lines: 2 },
+  { w: '62%', lines: 1 },
+];
+
 export function ChatDock() {
-  const platforms = useStudioStore((s) => s.destinations);
+  const destinations = useStudioStore((s) => s.destinations);
+  const marks: PlatformId[] = destinations.length
+    ? destinations.map((d) => d.platform)
+    : ['youtube', 'twitch', 'kick'];
   return (
     <SoonPanel feature="chat">
-      <div className="flex flex-1 flex-col rounded-xl border border-line bg-bg/40">
-        <div className="flex items-center gap-1.5 border-b border-line px-3 py-2">
-          <span className="text-[11.5px] text-ink-3">From</span>
-          {platforms.length === 0 ? (
-            <span className="text-[11.5px] text-ink-3">your destinations</span>
-          ) : (
-            platforms.map((d) => <PlatformMark key={d.id} platform={d.platform} size={16} />)
-          )}
-        </div>
-        <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-ink-3">
-          <div>
-            <MessageCircle size={20} className="mx-auto mb-2 opacity-60" />
-            Comments from every platform will appear here, newest at the bottom.
-          </div>
-        </div>
+      <div className="surface-raised flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl">
+        <ul aria-hidden className="flex flex-1 flex-col justify-end gap-3 overflow-hidden p-3">
+          {GHOSTS.map((g, i) => (
+            <li key={i} className="flex items-start gap-2.5 opacity-70">
+              <PlatformMark
+                platform={marks[i % marks.length] ?? 'youtube'}
+                size={18}
+                className="mt-0.5 rounded-full opacity-80"
+              />
+              <div className="flex flex-1 flex-col gap-1.5">
+                <span className="h-2 w-16 rounded-full bg-white/[0.09]" />
+                {Array.from({ length: g.lines }, (_, l) => (
+                  <span
+                    key={l}
+                    className="h-2 rounded-full bg-white/[0.06]"
+                    style={{ width: l === g.lines - 1 ? g.w : '100%' }}
+                  />
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
         <div className="flex items-center gap-2 border-t border-line p-2">
-          <div className="h-8 flex-1 rounded-[10px] border border-line bg-bg/60 px-3 text-[13px] leading-8 text-ink-3">
+          <div className="h-8 flex-1 rounded-[10px] border border-line bg-bg/60 px-3 text-[12.5px] leading-8 text-ink-3">
             Reply on every platform…
           </div>
           <div className="grid size-8 place-items-center rounded-[10px] bg-raised text-ink-3">
-            <Send size={15} />
+            <Send size={14} />
           </div>
         </div>
       </div>

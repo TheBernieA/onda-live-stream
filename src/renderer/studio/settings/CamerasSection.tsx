@@ -64,7 +64,7 @@ export function CamerasSection() {
         Your webcam, a camera through a capture card, or your phone. Cameras are added to a scene
         from the Sources panel.
       </PageHeader>
-      <div className="mb-6 flex items-center gap-4 rounded-2xl border border-line bg-panel p-4">
+      <div className="mb-6 flex items-center gap-4 rounded-2xl surface p-4">
         <span className="grid size-10 place-items-center rounded-xl bg-raised">
           <Webcam size={18} />
         </span>
@@ -81,7 +81,7 @@ export function CamerasSection() {
       </h2>
       <ul className="grid gap-3 md:grid-cols-3">
         {routes.map((r) => (
-          <li key={r.title} className="flex flex-col rounded-2xl border border-line bg-panel p-5">
+          <li key={r.title} className="flex flex-col rounded-2xl surface p-5">
             <div className="flex items-center justify-between">
               <span className="grid size-9 place-items-center rounded-xl bg-raised">
                 <r.icon size={17} />

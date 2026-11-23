@@ -14,7 +14,7 @@ import type { FeatureId } from '../features';
 import type { DockId } from '../layout/dockLayout';
 import { BrandActions, BrandDock } from './BrandDock';
 import { MixerActions, MixerDock } from './MixerDock';
-import { ScenesActions, ScenesDock } from './ScenesDock';
+import { ScenesDock } from './ScenesDock';
 import { CameraFxDock, ChatDock, GuestsDock, SourcesDock } from './SoonDocks';
 import { StatsDock } from './StatsDock';
 
@@ -34,13 +34,7 @@ export interface DockDef {
 }
 
 export const DOCKS: Record<DockId, DockDef> = {
-  scenes: {
-    title: 'Scenes',
-    icon: Clapperboard,
-    grow: 1,
-    Body: ScenesDock,
-    Actions: ScenesActions,
-  },
+  scenes: { title: 'Scenes', icon: Clapperboard, grow: 1, Body: ScenesDock },
   sources: { title: 'Sources', icon: Layers, feature: 'sources', grow: 1, Body: SourcesDock },
   brand: { title: 'Logo', icon: Image, grow: 1, Body: BrandDock, Actions: BrandActions },
   camerafx: {

@@ -50,7 +50,7 @@ function DialogBody({
               key={p}
               type="button"
               onClick={() => setPlatform(p)}
-              className="flex items-center gap-3 rounded-2xl border border-line bg-panel p-3.5 text-left transition hover:border-line-strong hover:bg-raised"
+              className="flex items-center gap-3 rounded-2xl surface p-3.5 text-left transition hover:border-line-strong hover:bg-raised"
             >
               <PlatformMark platform={p} size={34} />
               <span className="min-w-0">

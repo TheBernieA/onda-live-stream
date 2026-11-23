@@ -78,7 +78,7 @@ export function GuideSection() {
       <PageHeader title="Getting started" />
       <ol className="mb-10 grid gap-3 md:grid-cols-2">
         {STEPS.map((s, i) => (
-          <li key={s.title} className="flex flex-col rounded-2xl border border-line bg-panel p-5">
+          <li key={s.title} className="flex flex-col rounded-2xl surface p-5">
             <div className="flex items-center gap-3">
               <span className="grid size-9 place-items-center rounded-xl bg-raised">
                 <s.icon size={17} />

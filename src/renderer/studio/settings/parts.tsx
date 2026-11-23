@@ -21,7 +21,7 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <section className="mb-4 rounded-2xl border border-line bg-panel px-5 py-1">
+    <section className="mb-4 rounded-2xl surface px-5 py-1">
       {title && (
         <div className="flex items-center justify-between border-b border-line py-3.5">
           <h2 className="text-[13px] font-semibold">{title}</h2>

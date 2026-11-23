@@ -1,10 +1,11 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { cpus } from 'node:os';
 import { z } from 'zod';
 import { cleanStreamKey, isStreamKey } from '../engine/addresses';
 import { findFfmpeg, probeAacEncoder, probeEncoders } from '../engine/ffmpeg';
 import type { Logger } from '../engine/logger';
 import { STREAM_ENCODERS, type StreamEncoderId } from '../engine/types';
-import { Channels, type EncoderSupport } from './ipcContract';
+import { Channels, type AppMetrics, type EncoderSupport } from './ipcContract';
 import type { SecretStore } from './secretStore';
 
 const DestinationId = z.string().min(1).max(64);
@@ -23,6 +24,14 @@ async function detectEncoders(): Promise<EncoderSupport> {
   if (!ffmpeg) return { ffmpeg: false, video: [], appleAac: false };
   const [video, aac] = await Promise.all([probeEncoders(ffmpeg), probeAacEncoder(ffmpeg)]);
   return { ffmpeg: true, video: video.filter(isEncoder), appleAac: aac === 'aac_at' };
+}
+
+/** Onda's processes (main, pages, GPU) added up; CPU as a share of every core. */
+function appMetrics(): Promise<AppMetrics> {
+  const all = app.getAppMetrics();
+  const cpu = all.reduce((sum, p) => sum + p.cpu.percentCPUUsage, 0) / Math.max(1, cpus().length);
+  const kb = all.reduce((sum, p) => sum + p.memory.workingSetSize, 0);
+  return Promise.resolve({ cpu: Math.round(cpu * 10) / 10, memoryMB: Math.round(kb / 1024) });
 }
 
 interface IpcDeps {
@@ -51,6 +60,7 @@ export function registerIpc({ isOurPage, secrets, log }: IpcDeps): void {
   };
 
   handle(Channels.detectEncoders, z.undefined(), detectEncoders);
+  handle(Channels.appMetrics, z.undefined(), appMetrics);
 
   handle(Channels.saveStreamKey, SaveKey, async ({ id, key }) => {
     const clean = cleanStreamKey(key);

@@ -106,8 +106,8 @@ export function ChannelStrip({ ch }: { ch: Channel }) {
   return (
     <div
       className={cn(
-        'flex w-[108px] shrink-0 flex-col gap-1.5 rounded-xl border bg-raised/50 p-1.5 transition',
-        editing ? 'border-accent/60' : 'border-line',
+        'surface-raised flex w-[108px] shrink-0 flex-col gap-1.5 rounded-xl p-1.5 transition',
+        editing && 'ring-1 ring-accent/70',
       )}
     >
       <div className="flex items-center gap-1.5 pl-1">
@@ -194,8 +194,10 @@ export function MasterStrip() {
   const master = useMixerStore((s) => s.master);
   const updateMaster = useMixerStore((s) => s.updateMaster);
   return (
-    <div className="flex w-[108px] shrink-0 flex-col gap-1.5 rounded-xl border border-line-strong bg-linear-to-b from-accent/10 to-transparent p-1.5">
-      <div className="pl-1 text-[11.5px] font-bold tracking-wide">MASTER</div>
+    <div className="surface-raised relative flex w-[108px] shrink-0 flex-col gap-1.5 overflow-hidden rounded-xl p-1.5">
+      <span className="accent-gradient pointer-events-none absolute inset-x-0 top-0 h-px opacity-80" />
+      <span className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-linear-to-b from-accent/12 to-transparent" />
+      <div className="relative pl-1 text-[11px] font-bold tracking-[0.12em] text-ink">MASTER</div>
       <button
         type="button"
         aria-pressed={master.limiter.on}

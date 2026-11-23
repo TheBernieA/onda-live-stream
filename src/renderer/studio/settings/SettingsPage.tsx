@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { cn } from '../lib/cn';
-import { SETTINGS_SECTIONS, useUiStore, type SettingsSection } from '../state/ui';
+import { useUiStore, type SettingsSection } from '../state/ui';
 import { DestinationsSection } from './DestinationsSection';
 import { FeaturesSection } from './FeaturesSection';
 import { GuideSection } from './GuideSection';
@@ -37,35 +37,54 @@ const SECTIONS: Record<SettingsSection, { label: string; icon: LucideIcon; Page:
     about: { label: 'About', icon: Info, Page: AboutSection },
   };
 
+/** The sections, grouped as people look for them. */
+const GROUPS: { label: string; items: readonly SettingsSection[] }[] = [
+  { label: 'Streaming', items: ['destinations', 'output', 'audio', 'cameras'] },
+  { label: 'Studio', items: ['appearance', 'shortcuts', 'plugins'] },
+  { label: 'Help', items: ['guide', 'features', 'about'] },
+];
+
 export function SettingsPage() {
   const section = useUiStore((s) => s.section);
   const openSettings = useUiStore((s) => s.openSettings);
   const { Page } = SECTIONS[section];
   return (
-    <div className="flex min-h-0 flex-1">
-      <nav aria-label="Settings" className="flex w-56 shrink-0 flex-col gap-0.5 px-3 pt-4">
-        {SETTINGS_SECTIONS.map((id) => {
-          const { label, icon: Icon } = SECTIONS[id];
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-current={section === id ? 'page' : undefined}
-              onClick={() => openSettings(id)}
-              className={cn(
-                'flex h-9 items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium transition',
-                section === id
-                  ? 'bg-raised text-ink shadow-[inset_0_0_0_1px_var(--color-line)]'
-                  : 'text-ink-3 hover:bg-white/[0.03] hover:text-ink',
-              )}
-            >
-              <Icon size={16} className={section === id ? 'text-accent' : ''} />
-              {label}
-            </button>
-          );
-        })}
+    <div className="surface mr-2 mb-2 flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-(--radius-panel)">
+      <nav
+        aria-label="Settings"
+        className="flex w-56 shrink-0 flex-col gap-5 border-r border-line px-3 py-5"
+      >
+        <div className="px-3 text-[15px] font-semibold tracking-tight">Settings</div>
+        {GROUPS.map((g) => (
+          <div key={g.label} className="flex flex-col gap-0.5">
+            <div className="mb-1 px-3 text-[10.5px] font-semibold tracking-[0.1em] text-ink-3 uppercase">
+              {g.label}
+            </div>
+            {g.items.map((id) => {
+              const { label, icon: Icon } = SECTIONS[id];
+              const on = section === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={on ? 'page' : undefined}
+                  onClick={() => openSettings(id)}
+                  className={cn(
+                    'flex h-8 items-center gap-2.5 rounded-[10px] px-3 text-[13px] font-medium transition',
+                    on
+                      ? 'bg-white/[0.07] text-ink shadow-(--edge)'
+                      : 'text-ink-2 hover:bg-white/[0.035] hover:text-ink',
+                  )}
+                >
+                  <Icon size={15} className={on ? 'text-accent' : 'text-ink-3'} />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
-      <main key={section} className="animate-pop min-w-0 flex-1 overflow-y-auto px-10 pt-6 pb-16">
+      <main key={section} className="animate-pop min-w-0 flex-1 overflow-y-auto px-10 pt-8 pb-16">
         <div className="mx-auto max-w-4xl">
           <Page />
         </div>
