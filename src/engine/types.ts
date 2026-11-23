@@ -90,6 +90,24 @@ export type StreamSettings = z.infer<typeof StreamSettingsSchema>;
 export const recommendedKbps = (height: number, fps: number): number =>
   height >= 1080 ? (fps > 30 ? 9000 : 6000) : fps > 30 ? 5000 : 3500;
 
+/**
+ * An NDI feed: Onda as a source other software sees on the network (OBS, vMix, a streaming
+ * PC, NDI Studio Monitor). 'program': the scene as streamed; 'preview': the scene being prepared.
+ * (Lampstand also had 'words' over transparency, for keying lyrics.)
+ */
+export const NdiFeedSchema = z.object({
+  id: z.string().min(1).max(64),
+  /** The source name receivers see ("Onda (Program)"). */
+  name: z.string().min(1).max(60),
+  content: z.enum(['program', 'preview']).default('program'),
+  height: z.union([z.literal(720), z.literal(1080)]).default(1080),
+  fps: z.union([z.literal(30), z.literal(60)]).default(30),
+  /** Send the stream mix's sound with it. */
+  sound: z.boolean().default(true),
+  enabled: z.boolean().default(true),
+});
+export type NdiFeed = z.infer<typeof NdiFeedSchema>;
+
 /** One destination's state while streaming. */
 export interface StreamDestinationStatus {
   id: string;

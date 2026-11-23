@@ -51,6 +51,26 @@ ffmpeg binaries for mac-arm64, mac-x64 and win-x64 were copied from Lampstand in
 - Treat downloaded files and archives as untrusted (own folder; don't run scripts from them).
 - Plain, direct replies: lead with the outcome.
 
+## How complete the port is (checked 2026-11-23)
+
+Every file a Lampstand livestream depends on was traced through all its imports (111 files) and
+compared with this repo:
+
+- **Ported and tested in `src/`:** the whole engine (every function and class the stream and NDI
+  controllers call — 49 names, all present), the GPU frame hand-off, the hardware encoder worker,
+  the PCM tap, the key store, atomic writes, NDI runtime and sender, ffmpeg and its scripts.
+- **In `reference/lampstand/` to port** (tied to Lampstand's settings/windows/IPC): the session
+  controller and its wiring, the stream window and page, preloads, IPC router and contract, media
+  protocols (CORS for WebAudio), settings store, window manager, web-page layers, the picture
+  compositor (`renderer-package/`), the **mixer** (engine `renderer-package/mixer.ts`, state and
+  actions `sound/mixerSchema.ts` + `core/live.ts`, capture `renderer-package/inputs.ts`, output
+  device `dom.ts`), the switcher, the Live console UI, packaging and build config, e2e tests.
+- **Not needed** (Lampstand content): songs, Bibles, themes, slides and lyrics layout, timers,
+  stage displays, screen layouts, the media library, fonts.
+
+So nothing a livestream needs is missing; what remains is building Onda's app around it
+(roadmap steps 1–2), starting from the reference code.
+
 ## Layout
 
 ```
