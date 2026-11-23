@@ -6,6 +6,7 @@ import {
   Image,
   Keyboard,
   LayoutDashboard,
+  Mic,
   MessagesSquare,
   Palette,
   PhoneCall,
@@ -76,6 +77,13 @@ export const FEATURES = {
     description:
       'Simple or Advanced output: pick the video encoder (Onda tests which work on this computer), resolution, frame rate, bitrate, rate control (CBR, VBR, constant quality), keyframe interval, preset, profile, B-frames, look-ahead, psycho-visual tuning, and the AAC encoder and bitrate.',
     icon: SlidersHorizontal,
+    status: 'preview',
+  },
+  audioDevices: {
+    title: 'Audio devices and meters',
+    description:
+      'Up to four microphones or audio interfaces, each a mixer input; live levels with sample or true peak meters and your choice of decay; a monitoring device with a test sound.',
+    icon: Mic,
     status: 'preview',
   },
   scenes: {

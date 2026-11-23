@@ -27,6 +27,8 @@ export const ChannelSchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().min(1).max(40),
   kind: z.enum(INPUT_KINDS),
+  /** The capture device (an id from enumerateDevices), or 'default' for the system's. */
+  deviceId: z.string().min(1).max(300).default('default'),
   /** Fader level in dB; null is the fader all the way down (silence). */
   volumeDb: db(-60, 10).nullable(),
   muted: z.boolean(),
@@ -71,6 +73,7 @@ export function newChannel(id: string, name: string, kind: InputKind): Channel {
     id,
     name,
     kind,
+    deviceId: 'default',
     volumeDb: 0,
     muted: false,
     solo: false,
@@ -83,4 +86,41 @@ export function newChannel(id: string, name: string, kind: InputKind): Channel {
     gate: { on: false, thresholdDb: -50 },
     denoise: voice,
   };
+}
+
+/**
+ * Mic/Auxiliary inputs 1–4 (Settings › Audio). Each slot is a mixer channel while it has a
+ * device, and no channel while it's disabled: the mixer stays the one place inputs live.
+ */
+export const MIC_SLOTS = 4;
+export const slotChannelId = (slot: number): string => (slot === 0 ? 'mic' : `mic-${slot + 1}`);
+export const slotName = (slot: number): string =>
+  slot === 0 ? 'Microphone' : `Mic/Aux ${slot + 1}`;
+
+/** The slot's device id, or null when the slot is disabled. */
+export function slotDevice(channels: readonly Channel[], slot: number): string | null {
+  return channels.find((c) => c.id === slotChannelId(slot))?.deviceId ?? null;
+}
+
+/**
+ * Give a slot a device (adding its channel after the slots before it, keeping its mixer settings
+ * if it exists), or disable it (null: its channel goes).
+ */
+export function setSlotDevice(
+  channels: readonly Channel[],
+  slot: number,
+  deviceId: string | null,
+): Channel[] {
+  const id = slotChannelId(slot);
+  if (deviceId === null) return channels.filter((c) => c.id !== id);
+  if (channels.some((c) => c.id === id))
+    return channels.map((c) => (c.id === id ? { ...c, deviceId } : c));
+  const earlier = new Set(Array.from({ length: slot }, (_, i) => slotChannelId(i)));
+  let at = 0;
+  channels.forEach((c, i) => {
+    if (earlier.has(c.id)) at = i + 1;
+  });
+  const next = [...channels];
+  next.splice(at, 0, { ...newChannel(id, slotName(slot), 'mic'), deviceId });
+  return next;
 }

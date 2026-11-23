@@ -14,6 +14,9 @@ each step should end with `pnpm verify` green and, from step 2, an end-to-end te
 - ✅ Output settings, Simple or Advanced (encoder detected on this computer, resolution, fps,
   bitrate, rate control, keyframes, preset, profile, B-frames, look-ahead, psycho-visual, AAC
   encoder and bitrate), applied by `videoCodecArgs`.
+- ✅ Audio settings: Mic/Aux 1–4 devices (each a mixer input) with live meters, meter decay and
+  sample/true peak, monitoring device with a test sound. Microphone access is granted to Onda's
+  own page only.
 - Zod-validated IPC router (port `reference/lampstand/main/ipc/router.ts`) once there is
   something to call.
 - Settings store (Zod schema, atomic writes), secret store for keys (`safeStorage`).
@@ -37,6 +40,10 @@ each step should end with `pnpm verify` green and, from step 2, an end-to-end te
 - Preview / Program (studio mode).
 
 ## 4. Sound
+- Feed the mixer's meters (`Meter`) from the sound engine with `meterBallistics` like
+  `LevelMeter`; open each mic channel's `deviceId`; route bus A to `monitorDeviceId`.
+- Desktop audio: ScreenCaptureKit loopback on macOS 13+ (`desktopCapturer` with audio),
+  WASAPI loopback on Windows. "Disable audio ducking" on Windows if Chromium's capture ducks.
 - A mixer (Lampstand's `packages/renderer/src/mixer.ts` engine: faders in dB, mute, solo, gain,
   high-pass, EQ, compressor, limiter on the stream bus), meters, mic + desktop/app audio.
 - Noise suppression and a simple "voice" preset.
@@ -61,6 +68,8 @@ each step should end with `pnpm verify` green and, from step 2, an end-to-end te
 
 ## 6. Shipping
 - electron-builder (mac dmg/zip with hardened runtime and notarisation; Windows nsis),
+  `NSMicrophoneUsageDescription` (and camera/screen ones with sources) in the Mac Info.plist plus
+  the `com.apple.security.device.audio-input` entitlement, or macOS refuses the microphone,
   `prepareFfmpeg.mjs` before packaging, licence files beside ffmpeg.
 - Auto-update.
 

@@ -5,6 +5,7 @@ import {
   ChannelSchema,
   MasterSchema,
   newChannel,
+  setSlotDevice,
   type Channel,
   type Master,
 } from '../audio/mixerModel';
@@ -20,6 +21,8 @@ interface MixerState {
   update: (id: string, patch: Partial<Omit<Channel, 'id'>>) => void;
   updateMaster: (patch: Partial<Master>) => void;
   edit: (id: string | null) => void;
+  /** Give a Mic/Aux slot a device, or disable it (null). */
+  setSlot: (slot: number, deviceId: string | null) => void;
 }
 
 export const useMixerStore = create<MixerState>()(
@@ -35,6 +38,12 @@ export const useMixerStore = create<MixerState>()(
         set((s) => ({ channels: s.channels.map((c) => (c.id === id ? { ...c, ...patch } : c)) })),
       updateMaster: (patch) => set((s) => ({ master: { ...s.master, ...patch } })),
       edit: (editing) => set({ editing }),
+      setSlot: (slot, deviceId) =>
+        set((s) => {
+          const channels = setSlotDevice(s.channels, slot, deviceId);
+          const editing = channels.some((c) => c.id === s.editing) ? s.editing : null;
+          return { channels, editing };
+        }),
     }),
     persisted<MixerState, typeof MixerSchema>('mixer', MixerSchema, (s) => ({
       channels: s.channels,

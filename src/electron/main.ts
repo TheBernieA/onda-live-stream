@@ -16,12 +16,9 @@ const log = consoleLogger('main');
 const here = import.meta.dirname;
 const rendererDir = join(here, '../renderer');
 
-const trusted = (e: IpcMainInvokeEvent): boolean =>
-  isTrustedPageUrl(
-    e.senderFrame?.url,
-    process.env.ELECTRON_RENDERER_URL,
-    pathToFileURL(rendererDir).href + '/',
-  );
+const isOurPage = (url: string | undefined): boolean =>
+  isTrustedPageUrl(url, process.env.ELECTRON_RENDERER_URL, pathToFileURL(rendererDir).href + '/');
+const trusted = (e: IpcMainInvokeEvent): boolean => isOurPage(e.senderFrame?.url);
 
 const isEncoder = (n: string): n is StreamEncoderId =>
   (STREAM_ENCODERS as readonly string[]).includes(n);
@@ -63,7 +60,7 @@ function createStudioWindow(): BrowserWindow {
 
 app.setName('Onda');
 void app.whenReady().then(() => {
-  installGuards(log);
+  installGuards(log, isOurPage);
   installDevCsp();
   // The packaged app carries its ffmpeg in Resources/resources/ffmpeg (electron-builder's
   // extraResources); from the source, the engine finds resources/ffmpeg/<platform>-<arch>.

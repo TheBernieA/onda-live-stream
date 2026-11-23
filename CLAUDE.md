@@ -85,7 +85,8 @@ src/electron/          main-process helpers that need Electron: textureRelay, se
 src/electron/preload/  preload helpers: gpuFrames (shared texture → VideoFrame), listen
 src/electron/main.ts   the app's entry: hardening, configureFfmpeg, IPC handlers, the studio window
 src/electron/ipcContract.ts  IPC channel names and payload types (shared by main and preload)
-src/electron/security/ CSP (prod meta tag / dev header), hardened webPreferences, permission guards
+src/electron/security/ CSP (prod meta tag / dev header), hardened webPreferences, permission policy
+                       (permissions.ts: Onda's own page only, microphone + output choice only), trust check
 src/renderer/encoder/  the GPU pipeline's encoder (WebCodecs, in a worker) + the PCM audio tap
 src/renderer/studio/   the studio UI (React 19, Zustand, Tailwind v4, lucide icons) — see "The studio"
 electron.vite.config.ts  builds main, the sandboxed (CommonJS) preload and the studio page
@@ -120,6 +121,12 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   encoder list comes from main (`window.onda.detectEncoders`: `probeEncoders` test-encodes each).
   They reach ffmpeg once the session passes `tuning: settings.encoding` to `buildArgs` and
   resolves `audioEncoder` 'auto' with `probeAacEncoder`.
+- **Audio settings** (`settings/AudioSection.tsx`): Mic/Aux 1–4 are mixer channels
+  (`setSlotDevice` in `audio/mixerModel.ts`: a slot with a device is a channel, a disabled slot
+  has none), each with a live `LevelMeter` (draws to the DOM per frame, no React renders); meter
+  decay and peak type (`audio/meterBallistics.ts`, IEC PPM rates, interpolated true peak) apply
+  to every meter; the monitoring device has a test chime (`AudioContext.setSinkId`). Desktop
+  audio waits for capture.
 - **Docks**: `docks/registry.tsx` maps each `DockId` to its title, icon, body, header actions and
   feature. A new dock = an id in `DOCK_IDS` + `HOME_ZONE`, and a registry entry.
 - **Reusable UI** in `components/` (Button, IconButton, Badge/StatusBadge/FeatureBadge, Switch,

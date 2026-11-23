@@ -19,6 +19,10 @@ export type AccentId = keyof typeof ACCENTS;
 const ACCENT_IDS = Object.keys(ACCENTS) as [AccentId, ...AccentId[]];
 
 const S = StreamSettingsSchema.shape;
+const MetersSchema = z.object({
+  decay: z.enum(['fast', 'medium', 'slow']),
+  peak: z.enum(['sample', 'true']),
+});
 const PrefsSchema = z.object({
   accent: z.enum(ACCENT_IDS),
   performance: S.performance,
@@ -26,6 +30,10 @@ const PrefsSchema = z.object({
   quality: S.quality,
   encoding: S.encoding,
   recordWhileStreaming: z.boolean(),
+  /** How every meter in Onda reads and falls (audio/meterBallistics.ts). */
+  meters: MetersSchema.prefault({ decay: 'fast', peak: 'sample' }),
+  /** Where you listen (bus A): an output device id, or 'default'. */
+  monitorDeviceId: z.string().min(1).max(300).prefault('default'),
 });
 type Prefs = z.infer<typeof PrefsSchema>;
 
@@ -41,6 +49,8 @@ interface PrefsState extends Prefs {
   setEncoding: (e: Partial<Encoding>) => void;
   resetEncoding: () => void;
   setRecordWhileStreaming: (on: boolean) => void;
+  setMeters: (m: Partial<Prefs['meters']>) => void;
+  setMonitorDevice: (id: string) => void;
 }
 
 const defaults = StreamSettingsSchema.parse({});
@@ -54,6 +64,8 @@ export const usePrefsStore = create<PrefsState>()(
       quality: defaults.quality,
       encoding: defaults.encoding,
       recordWhileStreaming: defaults.recording.recordWhileStreaming,
+      meters: { decay: 'fast', peak: 'sample' },
+      monitorDeviceId: 'default',
       setAccent: (accent) => set({ accent }),
       setPerformance: (performance) => set({ performance }),
       setOutputMode: (outputMode) => set({ outputMode }),
@@ -64,6 +76,8 @@ export const usePrefsStore = create<PrefsState>()(
           encoding: { ...DEFAULT_ENCODING, audioEncoder: s.encoding.audioEncoder },
         })),
       setRecordWhileStreaming: (recordWhileStreaming) => set({ recordWhileStreaming }),
+      setMeters: (m) => set((s) => ({ meters: { ...s.meters, ...m } })),
+      setMonitorDevice: (monitorDeviceId) => set({ monitorDeviceId }),
     }),
     persisted<PrefsState, typeof PrefsSchema>('prefs', PrefsSchema, (s) => ({
       accent: s.accent,
@@ -72,6 +86,8 @@ export const usePrefsStore = create<PrefsState>()(
       quality: s.quality,
       encoding: s.encoding,
       recordWhileStreaming: s.recordWhileStreaming,
+      meters: s.meters,
+      monitorDeviceId: s.monitorDeviceId,
     })),
   ),
 );

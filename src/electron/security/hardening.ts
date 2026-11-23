@@ -1,5 +1,6 @@
 import { app, session, shell, type WebContents, type WebPreferences } from 'electron';
 import { devCsp, isSafeExternalUrl } from './csp';
+import { grantPermission } from './permissions';
 import type { Logger } from '../../engine/logger';
 
 /** Hardened webPreferences for every window (ported from Lampstand). */
@@ -35,14 +36,26 @@ function lockDown(wc: WebContents, log: Logger): void {
 }
 
 /**
- * Every web contents is locked down, and every permission is refused. Camera, microphone and
- * screen capture are allowed per window once sources and guests arrive.
+ * Every web contents is locked down. Permissions follow `grantPermission` (Onda's own page,
+ * sound only for now); device access (USB, HID, serial) is always refused.
  */
-export function installGuards(log: Logger): void {
+export function installGuards(
+  log: Logger,
+  isTrustedUrl: (url: string | undefined) => boolean,
+): void {
   app.on('web-contents-created', (_e, wc) => lockDown(wc, log));
   const ses = session.defaultSession;
-  ses.setPermissionRequestHandler((_wc, _permission, cb) => cb(false));
-  ses.setPermissionCheckHandler(() => false);
+  ses.setPermissionRequestHandler((_wc, permission, cb, details) => {
+    const mediaTypes = 'mediaTypes' in details ? (details.mediaTypes ?? []) : [];
+    cb(grantPermission({ permission, trusted: isTrustedUrl(details.requestingUrl), mediaTypes }));
+  });
+  ses.setPermissionCheckHandler((_wc, permission, _origin, details) =>
+    grantPermission({
+      permission,
+      trusted: isTrustedUrl(details.requestingUrl),
+      mediaTypes: details.mediaType ? [details.mediaType] : [],
+    }),
+  );
   ses.setDevicePermissionHandler(() => false);
 }
 
