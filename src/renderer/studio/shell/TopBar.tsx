@@ -2,6 +2,7 @@ import { ArrowLeft, Circle, Settings2 } from 'lucide-react';
 import { Button, IconButton } from '../components/Button';
 import { cn } from '../lib/cn';
 import { useUiStore } from '../state/ui';
+import { ChannelsMenu } from './ChannelsMenu';
 import { DocksMenu } from './DocksMenu';
 import { GoLive } from './GoLive';
 import { LiveTitle } from './LiveTitle';
@@ -29,6 +30,7 @@ export function TopBar() {
       <Wordmark />
       {view === 'studio' ? (
         <>
+          <ChannelsMenu />
           <div className="flex flex-1 justify-center">
             <LiveTitle />
           </div>

@@ -4,7 +4,7 @@ import { Button, IconButton } from '../components/Button';
 import { TextInput } from '../components/Field';
 import { PlatformMark } from '../components/PlatformMark';
 import { Switch } from '../components/Switch';
-import { AddDestinationMenu } from '../platforms/AddDestinationMenu';
+import { AddDestinationMenu, MAX_DESTINATIONS } from '../platforms/AddDestinationMenu';
 import { PLATFORMS } from '../platforms/platforms';
 import { useStudioStore } from '../state/studio';
 import { PageHeader } from './parts';
@@ -26,7 +26,7 @@ export function DestinationsSection() {
               variant="primary"
               icon={Plus}
               onClick={toggle}
-              disabled={destinations.length >= 8}
+              disabled={destinations.length >= MAX_DESTINATIONS}
             >
               Add destination
             </Button>
