@@ -1,8 +1,11 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, shell } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { configureFfmpeg } from '../engine/ffmpeg';
 import { consoleLogger } from '../engine/logger';
+import { Accounts } from './accounts/accounts';
+import { GOOGLE } from './accounts/google';
+import { openLoopback } from './accounts/loopback';
 import { registerIpc } from './ipc';
 import { MediaLibrary } from './media/mediaLibrary';
 import { handleMediaScheme, registerMediaScheme } from './media/mediaProtocol';
@@ -48,6 +51,16 @@ function createStudioWindow(): BrowserWindow {
   return win;
 }
 
+/** Back to Onda after signing in in the browser. */
+function focusApp(): void {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  if (process.platform === 'darwin') app.focus({ steal: true });
+  win.focus();
+}
+
 app.setName('Onda');
 registerMediaScheme();
 void app.whenReady().then(() => {
@@ -61,12 +74,20 @@ void app.whenReady().then(() => {
   });
   const media = new MediaLibrary(join(app.getPath('userData'), 'media-library.json'));
   handleMediaScheme(media);
-  registerIpc({
-    isOurPage,
-    media,
-    secrets: new SecretStore(join(app.getPath('userData'), 'secrets.json')),
-    log: log.child('ipc'),
+  const secrets = new SecretStore(join(app.getPath('userData'), 'secrets.json'));
+  const accounts = new Accounts({
+    secrets,
+    fetch: (input, init) => fetch(input, init),
+    openLoopback,
+    openBrowser: (url) => shell.openExternal(url),
+    focusApp,
+    log: log.child('accounts'),
+    google: {
+      clientId: GOOGLE.clientId,
+      clientSecret: import.meta.env.MAIN_VITE_GOOGLE_CLIENT_SECRET,
+    },
   });
+  registerIpc({ isOurPage, media, secrets, accounts, log: log.child('ipc') });
   createStudioWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createStudioWindow();

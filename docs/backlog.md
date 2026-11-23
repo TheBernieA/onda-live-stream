@@ -71,7 +71,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 
 | Item | Status | Notes |
 |---|---|---|
-| Platform sign-in (YouTube, Twitch, Facebook, Kick) | Planned | OAuth in the system browser; tokens in `SecretStore`. Each platform's API needs its own app review. |
+| Platform sign-in (YouTube, Twitch, Facebook, Kick) | YouTube in testing | YouTube connects from its destination popup (`src/electron/accounts/`: browser + PKCE + loopback, refresh token in `SecretStore`). Google app in Testing (100 test users) until verified (domain, privacy policy, demo video). Next: fetch the stream key and set the title through the account; Twitch, then Facebook (Meta App Review + business verification), then Kick. |
 | Live title applied to platforms | UI ready | Title, per-platform limits and per-destination sync exist; Facebook and Kick limits unknown until sign-in. |
 | Category / game, description, tags | Planned | |
 | Viewers and likes per channel | UI ready | The channels row shows the slots (`shell/ChannelsBar.tsx`); needs platform sign-in and each platform's live stats API. |

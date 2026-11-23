@@ -90,6 +90,11 @@ src/electron/ipcContract.ts  IPC channel names and payload types (shared by main
 src/electron/media/    the media library (ids → files the creator imported; media-library.json in
                        userData), the onda-media://item/<id> scheme (library files only, byte
                        ranges for seeking); src/electron/mediaTypes.ts: what Onda plays
+src/electron/accounts/ platform sign-in: oauth.ts (PKCE, callback parsing), loopback.ts (one-off
+                       127.0.0.1 server), google.ts (client ID, token exchange, channel, revoke),
+                       accounts.ts (connect/status/disconnect; refresh token JSON in SecretStore as
+                       account:<platform>; the page only gets the channel name). Client secret from
+                       MAIN_VITE_GOOGLE_CLIENT_SECRET in .env.local (see .env.example; never committed)
 src/electron/security/ CSP (prod meta tag / dev header), hardened webPreferences, permission policy
                        (permissions.ts: Onda's own page only, microphone + output choice only), trust check
 src/renderer/encoder/  the GPU pipeline's encoder (WebCodecs, in a worker) + the PCM audio tap

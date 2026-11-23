@@ -19,7 +19,39 @@ export const Channels = {
   mediaPick: 'onda:media:pick',
   mediaAdd: 'onda:media:add',
   mediaRemove: 'onda:media:remove',
+  /** Platform accounts: sign in (in the browser), stop waiting, who is connected, disconnect. */
+  accountConnect: 'onda:account:connect',
+  accountCancel: 'onda:account:cancel',
+  accountStatus: 'onda:account:status',
+  accountDisconnect: 'onda:account:disconnect',
 } as const;
+
+/** Platforms Onda can sign in to so far. */
+export const ACCOUNT_PLATFORMS = ['youtube'] as const;
+export type AccountPlatform = (typeof ACCOUNT_PLATFORMS)[number];
+
+/** What the page learns about a connected account: its name, never a token. */
+export interface ConnectedAccount {
+  name: string;
+}
+export type AccountStatus = Record<AccountPlatform, ConnectedAccount | null>;
+
+export type ConnectFailure =
+  /** Onda was built without the platform's app credentials. */
+  | 'notConfigured'
+  /** Another sign-in started, or the person pressed Cancel. */
+  | 'cancelled'
+  /** The person said no on the platform's page. */
+  | 'denied'
+  /** Some permissions were unticked on the consent page. */
+  | 'scopes'
+  /** The Google account has no YouTube channel. */
+  | 'noChannel'
+  | 'timeout'
+  | 'failed';
+export type ConnectResult =
+  | { ok: true; account: ConnectedAccount }
+  | { ok: false; reason: ConnectFailure };
 
 export interface AppMetrics {
   /** Share of the whole computer's CPU used by Onda's processes, 0–100. */

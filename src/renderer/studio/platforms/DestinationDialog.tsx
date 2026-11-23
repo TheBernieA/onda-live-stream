@@ -9,6 +9,8 @@ import { cn } from '../lib/cn';
 import { useStreamKeysStore } from '../state/streamKeys';
 import { useStudioStore, type Destination } from '../state/studio';
 import { useUiStore, type DestinationDialog as DialogState } from '../state/ui';
+import { ACCOUNT_PLATFORMS, type AccountPlatform } from '../../../electron/ipcContract';
+import { AccountConnect } from './AccountConnect';
 import { checkDestination } from './destinationForm';
 import { PLATFORM_IDS, PLATFORMS, type PlatformId } from './platforms';
 
@@ -175,6 +177,8 @@ function DestinationFormView({
           void submit();
         }}
       >
+        {isAccountPlatform(platform) && <AccountConnect platform={platform} />}
+
         <Field label="Name" error={problems.name}>
           {(id) => (
             <TextInput
@@ -303,6 +307,9 @@ function DestinationFormView({
     </Modal>
   );
 }
+
+const isAccountPlatform = (p: PlatformId): p is AccountPlatform & PlatformId =>
+  (ACCOUNT_PLATFORMS as readonly string[]).includes(p);
 
 function Field({
   label,

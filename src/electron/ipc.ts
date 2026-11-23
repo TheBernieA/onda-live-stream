@@ -5,7 +5,8 @@ import { cleanStreamKey, isStreamKey } from '../engine/addresses';
 import { findFfmpeg, probeAacEncoder, probeEncoders } from '../engine/ffmpeg';
 import type { Logger } from '../engine/logger';
 import { STREAM_ENCODERS, type StreamEncoderId } from '../engine/types';
-import { Channels, type AppMetrics, type EncoderSupport } from './ipcContract';
+import type { Accounts } from './accounts/accounts';
+import { ACCOUNT_PLATFORMS, Channels, type AppMetrics, type EncoderSupport } from './ipcContract';
 import type { MediaLibrary } from './media/mediaLibrary';
 import { MAX_IMPORT } from './media/mediaLibrary';
 import { MEDIA_EXTENSIONS } from './mediaTypes';
@@ -14,6 +15,7 @@ import type { SecretStore } from './secretStore';
 const DestinationId = z.string().min(1).max(64);
 const SaveKey = z.object({ id: DestinationId, key: z.string().min(1).max(2000) });
 const Ids = z.array(DestinationId).max(16);
+const Platform = z.enum(ACCOUNT_PLATFORMS);
 
 /** Stream keys are saved under this name in the secret store. */
 export const streamKeyName = (destinationId: string): string => `stream-key:${destinationId}`;
@@ -42,6 +44,7 @@ interface IpcDeps {
   isOurPage: (url: string | undefined) => boolean;
   secrets: SecretStore;
   media: MediaLibrary;
+  accounts: Accounts;
   log: Logger;
 }
 
@@ -49,7 +52,7 @@ interface IpcDeps {
  * Every IPC handler. Each checks the sender is Onda's page and parses its arguments with Zod;
  * a refused or malformed call gets null. Stream keys go in and are never sent back out.
  */
-export function registerIpc({ isOurPage, secrets, media, log }: IpcDeps): void {
+export function registerIpc({ isOurPage, secrets, media, accounts, log }: IpcDeps): void {
   const handle = <S extends z.ZodType, R>(
     channel: string,
     schema: S,
@@ -106,6 +109,18 @@ export function registerIpc({ isOurPage, secrets, media, log }: IpcDeps): void {
   );
   handle(Channels.mediaRemove, DestinationId, async (id) => {
     await media.remove(id);
+    return true;
+  });
+
+  // Accounts: tokens stay in main; the page gets a channel's name or why sign-in stopped.
+  handle(Channels.accountConnect, Platform, (p) => accounts.connect(p));
+  handle(Channels.accountCancel, z.undefined(), () => {
+    accounts.cancel();
+    return Promise.resolve(true);
+  });
+  handle(Channels.accountStatus, z.undefined(), () => accounts.status());
+  handle(Channels.accountDisconnect, Platform, async (p) => {
+    await accounts.disconnect(p);
     return true;
   });
 

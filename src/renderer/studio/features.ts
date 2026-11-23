@@ -8,6 +8,7 @@ import {
   Images,
   Keyboard,
   LayoutDashboard,
+  LogIn,
   Mic,
   MessagesSquare,
   Palette,
@@ -102,6 +103,13 @@ export const FEATURES = {
     description:
       'YouTube, Twitch, Facebook, Kick, any RTMP(S) server and direct SRT links at once, each with its own status.',
     icon: Radio,
+    status: 'preview',
+  },
+  accounts: {
+    title: 'Connect your channels',
+    description:
+      'Sign in to YouTube from a destination, in your browser; Onda keeps the access in your system’s keychain and never sees your password. Twitch, Facebook and Kick next; then titles, viewers, likes and chat from each account.',
+    icon: LogIn,
     status: 'preview',
   },
   golive: {

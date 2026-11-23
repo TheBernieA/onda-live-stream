@@ -1,5 +1,12 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import { Channels, type AppMetrics, type EncoderSupport } from '../ipcContract';
+import {
+  Channels,
+  type AccountPlatform,
+  type AccountStatus,
+  type AppMetrics,
+  type ConnectResult,
+  type EncoderSupport,
+} from '../ipcContract';
 import type { MediaItem } from '../mediaTypes';
 
 /**
@@ -42,6 +49,20 @@ const api = {
       ipcRenderer.invoke(Channels.savedStreamKeys, ids) as Promise<Record<string, boolean> | null>,
     forget: (id: string): Promise<boolean | null> =>
       ipcRenderer.invoke(Channels.forgetStreamKey, id) as Promise<boolean | null>,
+  },
+  /**
+   * Platform accounts. Signing in happens in the system browser; the page learns the channel's
+   * name (or why it stopped), never a token.
+   */
+  accounts: {
+    connect: (platform: AccountPlatform): Promise<ConnectResult | null> =>
+      ipcRenderer.invoke(Channels.accountConnect, platform) as Promise<ConnectResult | null>,
+    cancel: (): Promise<boolean | null> =>
+      ipcRenderer.invoke(Channels.accountCancel) as Promise<boolean | null>,
+    status: (): Promise<AccountStatus | null> =>
+      ipcRenderer.invoke(Channels.accountStatus) as Promise<AccountStatus | null>,
+    disconnect: (platform: AccountPlatform): Promise<boolean | null> =>
+      ipcRenderer.invoke(Channels.accountDisconnect, platform) as Promise<boolean | null>,
   },
 } as const;
 
