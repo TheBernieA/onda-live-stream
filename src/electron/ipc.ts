@@ -1,4 +1,4 @@
-import { app, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { cpus } from 'node:os';
 import { z } from 'zod';
 import { cleanStreamKey, isStreamKey } from '../engine/addresses';
@@ -6,6 +6,9 @@ import { findFfmpeg, probeAacEncoder, probeEncoders } from '../engine/ffmpeg';
 import type { Logger } from '../engine/logger';
 import { STREAM_ENCODERS, type StreamEncoderId } from '../engine/types';
 import { Channels, type AppMetrics, type EncoderSupport } from './ipcContract';
+import type { MediaLibrary } from './media/mediaLibrary';
+import { MAX_IMPORT } from './media/mediaLibrary';
+import { MEDIA_EXTENSIONS } from './mediaTypes';
 import type { SecretStore } from './secretStore';
 
 const DestinationId = z.string().min(1).max(64);
@@ -38,6 +41,7 @@ interface IpcDeps {
   /** Only Onda's own page may call main (security/trust.ts). */
   isOurPage: (url: string | undefined) => boolean;
   secrets: SecretStore;
+  media: MediaLibrary;
   log: Logger;
 }
 
@@ -45,7 +49,7 @@ interface IpcDeps {
  * Every IPC handler. Each checks the sender is Onda's page and parses its arguments with Zod;
  * a refused or malformed call gets null. Stream keys go in and are never sent back out.
  */
-export function registerIpc({ isOurPage, secrets, log }: IpcDeps): void {
+export function registerIpc({ isOurPage, secrets, media, log }: IpcDeps): void {
   const handle = <S extends z.ZodType, R>(
     channel: string,
     schema: S,
@@ -78,6 +82,31 @@ export function registerIpc({ isOurPage, secrets, log }: IpcDeps): void {
   handle(Channels.savedStreamKeys, Ids, async (ids) => {
     const names = await secrets.names();
     return Object.fromEntries(ids.map((id) => [id, names.has(streamKeyName(id))]));
+  });
+
+  handle(Channels.mediaList, z.undefined(), () => media.list());
+  handle(Channels.mediaPick, z.undefined(), async () => {
+    const win = BrowserWindow.getFocusedWindow();
+    const options: Electron.OpenDialogOptions = {
+      title: 'Add media',
+      properties: ['openFile', 'multiSelections'],
+      filters: [
+        { name: 'Video, audio and pictures', extensions: MEDIA_EXTENSIONS.map((e) => e.slice(1)) },
+      ],
+    };
+    const picked = await (win
+      ? dialog.showOpenDialog(win, options)
+      : dialog.showOpenDialog(options));
+    return picked.canceled ? [] : media.add(picked.filePaths);
+  });
+  // Dropped files arrive as paths (the preload reads them from the File objects); the library
+  // takes only media files that exist.
+  handle(Channels.mediaAdd, z.array(z.string().min(1).max(4096)).max(MAX_IMPORT), (paths) =>
+    media.add(paths),
+  );
+  handle(Channels.mediaRemove, DestinationId, async (id) => {
+    await media.remove(id);
+    return true;
   });
 
   handle(Channels.forgetStreamKey, DestinationId, async (id) => {

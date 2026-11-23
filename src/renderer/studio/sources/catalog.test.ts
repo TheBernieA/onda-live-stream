@@ -15,3 +15,10 @@ describe('source catalogue', () => {
     expect(SOURCE_GROUPS.map((g) => g.label)).toEqual(['Capture', 'Media', 'Onda']);
   });
 });
+
+describe('what works now', () => {
+  it('media and text open their panels; the rest are on their way', () => {
+    const now = SOURCE_KINDS.filter((k) => k.opens).map((k) => `${k.id}>${k.opens}`);
+    expect(now).toEqual(['video>media', 'image>media', 'text>text', 'text-template>text']);
+  });
+});

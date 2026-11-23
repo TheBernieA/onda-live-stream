@@ -70,6 +70,12 @@
     opacity: 0;
   }
 }
+/* Scrolling text graphics (text/TextGraphic.tsx). */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
 @keyframes live {
   50% {
     opacity: 0.45;

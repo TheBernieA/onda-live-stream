@@ -1,0 +1,113 @@
+import { z } from 'zod';
+import { ANCHORS } from '../overlay/logoPlacement';
+import { TEXT_TEMPLATES } from '../text/templates';
+
+/**
+ * What a scene shows: media (pictures and videos from the library) and text, each in a box on
+ * the picture. Placement is the logo's model (overlay/logoPlacement.ts): pinned to one of nine
+ * spots, or placed freely, with a width.
+ */
+const PlacementSchema = z.object({
+  anchor: z.enum(ANCHORS).nullable(),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  size: z.number().min(0.03).max(1),
+  margin: z.number().min(0).max(0.1),
+});
+
+const base = {
+  id: z.string().min(1).max(64),
+  placement: PlacementSchema,
+  visible: z.boolean(),
+};
+
+export const MediaSceneItemSchema = z.object({
+  ...base,
+  type: z.literal('media'),
+  mediaId: z.string().min(1).max(64),
+  kind: z.enum(['video', 'image']),
+  name: z.string().max(260),
+  /** Height / width (updated once the file is loaded). */
+  aspect: z.number().positive().max(20),
+  loop: z.boolean(),
+  muted: z.boolean(),
+});
+
+export const TextSceneItemSchema = z.object({
+  ...base,
+  type: z.literal('text'),
+  template: z.enum(TEXT_TEMPLATES),
+  title: z.string().max(300),
+  subtitle: z.string().max(120),
+  /** The bar's colour; '' follows the studio's accent. */
+  accent: z.string().max(20),
+  /** Scrolling speed for marquees (1 = normal). */
+  speed: z.number().min(0.25).max(4),
+});
+
+export const SceneItemSchema = z.discriminatedUnion('type', [
+  MediaSceneItemSchema,
+  TextSceneItemSchema,
+]);
+export type MediaSceneItem = z.infer<typeof MediaSceneItemSchema>;
+export type TextSceneItem = z.infer<typeof TextSceneItemSchema>;
+export type SceneItem = z.infer<typeof SceneItemSchema>;
+export type Placement = z.infer<typeof PlacementSchema>;
+
+/** Items per scene id, back to front. */
+export type SceneItems = Record<string, SceneItem[]>;
+
+export function addItem(all: SceneItems, sceneId: string, item: SceneItem): SceneItems {
+  return { ...all, [sceneId]: [...(all[sceneId] ?? []), item] };
+}
+
+export function updateItem(
+  all: SceneItems,
+  sceneId: string,
+  id: string,
+  patch: Partial<SceneItem>,
+): SceneItems {
+  const list = all[sceneId];
+  if (!list) return all;
+  return {
+    ...all,
+    [sceneId]: list.map((it) => (it.id === id ? ({ ...it, ...patch } as SceneItem) : it)),
+  };
+}
+
+export function removeItem(all: SceneItems, sceneId: string, id: string): SceneItems {
+  const list = all[sceneId];
+  return list ? { ...all, [sceneId]: list.filter((it) => it.id !== id) } : all;
+}
+
+/** Bring an item to the front of its scene. */
+export function raiseItem(all: SceneItems, sceneId: string, id: string): SceneItems {
+  const list = all[sceneId];
+  const item = list?.find((it) => it.id === id);
+  return list && item ? { ...all, [sceneId]: [...list.filter((it) => it.id !== id), item] } : all;
+}
+
+/** A file left the library: it leaves every scene too. */
+export function removeMedia(all: SceneItems, mediaId: string): SceneItems {
+  return Object.fromEntries(
+    Object.entries(all).map(([scene, list]) => [
+      scene,
+      list.filter((it) => it.type !== 'media' || it.mediaId !== mediaId),
+    ]),
+  );
+}
+
+/** A scene was deleted: its items go with it. */
+export function dropScene(all: SceneItems, sceneId: string): SceneItems {
+  return Object.fromEntries(Object.entries(all).filter(([scene]) => scene !== sceneId));
+}
+
+const CORNERS = ['top-right', 'top-left', 'bottom-right', 'bottom-left'] as const;
+
+/** Where new media goes: the first corner no visible media item is pinned to (top right first). */
+export function freeCorner(list: readonly SceneItem[]): (typeof CORNERS)[number] {
+  const taken = new Set(
+    list.filter((i) => i.type === 'media' && i.visible).map((i) => i.placement.anchor),
+  );
+  return CORNERS.find((c) => !taken.has(c)) ?? 'top-right';
+}

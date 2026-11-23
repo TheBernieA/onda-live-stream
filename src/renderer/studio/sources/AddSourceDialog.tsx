@@ -26,6 +26,7 @@ function Picker({ initial, onClose }: { initial: string | undefined; onClose: ()
   const [selected, setSelected] = useState<string | undefined>(initial);
   const kind = SOURCE_KINDS.find((k) => k.id === selected);
   const studioMode = useStudioStore((s) => s.studioMode);
+  const openDrawer = useUiStore((s) => s.openDrawer);
   const scene = useStudioStore((s) =>
     s.scenes.find((x) => x.id === (s.studioMode ? s.previewSceneId : s.activeSceneId)),
   );
@@ -45,15 +46,27 @@ function Picker({ initial, onClose }: { initial: string | undefined; onClose: ()
       footer={
         <>
           <span className="text-xs text-ink-3">
-            Sources are on their way: here’s everything Onda will offer.
+            Media and text work now; the rest are on their way.
           </span>
           <span className="flex-1" />
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" disabled>
-            Add source · soon
-          </Button>
+          {kind?.opens ? (
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (kind.opens) openDrawer(kind.opens);
+                onClose();
+              }}
+            >
+              Open {kind.opens === 'media' ? 'Media' : 'Text'}
+            </Button>
+          ) : (
+            <Button variant="primary" disabled>
+              Add source · soon
+            </Button>
+          )}
         </>
       }
     >
@@ -103,6 +116,11 @@ function Group({
               >
                 <k.icon size={16} className={on ? 'text-accent' : 'text-ink-3'} strokeWidth={1.8} />
                 <span className="flex-1 truncate">{k.name}</span>
+                {k.opens && (
+                  <span className="rounded-full bg-ok/12 px-1.5 text-[10px] font-semibold text-ok">
+                    Now
+                  </span>
+                )}
                 {k.systems !== 'both' && (
                   <span className="text-[10.5px] text-ink-3">{SYSTEMS_LABEL[k.systems]}</span>
                 )}
@@ -138,7 +156,7 @@ function Details({ kind, onClose }: { kind: SourceKind | undefined; onClose: () 
           <span className="accent-gradient absolute inset-0 rounded-2xl opacity-20" />
           <kind.icon size={22} className="relative" />
         </span>
-        <Badge>Soon</Badge>
+        {kind.opens ? <Badge tone="ok">Available</Badge> : <Badge>Soon</Badge>}
       </div>
       <h3 className="mt-4 text-[16px] font-semibold">{kind.name}</h3>
       <p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">{kind.summary}</p>

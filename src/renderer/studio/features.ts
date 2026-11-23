@@ -5,6 +5,7 @@ import {
   Columns2,
   Gauge,
   Image,
+  Images,
   Keyboard,
   LayoutDashboard,
   Mic,
@@ -20,6 +21,7 @@ import {
   Sparkles,
   Sticker,
   Tv,
+  Type,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -137,10 +139,24 @@ export const FEATURES = {
     icon: ScreenShare,
     status: 'soon',
   },
+  media: {
+    title: 'Media library',
+    description:
+      'Keep your videos, music and pictures in Media (rail). Preview a clip or picture in Edit or send it straight live, in a box you can drag anywhere, pin to a corner and resize; music plays in the background with loop and volume. Reaches the stream with the compositor and sound engine.',
+    icon: Images,
+    status: 'preview',
+  },
+  text: {
+    title: 'Text and lower thirds',
+    description:
+      'Text (rail): news lower thirds, name and role, a news ticker and scrolling text with adjustable speed, and title cards. Edit the words and colour as you go; move and resize them on the picture.',
+    icon: Type,
+    status: 'preview',
+  },
   widgets: {
     title: 'Overlays and widgets',
     description:
-      'Chat overlay, text templates, stickers and GIFs, music playlist, audio visualizer, background templates, clock and countdown, viewer count and goals, and your phone as a camera.',
+      'Chat overlay, stickers and GIFs, music playlist, audio visualizer, background templates, clock and countdown, viewer count and goals, and your phone as a camera.',
     icon: Sticker,
     status: 'soon',
   },

@@ -15,6 +15,19 @@ export type SettingsSection =
   | 'shortcuts'
   | 'about';
 
+/** The panels that open beside the rail. */
+export type Drawer = 'media' | 'text';
+
+/** The item picked on a stage (its frame and toolbar show). */
+export interface Selection {
+  sceneId: string;
+  itemId: string;
+  /** Which picture it was picked in (Edit and Live can show the same scene). */
+  stage: StageKey;
+}
+
+export type StageKey = 'single' | 'edit' | 'live';
+
 export interface Toast {
   id: number;
   title: string;
@@ -28,6 +41,12 @@ export type DestinationDialog = { platform?: PlatformId } | { id: string };
 interface UiState {
   view: View;
   destinationDialog: DestinationDialog | null;
+  drawer: Drawer | null;
+  toggleDrawer: (d: Drawer) => void;
+  openDrawer: (d: Drawer) => void;
+  closeDrawer: () => void;
+  selected: Selection | null;
+  select: (s: Selection | null) => void;
   /** Sources › Add source, open on a kind of source or none. */
   sourcePicker: { kind?: string } | null;
   openSourcePicker: (kind?: string) => void;
@@ -49,6 +68,12 @@ export const useUiStore = create<UiState>()((set, get) => ({
   view: 'studio',
   section: 'guide',
   destinationDialog: null,
+  drawer: null,
+  toggleDrawer: (d) => set((s) => ({ drawer: s.drawer === d ? null : d, view: 'studio' })),
+  openDrawer: (drawer) => set({ drawer, view: 'studio' }),
+  closeDrawer: () => set({ drawer: null }),
+  selected: null,
+  select: (selected) => set({ selected }),
   sourcePicker: null,
   openSourcePicker: (kind) => set({ sourcePicker: kind ? { kind } : {} }),
   closeSourcePicker: () => set({ sourcePicker: null }),

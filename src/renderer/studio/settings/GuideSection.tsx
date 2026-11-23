@@ -5,6 +5,7 @@ import {
   Columns2,
   GripVertical,
   Image,
+  Images,
   Layers,
   Radio,
   Tv,
@@ -56,6 +57,11 @@ const STEPS: Step[] = [
     icon: Layers,
     title: 'Build scenes from sources',
     body: 'In the Sources panel, click + to see every source: cameras, screens, media, and Onda’s overlays like chat, clocks and stickers. Each shows what it does; they’re arriving soon.',
+  },
+  {
+    icon: Images,
+    title: 'Bring your media and text',
+    body: 'Media on the rail keeps your videos, music and pictures: preview one in Edit or send it live, then drag it, pin it to a corner and resize it. Music plays in the background. Text has lower thirds, tickers and titles you can edit as you go.',
   },
   {
     icon: Columns2,

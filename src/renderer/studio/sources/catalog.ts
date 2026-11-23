@@ -1,3 +1,4 @@
+import type { Drawer } from '../state/ui';
 import {
   AppWindow,
   AudioWaveform,
@@ -42,6 +43,8 @@ export interface SourceKind {
   details: readonly string[];
   /** Which systems can have it ('both' for macOS and Windows). */
   systems: 'both' | 'windows' | 'macos';
+  /** Available now, from this side panel (the rest are on their way). */
+  opens?: Drawer;
 }
 
 export interface SourceGroup {
@@ -147,14 +150,16 @@ export const SOURCE_GROUPS: readonly SourceGroup[] = [
       {
         id: 'video',
         name: 'Video / music',
+        opens: 'media',
         icon: Film,
-        summary: 'A video or audio file: intros, clips, background music.',
+        summary: 'A video or audio file: intros, clips, background music. Add yours in Media.',
         details: ['Loop, restart when shown, or play once', 'Its sound joins the mixer'],
         systems: 'both',
       },
       {
         id: 'image',
         name: 'Image',
+        opens: 'media',
         icon: Image,
         summary: 'A picture or graphic: frames, banners, a still background.',
         details: ['PNG with transparency for overlays'],
@@ -180,9 +185,14 @@ export const SOURCE_GROUPS: readonly SourceGroup[] = [
       {
         id: 'text',
         name: 'Text',
+        opens: 'text',
         icon: Type,
-        summary: 'A line or block of text in any font, colour and outline.',
-        details: ['Can read from a file that another app updates'],
+        summary:
+          'Your own words on the picture, in any colour: titles, lower thirds, scrolling text.',
+        details: [
+          'Edit it as you go, on the picture',
+          'Reading from a file another app updates: soon',
+        ],
         systems: 'both',
       },
       {
@@ -228,6 +238,7 @@ export const SOURCE_GROUPS: readonly SourceGroup[] = [
       {
         id: 'text-template',
         name: 'Text templates',
+        opens: 'text',
         icon: Captions,
         summary: 'Ready-made titles, lower thirds and captions, animated in and out.',
         details: ['Change the words, keep the design'],

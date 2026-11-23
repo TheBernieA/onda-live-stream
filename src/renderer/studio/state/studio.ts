@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { persisted } from '../lib/persisted';
+import * as items from '../scenes/sceneItems';
+import { SceneItemSchema, type SceneItem } from '../scenes/sceneItems';
 import * as scenes from '../scenes/sceneModel';
 import { ANCHORS, type LogoPlacement } from '../overlay/logoPlacement';
 import { PLATFORM_IDS } from '../platforms/platforms';
@@ -50,6 +52,8 @@ const StudioSchema = z.object({
     .object({ kind: z.enum(['cut', 'fade']), ms: z.number().int().min(100).max(3000) })
     .prefault({ kind: 'fade', ms: 300 }),
   logo: LogoSchema,
+  /** What each scene shows (media and text), by scene id. */
+  items: z.record(z.string().max(64), z.array(SceneItemSchema).max(100)).prefault({}),
 });
 type Studio = z.infer<typeof StudioSchema>;
 
@@ -59,6 +63,13 @@ interface StudioState extends Studio {
   /** Edit beside Live (not saved: Onda always opens in studio mode). */
   studioMode: boolean;
   setTitle: (title: string) => void;
+  /** Add an item to the Edit scene (studio mode) or the Live one; its scene's id. */
+  addItem: (to: 'edit' | 'live', item: SceneItem) => string;
+  updateItem: (sceneId: string, id: string, patch: Partial<SceneItem>) => void;
+  removeItem: (sceneId: string, id: string) => void;
+  raiseItem: (sceneId: string, id: string) => void;
+  /** A file left the media library. */
+  removeMedia: (mediaId: string) => void;
   /** Add a destination (on); its id, for saving its stream key. */
   addDestination: (d: Omit<Destination, 'id' | 'enabled'>) => string;
   updateDestination: (id: string, patch: Partial<Omit<Destination, 'id'>>) => void;
@@ -85,7 +96,7 @@ const firstScenes: Scene[] = [
 
 export const useStudioStore = create<StudioState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       title: '',
       destinations: [],
       scenes: firstScenes,
@@ -94,6 +105,7 @@ export const useStudioStore = create<StudioState>()(
       // Onda opens in studio mode: Edit beside Live (not saved, so every launch starts this way).
       studioMode: true,
       transition: { kind: 'fade', ms: 300 },
+      items: {},
       logo: {
         src: null,
         name: '',
@@ -124,7 +136,22 @@ export const useStudioStore = create<StudioState>()(
         set((s) => ({
           scenes: s.scenes.map((x) => (x.id === id ? { ...x, name: name.trim() || x.name } : x)),
         })),
-      removeScene: (id) => set((s) => scenes.removeScene(s, id)),
+      removeScene: (id) =>
+        set((s) => {
+          const next = scenes.removeScene(s, id);
+          return next === s ? s : { ...next, items: items.dropScene(s.items, id) };
+        }),
+      addItem: (to, item) => {
+        const s = get();
+        const sceneId = to === 'edit' && s.studioMode ? s.previewSceneId : s.activeSceneId;
+        set({ items: items.addItem(s.items, sceneId, item) });
+        return sceneId;
+      },
+      updateItem: (sceneId, id, patch) =>
+        set((s) => ({ items: items.updateItem(s.items, sceneId, id, patch) })),
+      removeItem: (sceneId, id) => set((s) => ({ items: items.removeItem(s.items, sceneId, id) })),
+      raiseItem: (sceneId, id) => set((s) => ({ items: items.raiseItem(s.items, sceneId, id) })),
+      removeMedia: (mediaId) => set((s) => ({ items: items.removeMedia(s.items, mediaId) })),
       selectScene: (id) => set((s) => scenes.selectScene(s, id)),
       setStudioMode: (on) => set((s) => scenes.setStudioMode(s, on)),
       takeLive: () => set((s) => scenes.takeLive(s)),
@@ -143,6 +170,7 @@ export const useStudioStore = create<StudioState>()(
         activeSceneId: s.activeSceneId,
         transition: s.transition,
         logo: s.logo,
+        items: s.items,
       }),
       // Edit starts on what's live.
       (saved) => ({

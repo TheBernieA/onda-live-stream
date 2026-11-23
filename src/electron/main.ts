@@ -4,6 +4,8 @@ import { pathToFileURL } from 'node:url';
 import { configureFfmpeg } from '../engine/ffmpeg';
 import { consoleLogger } from '../engine/logger';
 import { registerIpc } from './ipc';
+import { MediaLibrary } from './media/mediaLibrary';
+import { handleMediaScheme, registerMediaScheme } from './media/mediaProtocol';
 import { SecretStore } from './secretStore';
 import { installDevCsp, installGuards, secureWebPreferences } from './security/hardening';
 import { isTrustedPageUrl } from './security/trust';
@@ -47,6 +49,7 @@ function createStudioWindow(): BrowserWindow {
 }
 
 app.setName('Onda');
+registerMediaScheme();
 void app.whenReady().then(() => {
   installGuards(log, isOurPage);
   installDevCsp();
@@ -56,8 +59,11 @@ void app.whenReady().then(() => {
     dataDir: app.getPath('userData'),
     shippedDir: app.isPackaged ? join(process.resourcesPath, 'resources', 'ffmpeg') : null,
   });
+  const media = new MediaLibrary(join(app.getPath('userData'), 'media-library.json'));
+  handleMediaScheme(media);
   registerIpc({
     isOurPage,
+    media,
     secrets: new SecretStore(join(app.getPath('userData'), 'secrets.json')),
     log: log.child('ipc'),
   });

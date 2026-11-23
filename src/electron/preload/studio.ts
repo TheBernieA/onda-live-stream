@@ -1,5 +1,6 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { Channels, type AppMetrics, type EncoderSupport } from '../ipcContract';
+import type { MediaItem } from '../mediaTypes';
 
 /**
  * The studio window's API. Verbs only, never `ipcRenderer` (CLAUDE.md › Working rules). It grows
@@ -14,6 +15,22 @@ const api = {
   /** Onda's CPU and memory use (null if refused). */
   appMetrics: (): Promise<AppMetrics | null> =>
     ipcRenderer.invoke(Channels.appMetrics) as Promise<AppMetrics | null>,
+  /** The media library. The page gets ids and names, never paths. */
+  media: {
+    list: (): Promise<MediaItem[] | null> =>
+      ipcRenderer.invoke(Channels.mediaList) as Promise<MediaItem[] | null>,
+    /** Opens the system's file picker. */
+    pick: (): Promise<MediaItem[] | null> =>
+      ipcRenderer.invoke(Channels.mediaPick) as Promise<MediaItem[] | null>,
+    /** Files dropped on the page. */
+    add: (files: File[]): Promise<MediaItem[] | null> =>
+      ipcRenderer.invoke(
+        Channels.mediaAdd,
+        files.map((f) => webUtils.getPathForFile(f)).filter(Boolean),
+      ) as Promise<MediaItem[] | null>,
+    remove: (id: string): Promise<boolean | null> =>
+      ipcRenderer.invoke(Channels.mediaRemove, id) as Promise<boolean | null>,
+  },
   /**
    * Stream keys: saved encrypted by main (OS keychain). The page can save one, ask which
    * destinations have one, or forget one; it can never read a key back.

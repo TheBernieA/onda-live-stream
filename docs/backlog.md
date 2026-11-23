@@ -33,6 +33,9 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Scene compositor | Planned | Port `reference/lampstand/renderer-package/sceneRenderer.ts`. Draws the logo at `logoBox()`. |
 | Sources: capture | Planned | Camera / capture card, microphone, desktop audio, app audio, screen, screen region, window, game (Windows), NDI input, Spout (Windows) / Syphon (macOS). Listed in Sources › + (`sources/catalog.ts`). |
 | Sources: media | Planned | Video / music, image, image slideshow, web page (OBS browser-source URLs), text, colour panel. |
+| Media and text on the stream | UI ready | Media library (rail › Media) and text graphics (rail › Text) are placed per scene (`scenes/sceneItems.ts`) and play in the studio; the compositor draws them into the stream, and video and background-audio sound joins the mixer with the sound engine. |
+| Text: animated in/out, own fonts, read text from a file | Planned | |
+| Music playlist (queue, shuffle, crossfade, ducking) | Planned | Background audio plays one track with loop today. |
 | Onda sources and widgets | Planned | Phone camera, guest, chat overlay, text templates, stickers and GIFs, music playlist, audio visualizer, background templates, clock and countdown, viewers and goals. |
 | Source transforms (move, resize, crop), visibility, lock, order | Planned | |
 | Real scene thumbnails | Planned | Cards show a tint until the compositor renders them. |

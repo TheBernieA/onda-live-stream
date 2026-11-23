@@ -3,6 +3,8 @@ import { TooltipLayer } from './components/TooltipLayer';
 import { DestinationDialog } from './platforms/DestinationDialog';
 import { AddSourceDialog } from './sources/AddSourceDialog';
 import { SettingsPage } from './settings/SettingsPage';
+import { Drawer } from './drawers/Drawer';
+import { BackgroundAudio } from './shell/BackgroundAudio';
 import { ChannelsBar } from './shell/ChannelsBar';
 import { NavRail } from './shell/NavRail';
 import { StatusBar } from './shell/StatusBar';
@@ -28,7 +30,10 @@ export function App() {
         {view === 'studio' ? (
           <div className="flex min-w-0 flex-1 flex-col">
             <ChannelsBar />
-            <Workspace />
+            <div className="flex min-h-0 flex-1">
+              <Drawer />
+              <Workspace />
+            </div>
           </div>
         ) : (
           <SettingsPage />
@@ -39,6 +44,7 @@ export function App() {
       <AddSourceDialog />
       <Toasts />
       <TooltipLayer />
+      <BackgroundAudio />
     </div>
   );
 }

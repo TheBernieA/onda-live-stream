@@ -14,6 +14,11 @@ export const Channels = {
   forgetStreamKey: 'onda:stream-key:forget',
   /** Onda's own CPU and memory use, for the status bar. */
   appMetrics: 'onda:app-metrics',
+  /** The media library: list, pick files (native dialog), add dropped files, remove. */
+  mediaList: 'onda:media:list',
+  mediaPick: 'onda:media:pick',
+  mediaAdd: 'onda:media:add',
+  mediaRemove: 'onda:media:remove',
 } as const;
 
 export interface AppMetrics {

@@ -87,6 +87,9 @@ src/electron/main.ts   the app's entry: hardening, configureFfmpeg, the studio w
 src/electron/ipc.ts    every IPC handler (sender must be Onda's page; arguments Zod-parsed): encoder
                        detection, stream keys (save / which are saved / forget, never read back)
 src/electron/ipcContract.ts  IPC channel names and payload types (shared by main and preload)
+src/electron/media/    the media library (ids → files the creator imported; media-library.json in
+                       userData), the onda-media://item/<id> scheme (library files only, byte
+                       ranges for seeking); src/electron/mediaTypes.ts: what Onda plays
 src/electron/security/ CSP (prod meta tag / dev header), hardened webPreferences, permission policy
                        (permissions.ts: Onda's own page only, microphone + output choice only), trust check
 src/renderer/encoder/  the GPU pipeline's encoder (WebCodecs, in a worker) + the PCM audio tap
@@ -131,6 +134,14 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   decay and peak type (`audio/meterBallistics.ts`, IEC PPM rates, interpolated true peak) apply
   to every meter; the monitoring device has a test chime (`AudioContext.setSinkId`). Desktop
   audio waits for capture.
+- **Media and text** (rail › Media, rail › Text; `drawers/`): the library comes from main (paths
+  never reach the page; dropped files go through `webUtils.getPathForFile` in the preload).
+  Scenes hold items (`scenes/sceneItems.ts`: media or text, each with a logo-style placement);
+  `studio/StageItems.tsx` draws them on every stage, selectable, draggable, resizable, with a
+  toolbar. Live (or the single picture) plays video sound; Edit is muted. Background audio is
+  `shell/BackgroundAudio.tsx` on the monitoring device. Text templates: `text/templates.ts`
+  and `text/TextGraphic.tsx` (sizes in container units, marquee speed from `marqueeSeconds`).
+  The compositor draws these into the stream later (status: preview).
 - **Sources** (`sources/`): `catalog.ts` lists every kind of source (capture, media, Onda's own)
   with what each does; Sources › + (or a quick button) opens `AddSourceDialog`. All are "soon"
   until the compositor; add a source kind here and it appears in the picker.

@@ -6,7 +6,9 @@ import { cn } from '../lib/cn';
 import { useDrag } from '../lib/useDrag';
 import { dropLogo, logoBox, type Box } from '../overlay/logoPlacement';
 import { outputSummary } from '../lib/outputSummary';
+import { useUiStore, type StageKey } from '../state/ui';
 import { QuickLooks } from './QuickLooks';
+import { StageItems } from './StageItems';
 import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
 
@@ -57,7 +59,7 @@ export function PreviewStage() {
         <EditLive guides={guides} />
       ) : (
         <div className="grid min-h-0 flex-1 place-items-center p-3 [container-type:size]">
-          <Stage guides={guides} editable sceneId={live?.id ?? ''} />
+          <Stage guides={guides} editable sceneId={live?.id ?? ''} stageKey="single" audible />
         </div>
       )}
     </section>
@@ -111,7 +113,13 @@ function EditLive({ guides }: { guides: boolean }) {
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-2 gap-3">
         <Pane>
-          <Stage guides={guides} editable sceneId={edit?.id ?? ''} caption={edit?.name} />
+          <Stage
+            guides={guides}
+            editable
+            sceneId={edit?.id ?? ''}
+            caption={edit?.name}
+            stageKey="edit"
+          />
         </Pane>
         <Pane>
           <Stage
@@ -119,6 +127,8 @@ function EditLive({ guides }: { guides: boolean }) {
             sceneId={live?.id ?? ''}
             caption={live?.name}
             fadeMs={transition.kind === 'fade' ? transition.ms : 0}
+            stageKey="live"
+            audible
           />
         </Pane>
       </div>
@@ -202,9 +212,23 @@ interface StageProps {
   caption?: string | undefined;
   /** Fade in when the scene changes (Live, with a fade transition). */
   fadeMs?: number;
+  /** Which picture this is (selection belongs to one). */
+  stageKey: StageKey;
+  /** Videos play their sound here (Live, or the only picture). */
+  audible?: boolean;
 }
 
-function Stage({ guides, editable = false, sceneId, caption, fadeMs = 0 }: StageProps) {
+function Stage({
+  guides,
+  editable = false,
+  sceneId,
+  caption,
+  fadeMs = 0,
+  stageKey,
+  audible = false,
+}: StageProps) {
+  const hasItems = useStudioStore((s) => (s.items[sceneId]?.length ?? 0) > 0);
+  const select = useUiStore((s) => s.select);
   const logo = useStudioStore((s) => s.logo);
   const placeLogo = useStudioStore((s) => s.placeLogo);
   const stage = useRef<HTMLDivElement>(null);
@@ -241,6 +265,7 @@ function Stage({ guides, editable = false, sceneId, caption, fadeMs = 0 }: Stage
   return (
     <div
       ref={stage}
+      onPointerDown={() => select(null)}
       className="relative aspect-video overflow-hidden rounded-lg bg-black shadow-[0_30px_80px_-30px_rgb(0_0_0_/_0.9)] ring-1 ring-white/[0.06]"
       style={{ width: 'min(100cqw, calc(100cqh * 16 / 9))' }}
     >
@@ -252,7 +277,7 @@ function Stage({ guides, editable = false, sceneId, caption, fadeMs = 0 }: Stage
       >
         <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_20%_10%,color-mix(in_oklab,var(--accent)_22%,transparent),transparent_60%),radial-gradient(70%_60%_at_90%_100%,color-mix(in_oklab,var(--accent-2)_16%,transparent),transparent_60%)]" />
         <div className="absolute inset-0 bg-[linear-gradient(rgb(255_255_255_/_0.025)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255_/_0.025)_1px,transparent_1px)] bg-size-[6.25%_11.11%]" />
-        <div className="absolute inset-0 grid place-items-center">
+        <div className={cn('absolute inset-0 grid place-items-center', hasItems && 'hidden')}>
           <div className="flex flex-col items-center text-center">
             <span className="mb-[3cqw] grid size-[clamp(28px,7cqw,52px)] place-items-center rounded-[28%] border border-white/10 bg-white/[0.04] shadow-[inset_0_1px_0_rgb(255_255_255_/_0.08)]">
               <svg viewBox="0 0 24 24" className="size-1/2 text-white/70" aria-hidden>
@@ -275,6 +300,8 @@ function Stage({ guides, editable = false, sceneId, caption, fadeMs = 0 }: Stage
           </div>
         </div>
       </div>
+
+      <StageItems sceneId={sceneId} stage={stage} stageKey={stageKey} editable audible={audible} />
 
       {(guides || drag) && (
         <div aria-hidden className="pointer-events-none absolute inset-0">
