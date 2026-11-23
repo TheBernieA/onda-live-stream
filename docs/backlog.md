@@ -31,7 +31,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Item | Status | Notes |
 |---|---|---|
 | Scene compositor | Planned | Port `reference/lampstand/renderer-package/sceneRenderer.ts`. Draws the logo at `logoBox()`. |
-| Sources: capture | Planned | Camera / capture card, microphone, desktop audio, app audio, screen, screen region, window, game (Windows), NDI input, Spout (Windows) / Syphon (macOS). Listed in Sources › + (`sources/catalog.ts`). |
+| Sources: capture | Cameras in studio | Cameras work in the studio (Cameras panel: pick, quality, mirror; `lib/cameraPool.ts` opens each once); they reach the stream with the compositor. Still planned: microphone as a source, desktop audio, app audio, screen, screen region, window, game (Windows), NDI input, Spout (Windows) / Syphon (macOS). Listed in Sources › + (`sources/catalog.ts`). |
 | Sources: media | Planned | Video / music, image, image slideshow, web page (OBS browser-source URLs), text, colour panel. |
 | Media and text on the stream | UI ready | Media library (rail › Media) and text graphics (rail › Text) are placed per scene (`scenes/sceneItems.ts`) and play in the studio; the compositor draws them into the stream, and video and background-audio sound joins the mixer with the sound engine. |
 | Text: animated in/out, own fonts, read text from a file | Planned | |
@@ -42,7 +42,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Studio mode pictures | UI ready | Edit / Live, cut and fade work in the studio; real pictures need the compositor. The fade is a fade-in of the new scene; a true crossfade comes with the compositor. |
 | More transitions (slide, stinger, move) | Planned | OBS's Move Transition is the reference. |
 | "Swap Edit and Live after a transition" option | Investigate | OBS has it; PRISM doesn't. |
-| Phone as a camera: Onda phone link | Planned | QR code, phone browser page, WebRTC over the local network. Phones need a secure page to use the camera, so it needs HTTPS on the LAN or a relay; decide which. Continuity Camera and Windows connected cameras already appear as cameras once camera sources exist. |
+| Phone as a camera: Onda phone link | Planned | QR code, phone browser page, WebRTC over the local network. Phones need a secure page to use the camera, so it needs HTTPS on the LAN or a relay; decide which. Continuity Camera and Windows connected cameras already appear in the Cameras panel. |
 | Green screen (chroma key) | Planned | A shader in the compositor. |
 | Background blur / removal / replacement without a green screen | Planned | Segmentation model on the GPU (e.g. MediaPipe selfie segmentation). |
 | LUTs (.cube) | Planned | |
@@ -129,7 +129,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 
 | Item | Status | Notes |
 |---|---|---|
-| Packaging (electron-builder), notarisation, Windows installer | Planned | Mac Info.plist needs microphone (and later camera/screen) usage descriptions and the audio-input entitlement. |
+| Packaging (electron-builder), notarisation, Windows installer | Planned | Mac Info.plist needs microphone and camera (and later screen) usage descriptions and the audio-input entitlement. |
 | Auto-update | Planned | |
 | Windows testing | Investigate | Nothing has been run on Windows yet: title bar buttons, NVENC/QSV/AMF/MF arguments, Phone Link camera. |
 | Intel Mac testing | Investigate | No Rosetta on the dev Mac. |

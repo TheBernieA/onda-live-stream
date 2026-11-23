@@ -143,7 +143,7 @@ export const useStudioStore = create<StudioState>()(
         }),
       addItem: (to, item) => {
         const s = get();
-        const sceneId = to === 'edit' && s.studioMode ? s.previewSceneId : s.activeSceneId;
+        const sceneId = scenes.sceneFor(s, to);
         set({ items: items.addItem(s.items, sceneId, item) });
         return sceneId;
       },

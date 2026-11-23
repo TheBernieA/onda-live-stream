@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   ArrowUpToLine,
+  CameraOff,
   EyeOff,
+  FlipHorizontal2,
   Minus,
   Pencil,
   Plus,
@@ -11,21 +13,19 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { mediaUrl } from '../../../electron/mediaTypes';
+import { StreamVideo } from '../components/StreamVideo';
+import { describeCameraProblem, useCamera } from '../lib/cameraPool';
 import { cn } from '../lib/cn';
 import { useDrag } from '../lib/useDrag';
 import { ANCHORS, dropLogo, logoBox } from '../overlay/logoPlacement';
-import type { MediaSceneItem, Placement, SceneItem } from '../scenes/sceneItems';
+import { itemAspect } from '../scenes/itemInfo';
+import type { CameraSceneItem, MediaSceneItem, Placement, SceneItem } from '../scenes/sceneItems';
 import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
 import { useUiStore, type StageKey } from '../state/ui';
 import { TextGraphic } from '../text/TextGraphic';
-import { TEMPLATES } from '../text/templates';
 
 const NO_ITEMS: SceneItem[] = [];
-
-/** Height / width of an item's box. */
-const aspectOf = (it: SceneItem): number =>
-  it.type === 'media' ? it.aspect : TEMPLATES[it.template].aspect;
 
 /**
  * A scene's items on a stage, back to front. On an editable stage they can be selected, dragged
@@ -88,7 +88,7 @@ function StageItem({
       s.selected.stage === stageKey,
   );
   const select = useUiStore((s) => s.select);
-  const aspect = aspectOf(item);
+  const aspect = itemAspect(item);
   /** While dragging or resizing: where it would be (saved on release). */
   const [live, setLive] = useState<Placement | null>(null);
   const pending = useRef<Placement | null>(null);
@@ -153,11 +153,7 @@ function StageItem({
       }}
       onPointerDown={editable ? onMove : undefined}
     >
-      {item.type === 'media' ? (
-        <MediaView item={item} sceneId={sceneId} audible={audible} />
-      ) : (
-        <TextGraphic item={item} />
-      )}
+      <ItemView item={item} sceneId={sceneId} audible={audible} />
       {editable && (
         <span
           className={cn(
@@ -187,6 +183,57 @@ function StageItem({
       {editable && selected && !live && (
         <ItemToolbar item={item} sceneId={sceneId} above={box.y > 0.12} />
       )}
+    </div>
+  );
+}
+
+/** What an item shows, by kind. */
+function ItemView({
+  item,
+  sceneId,
+  audible,
+}: {
+  item: SceneItem;
+  sceneId: string;
+  audible: boolean;
+}) {
+  switch (item.type) {
+    case 'media':
+      return <MediaView item={item} sceneId={sceneId} audible={audible} />;
+    case 'camera':
+      return <CameraView item={item} sceneId={sceneId} />;
+    case 'text':
+      return <TextGraphic item={item} />;
+  }
+}
+
+/** A camera's live picture; if it can't open, why (in the box, so the creator sees it). */
+function CameraView({ item, sceneId }: { item: CameraSceneItem; sceneId: string }) {
+  const update = useStudioStore((s) => s.updateItem);
+  const { stream, problem } = useCamera(item.deviceId, item.quality);
+  if (stream) {
+    return (
+      <StreamVideo
+        stream={stream}
+        mirror={item.mirror}
+        onAspect={(a) => {
+          if (Math.abs(a - item.aspect) > 0.005) update(sceneId, item.id, { aspect: a });
+        }}
+      />
+    );
+  }
+  if (!problem) return <div className="size-full bg-black/40" />;
+  const { title } = describeCameraProblem(problem);
+  return (
+    // Sized against its own box, so the message fits a corner camera and a full-frame one alike.
+    <div className="size-full [container-type:size]">
+      <div className="flex size-full flex-col items-center justify-center gap-[2cqh] bg-black/70 p-[4cqw] text-center">
+        <CameraOff className="size-[clamp(10px,12cqh,28px)] text-ink-3" />
+        <span className="text-[clamp(8px,9cqh,15px)] font-medium text-ink-2">{title}</span>
+        <span className="max-w-full truncate text-[clamp(7px,7cqh,12px)] text-ink-3">
+          {item.name}
+        </span>
+      </div>
     </div>
   );
 }
@@ -314,6 +361,18 @@ function ItemToolbar({
             onClick={() => update(sceneId, item.id, { loop: !item.loop })}
           >
             <Repeat size={13} />
+          </Tool>
+          <Sep />
+        </>
+      )}
+      {item.type === 'camera' && (
+        <>
+          <Tool
+            label={item.mirror ? 'Don’t mirror' : 'Mirror'}
+            on={item.mirror}
+            onClick={() => update(sceneId, item.id, { mirror: !item.mirror })}
+          >
+            <FlipHorizontal2 size={13} />
           </Tool>
           <Sep />
         </>

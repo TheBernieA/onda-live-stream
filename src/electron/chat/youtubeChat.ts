@@ -17,9 +17,7 @@ export const OFFLINE_CHECK_MS = 60_000;
 export const QUOTA_WAIT_MS = 30 * 60_000;
 
 const BroadcastsSchema = z.object({
-  items: z
-    .array(z.object({ snippet: z.object({ liveChatId: z.string().optional() }) }))
-    .optional(),
+  items: z.array(z.object({ snippet: z.object({ liveChatId: z.string().optional() }) })).optional(),
 });
 
 const ItemSchema = z.object({
@@ -50,15 +48,13 @@ const MessagesSchema = z.object({
 });
 
 const NOTICES = new Set(['newSponsorEvent', 'memberMilestoneChatEvent', 'membershipGiftingEvent']);
-const SHOWN = new Set([
-  'textMessageEvent',
-  'superChatEvent',
-  'superStickerEvent',
-  ...NOTICES,
-]);
+const SHOWN = new Set(['textMessageEvent', 'superChatEvent', 'superStickerEvent', ...NOTICES]);
 
 /** YouTube's chat items as Onda's messages, plus the ids of messages a moderator deleted. */
-export function readItems(items: readonly unknown[]): { messages: ChatMessage[]; removed: string[] } {
+export function readItems(items: readonly unknown[]): {
+  messages: ChatMessage[];
+  removed: string[];
+} {
   const messages: ChatMessage[] = [];
   const removed: string[] = [];
   for (const raw of items) {
@@ -106,11 +102,13 @@ export class YouTubeChat extends PollingProvider {
   }
 
   protected async begin(run: number): Promise<void> {
-    const r = await this.api(`${API}/liveBroadcasts?part=snippet&broadcastStatus=active&broadcastType=all&maxResults=5`);
+    const r = await this.api(
+      `${API}/liveBroadcasts?part=snippet&broadcastStatus=active&broadcastType=all&maxResults=5`,
+    );
     if (!this.current(run)) return;
     if (!r.ok) return this.failed(run, r);
-    const chatId = BroadcastsSchema.parse(r.body).items?.find((b) => b.snippet.liveChatId)
-      ?.snippet.liveChatId;
+    const chatId = BroadcastsSchema.parse(r.body).items?.find((b) => b.snippet.liveChatId)?.snippet
+      .liveChatId;
     if (!chatId) {
       this.setStatus('offline');
       this.later(run, OFFLINE_CHECK_MS, () => this.begin(run));
@@ -177,7 +175,11 @@ export class YouTubeChat extends PollingProvider {
       this.later(run, QUOTA_WAIT_MS, () => this.begin(run));
       return;
     }
-    this.d.log.warn('chat call refused', { platform: 'youtube', status: r.status, reason: r.reason });
+    this.d.log.warn('chat call refused', {
+      platform: 'youtube',
+      status: r.status,
+      reason: r.reason,
+    });
     this.setStatus('error');
     this.later(run, RETRY_MS, () => this.begin(run));
   }

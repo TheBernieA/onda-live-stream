@@ -4,15 +4,13 @@ import {
   LayoutDashboard,
   MessagesSquare,
   PhoneCall,
-  Images,
   Radio,
   Settings2,
-  Type,
   type LucideIcon,
 } from 'lucide-react';
 import type { DockId } from '../layout/dockLayout';
 import { useLayoutStore } from '../state/layout';
-import type { Drawer } from '../state/ui';
+import { DRAWER_IDS, DRAWERS, type Drawer } from '../drawers/drawers';
 import { cn } from '../lib/cn';
 import { useUiStore } from '../state/ui';
 import { DocksMenu } from './DocksMenu';
@@ -34,8 +32,9 @@ export function NavRail() {
         active={inSettings && section === 'destinations'}
         onClick={() => openSettings('destinations')}
       />
-      <DrawerItem drawer="media" icon={Images} label="Media" />
-      <DrawerItem drawer="text" icon={Type} label="Text" />
+      {DRAWER_IDS.map((d) => (
+        <DrawerItem key={d} drawer={d} />
+      ))}
       {!inSettings && (
         <>
           <span className="my-2 h-px w-6 bg-line" />
@@ -63,10 +62,11 @@ export function NavRail() {
   );
 }
 
-/** Opens or closes a side panel (Media, Text) beside the rail. */
-function DrawerItem({ drawer, icon, label }: { drawer: Drawer; icon: LucideIcon; label: string }) {
+/** Opens or closes a side panel (Cameras, Media, Text) beside the rail. */
+function DrawerItem({ drawer }: { drawer: Drawer }) {
   const open = useUiStore((s) => s.view === 'studio' && s.drawer === drawer);
   const toggle = useUiStore((s) => s.toggleDrawer);
+  const { icon, label } = DRAWERS[drawer];
   return <RailItem icon={icon} label={label} active={open} onClick={() => toggle(drawer)} />;
 }
 

@@ -1,15 +1,24 @@
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { IconButton } from '../components/Button';
 import { useUiStore } from '../state/ui';
+import { CameraPanel } from './CameraPanel';
+import type { Drawer as DrawerId } from './drawers';
 import { MediaPanel } from './MediaPanel';
 import { TextPanel } from './TextPanel';
 
-/** The panel that opens beside the rail (Media or Text), pushing the studio over. */
+const PANELS: Record<DrawerId, ComponentType> = {
+  cameras: CameraPanel,
+  media: MediaPanel,
+  text: TextPanel,
+};
+
+/** The panel that opens beside the rail (Cameras, Media, Text), pushing the studio over. */
 export function Drawer() {
   const drawer = useUiStore((s) => s.drawer);
   if (!drawer) return null;
-  return drawer === 'media' ? <MediaPanel /> : <TextPanel />;
+  const Panel = PANELS[drawer];
+  return <Panel />;
 }
 
 export function DrawerFrame({

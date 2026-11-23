@@ -64,7 +64,7 @@ export function Fader({ label, db, onChange }: FaderProps) {
       onDoubleClick={() => onChange(0)}
       onKeyDown={onKeyDown}
       onWheel={(e) => nudge(e.deltaY < 0 ? STEP_DB : -STEP_DB)}
-      className="relative h-6 min-w-24 flex-1 cursor-ew-resize touch-none rounded-md outline-none"
+      className="relative h-6 min-w-14 flex-1 cursor-ew-resize touch-none rounded-md outline-none"
     >
       {/* The meter sits in the track, on the fader's scale. */}
       <div className="absolute inset-x-0 top-1/2 h-2.5 -translate-y-1/2">

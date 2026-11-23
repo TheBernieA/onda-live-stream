@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { ArrowLeft, Eye, Radio, Type } from 'lucide-react';
+import { ArrowLeft, Type } from 'lucide-react';
 import { Badge } from '../components/Badge';
-import { Button } from '../components/Button';
 import { TextInput } from '../components/Field';
 import { Slider } from '../components/Slider';
 import { cn } from '../lib/cn';
 import type { SceneItem, TextSceneItem } from '../scenes/sceneItems';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
+import { PlaceButtons } from '../scenes/PlaceButtons';
+import { sceneFor } from '../scenes/sceneModel';
+import { usePlaceItem, type PlaceTarget } from '../scenes/usePlaceItem';
 import { TextGraphic } from '../text/TextGraphic';
 import { TEMPLATES, TEXT_TEMPLATES, type TextTemplateId } from '../text/templates';
 import { DrawerFrame } from './Drawer';
@@ -202,20 +204,18 @@ function EditDraft({
   onChange: (f: Fields) => void;
   onDone: () => void;
 }) {
-  const studioMode = useStudioStore((s) => s.studioMode);
-  const addItem = useStudioStore((s) => s.addItem);
-  const select = useUiStore((s) => s.select);
-  const add = (to: 'edit' | 'live'): void => {
-    const t = TEMPLATES[draft.template];
-    const item: TextSceneItem = {
-      id: crypto.randomUUID(),
-      type: 'text',
-      ...draft,
-      visible: true,
-      placement: { ...t.placement },
-    };
-    const sceneId = addItem(to, item);
-    select({ sceneId, itemId: item.id, stage: studioMode ? to : 'single' });
+  const placeItem = usePlaceItem();
+  const add = (to: PlaceTarget): void => {
+    placeItem(to, () => {
+      const item: TextSceneItem = {
+        id: crypto.randomUUID(),
+        type: 'text',
+        ...draft,
+        visible: true,
+        placement: { ...TEMPLATES[draft.template].placement },
+      };
+      return item;
+    });
     onDone();
   };
   return (
@@ -228,16 +228,7 @@ function EditDraft({
         <ArrowLeft size={13} /> Templates
       </button>
       <Fields fields={draft} set={(p) => onChange({ ...draft, ...p })} />
-      <div className="flex gap-2">
-        {studioMode && (
-          <Button icon={Eye} className="flex-1" onClick={() => add('edit')}>
-            Preview
-          </Button>
-        )}
-        <Button variant="live" icon={Radio} className="flex-1" onClick={() => add('live')}>
-          Go live
-        </Button>
-      </div>
+      <PlaceButtons onPlace={add} />
     </div>
   );
 }
@@ -266,7 +257,7 @@ function EditExisting({ item, sceneId }: { item: TextSceneItem; sceneId: string 
 /** The text in the scene being worked on, to pick and edit. */
 function InScene() {
   const studioMode = useStudioStore((s) => s.studioMode);
-  const sceneId = useStudioStore((s) => (s.studioMode ? s.previewSceneId : s.activeSceneId));
+  const sceneId = useStudioStore((s) => sceneFor(s, 'edit'));
   const texts = useStudioStore((s) => s.items[sceneId] ?? NO_ITEMS).filter(
     (i): i is TextSceneItem => i.type === 'text',
   );

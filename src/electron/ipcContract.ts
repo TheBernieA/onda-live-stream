@@ -55,8 +55,7 @@ export type ConnectFailure =
   | 'timeout'
   | 'failed';
 export type ConnectResult =
-  | { ok: true; account: ConnectedAccount }
-  | { ok: false; reason: ConnectFailure };
+  { ok: true; account: ConnectedAccount } | { ok: false; reason: ConnectFailure };
 
 export interface AppMetrics {
   /** Share of the whole computer's CPU used by Onda's processes, 0–100. */

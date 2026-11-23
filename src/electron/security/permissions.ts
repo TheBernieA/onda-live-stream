@@ -1,7 +1,7 @@
 /**
- * Which permissions Onda grants, and to whom. Only Onda's own page, and for now only sound:
- * the microphone (no camera, no screen) and choosing the output device for monitoring. Camera
- * and screen capture are added here when sources arrive. Everything else is refused.
+ * Which permissions Onda grants, and to whom. Only Onda's own page, and only what its sources
+ * need: microphones and cameras (getUserMedia) and choosing the output device for monitoring.
+ * Screen capture is added here when its source arrives. Everything else is refused.
  */
 export interface PermissionAsk {
   permission: string;
@@ -15,6 +15,6 @@ export function grantPermission({ permission, trusted, mediaTypes }: PermissionA
   if (!trusted) return false;
   if (permission === 'speaker-selection') return true;
   if (permission === 'media')
-    return mediaTypes.length > 0 && mediaTypes.every((t) => t === 'audio');
+    return mediaTypes.length > 0 && mediaTypes.every((t) => t === 'audio' || t === 'video');
   return false;
 }

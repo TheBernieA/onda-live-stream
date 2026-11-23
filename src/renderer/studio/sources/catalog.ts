@@ -66,6 +66,7 @@ export const SOURCE_GROUPS: readonly SourceGroup[] = [
           'Continuity Camera and Windows connected cameras work here',
         ],
         systems: 'both',
+        opens: 'cameras',
       },
       {
         id: 'audio-input',

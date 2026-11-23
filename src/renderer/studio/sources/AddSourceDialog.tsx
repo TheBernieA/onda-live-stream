@@ -3,7 +3,9 @@ import { ArrowRight, Check, Layers } from 'lucide-react';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
+import { DRAWERS } from '../drawers/drawers';
 import { cn } from '../lib/cn';
+import { sceneFor } from '../scenes/sceneModel';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 import {
@@ -27,9 +29,7 @@ function Picker({ initial, onClose }: { initial: string | undefined; onClose: ()
   const kind = SOURCE_KINDS.find((k) => k.id === selected);
   const studioMode = useStudioStore((s) => s.studioMode);
   const openDrawer = useUiStore((s) => s.openDrawer);
-  const scene = useStudioStore((s) =>
-    s.scenes.find((x) => x.id === (s.studioMode ? s.previewSceneId : s.activeSceneId)),
-  );
+  const scene = useStudioStore((s) => s.scenes.find((x) => x.id === sceneFor(s, 'edit')));
   const [capture, media, onda] = SOURCE_GROUPS;
 
   return (
@@ -46,7 +46,7 @@ function Picker({ initial, onClose }: { initial: string | undefined; onClose: ()
       footer={
         <>
           <span className="text-xs text-ink-3">
-            Media and text work now; the rest are on their way.
+            Cameras, media and text work now; the rest are on their way.
           </span>
           <span className="flex-1" />
           <Button variant="ghost" onClick={onClose}>
@@ -60,7 +60,7 @@ function Picker({ initial, onClose }: { initial: string | undefined; onClose: ()
                 onClose();
               }}
             >
-              Open {kind.opens === 'media' ? 'Media' : 'Text'}
+              Open {DRAWERS[kind.opens].label}
             </Button>
           ) : (
             <Button variant="primary" disabled>

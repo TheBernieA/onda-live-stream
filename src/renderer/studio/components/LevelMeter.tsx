@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { dbToFader, formatDb } from '../audio/levels';
 import { decayed, peakDb } from '../audio/meterBallistics';
-import { rawInput } from '../lib/audioDevices';
+import { rawInput } from '../lib/devices';
 import { usePrefsStore } from '../state/prefs';
 
 /** One audio context for every live meter on the page. */

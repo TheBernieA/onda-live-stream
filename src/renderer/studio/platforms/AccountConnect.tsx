@@ -21,7 +21,10 @@ const FAILURES: Record<Exclude<ConnectFailure, 'cancelled'>, { title: string; bo
     title: 'No YouTube channel on that account',
     body: 'Create a channel in YouTube Studio, or pick the account (or brand account) that has one.',
   },
-  timeout: { title: 'Sign-in timed out', body: 'Nothing was connected. Try again when you’re ready.' },
+  timeout: {
+    title: 'Sign-in timed out',
+    body: 'Nothing was connected. Try again when you’re ready.',
+  },
   failed: {
     title: 'Couldn’t connect',
     body: 'Google didn’t accept the sign-in. Check your connection and try again.',

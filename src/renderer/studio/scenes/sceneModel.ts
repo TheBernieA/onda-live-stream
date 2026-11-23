@@ -22,6 +22,12 @@ const has = (s: SceneState, id: string): boolean => s.scenes.some((x) => x.id ==
 const first = (s: SceneState): string => s.scenes[0]?.id ?? '';
 
 /** Choose a scene: into Edit in studio mode, straight to Live otherwise. */
+/** The scene that Edit (in studio mode) or Live works on. */
+export const sceneFor = (
+  s: Pick<SceneState, 'studioMode' | 'previewSceneId' | 'activeSceneId'>,
+  to: 'edit' | 'live',
+): string => (to === 'edit' && s.studioMode ? s.previewSceneId : s.activeSceneId);
+
 export function selectScene(s: SceneState, id: string): SceneState {
   if (!has(s, id)) return s;
   return s.studioMode ? { ...s, previewSceneId: id } : { ...s, activeSceneId: id };

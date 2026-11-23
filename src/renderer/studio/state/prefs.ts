@@ -7,6 +7,7 @@ import {
   type Encoding,
   type StreamSettings,
 } from '../../../engine/types';
+import { CAMERA_QUALITIES } from '../lib/cameraPool';
 import { persisted } from '../lib/persisted';
 
 export const ACCENTS = {
@@ -23,6 +24,12 @@ const MetersSchema = z.object({
   decay: z.enum(['fast', 'medium', 'slow']),
   peak: z.enum(['sample', 'true']),
 });
+const CameraPrefsSchema = z.object({
+  /** The camera last chosen in the Cameras panel ('' = the first one). */
+  deviceId: z.string().max(300),
+  quality: z.enum(CAMERA_QUALITIES),
+  mirror: z.boolean(),
+});
 const PrefsSchema = z.object({
   accent: z.enum(ACCENT_IDS),
   performance: S.performance,
@@ -34,6 +41,8 @@ const PrefsSchema = z.object({
   meters: MetersSchema.prefault({ decay: 'fast', peak: 'sample' }),
   /** Where you listen (bus A): an output device id, or 'default'. */
   monitorDeviceId: z.string().min(1).max(300).prefault('default'),
+  /** The Cameras panel's choices, for the next camera added. */
+  camera: CameraPrefsSchema.prefault({ deviceId: '', quality: '1080p', mirror: true }),
 });
 type Prefs = z.infer<typeof PrefsSchema>;
 
@@ -51,6 +60,7 @@ interface PrefsState extends Prefs {
   setRecordWhileStreaming: (on: boolean) => void;
   setMeters: (m: Partial<Prefs['meters']>) => void;
   setMonitorDevice: (id: string) => void;
+  setCamera: (c: Partial<Prefs['camera']>) => void;
 }
 
 const defaults = StreamSettingsSchema.parse({});
@@ -66,6 +76,7 @@ export const usePrefsStore = create<PrefsState>()(
       recordWhileStreaming: defaults.recording.recordWhileStreaming,
       meters: { decay: 'fast', peak: 'sample' },
       monitorDeviceId: 'default',
+      camera: { deviceId: '', quality: '1080p', mirror: true },
       setAccent: (accent) => set({ accent }),
       setPerformance: (performance) => set({ performance }),
       setOutputMode: (outputMode) => set({ outputMode }),
@@ -78,6 +89,7 @@ export const usePrefsStore = create<PrefsState>()(
       setRecordWhileStreaming: (recordWhileStreaming) => set({ recordWhileStreaming }),
       setMeters: (m) => set((s) => ({ meters: { ...s.meters, ...m } })),
       setMonitorDevice: (monitorDeviceId) => set({ monitorDeviceId }),
+      setCamera: (c) => set((s) => ({ camera: { ...s.camera, ...c } })),
     }),
     persisted<PrefsState, typeof PrefsSchema>('prefs', PrefsSchema, (s) => ({
       accent: s.accent,
@@ -88,6 +100,7 @@ export const usePrefsStore = create<PrefsState>()(
       recordWhileStreaming: s.recordWhileStreaming,
       meters: s.meters,
       monitorDeviceId: s.monitorDeviceId,
+      camera: s.camera,
     })),
   ),
 );

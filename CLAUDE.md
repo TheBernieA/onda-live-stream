@@ -157,6 +157,12 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   switch and the Edit scene aren't saved; Edit starts on what's live). `activeSceneId` is Live (what the stream
   shows); in studio mode selecting a scene sets `previewSceneId` (Edit) and `takeLive` sends it
   live with the store's `transition` (cut or fade).
+- **Cameras** (rail › Cameras, `drawers/CameraPanel.tsx`): pick a camera, quality (720p/1080p/4K)
+  and mirror (saved in prefs), then Preview or Go live. `lib/cameraPool.ts` opens each camera
+  once per quality for every view and closes it 1.5 s after the last; `lib/devices.ts` lists
+  microphones and cameras. Scene items of type `camera`; `scenes/itemInfo.ts` holds each item
+  kind's label, icon and aspect; `scenes/usePlaceItem.ts` + `PlaceButtons` add any item to Edit
+  or Live; `sceneFor(s, 'edit' | 'live')` picks the scene. Side panels: `drawers/drawers.ts`.
 - **Chat** (`chat/`): `chatFeed.ts` applies main's ChatEvents (dedupe, time order, 400 kept,
   deletions, per-platform status); `state/chat.ts` `follow()` watches only while mounted;
   `ChatDock.tsx` (status chips, feed that sticks to the newest unless scrolled up, composer).

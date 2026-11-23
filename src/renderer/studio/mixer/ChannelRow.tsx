@@ -35,45 +35,49 @@ export function ChannelRow({ ch }: { ch: Channel }) {
   const edit = useMixerStore((s) => s.edit);
   const Icon = KIND_ICON[ch.kind];
   return (
-    <div className="surface-raised flex flex-col gap-1.5 rounded-xl px-2.5 py-2">
+    // A container: in a narrow mixer the quick effect toggles step aside (they're also in
+    // the processing popup), so the fader and buses always fit.
+    <div className="surface-raised @container flex flex-col gap-1.5 rounded-xl px-2.5 py-2">
       <div className="flex items-center gap-2">
         <Icon size={13} className="shrink-0 text-ink-3" />
         <span className="min-w-0 truncate text-[12.5px] font-medium">{ch.name}</span>
         <span
           className={cn(
-            'font-mono text-[11px] tabular-nums',
+            'shrink-0 font-mono text-[11px] whitespace-nowrap tabular-nums',
             ch.muted ? 'text-live' : 'text-ink-3',
           )}
         >
           {formatDb(ch.volumeDb ?? -Infinity)} dB
         </span>
         <span className="flex-1" />
-        {FX.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            aria-pressed={ch[f.key].on}
-            aria-label={f.name}
-            data-tip={f.name}
-            data-tip-side="top"
-            onClick={() => update(ch.id, { [f.key]: { ...ch[f.key], on: !ch[f.key].on } })}
-            className={cn(
-              'h-[18px] rounded-[5px] px-1.5 font-mono text-[9px] font-bold transition',
-              ch[f.key].on
-                ? 'bg-accent/20 text-accent'
-                : 'bg-white/[0.04] text-ink-3 hover:text-ink-2',
-            )}
-          >
-            {f.short}
-          </button>
-        ))}
+        <div className="hidden shrink-0 gap-1 @[340px]:flex">
+          {FX.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              aria-pressed={ch[f.key].on}
+              aria-label={f.name}
+              data-tip={f.name}
+              data-tip-side="top"
+              onClick={() => update(ch.id, { [f.key]: { ...ch[f.key], on: !ch[f.key].on } })}
+              className={cn(
+                'h-[18px] rounded-[5px] px-1.5 font-mono text-[9px] font-bold transition',
+                ch[f.key].on
+                  ? 'bg-accent/20 text-accent'
+                  : 'bg-white/[0.04] text-ink-3 hover:text-ink-2',
+              )}
+            >
+              {f.short}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           aria-label={`Processing for ${ch.name}`}
           data-tip="Processing"
           data-tip-side="top"
           onClick={() => edit(ch.id)}
-          className="grid size-6 place-items-center rounded-md text-ink-3 transition hover:bg-white/10 hover:text-ink"
+          className="grid size-6 shrink-0 place-items-center rounded-md text-ink-3 transition hover:bg-white/10 hover:text-ink"
         >
           <SlidersHorizontal size={13} />
         </button>
@@ -100,7 +104,7 @@ export function ChannelRow({ ch }: { ch: Channel }) {
           db={ch.volumeDb}
           onChange={(volumeDb) => update(ch.id, { volumeDb })}
         />
-        <div className="flex gap-0.5">
+        <div className="flex shrink-0 gap-0.5">
           {BUSES.map((b) => (
             <Toggle
               key={b}
@@ -124,18 +128,20 @@ export function MasterRow() {
   const master = useMixerStore((s) => s.master);
   const updateMaster = useMixerStore((s) => s.updateMaster);
   return (
-    <div className="relative flex flex-col gap-1.5 overflow-hidden rounded-xl border border-line-strong bg-linear-to-r from-accent/[0.09] to-transparent px-2.5 py-2 shadow-(--edge)">
+    <div className="@container relative flex flex-col gap-1.5 overflow-hidden rounded-xl border border-line-strong bg-linear-to-r from-accent/[0.09] to-transparent px-2.5 py-2 shadow-(--edge)">
       <div className="flex items-center gap-2">
         <span className="text-[11px] font-bold tracking-[0.12em]">MASTER</span>
         <span
           className={cn(
-            'font-mono text-[11px] tabular-nums',
+            'shrink-0 font-mono text-[11px] whitespace-nowrap tabular-nums',
             master.muted ? 'text-live' : 'text-ink-3',
           )}
         >
           {formatDb(master.volumeDb ?? -Infinity)} dB
         </span>
-        <span className="text-[11px] text-ink-3">· stream and recording</span>
+        <span className="hidden truncate text-[11px] text-ink-3 @[360px]:inline">
+          · stream and recording
+        </span>
         <span className="flex-1" />
         <button
           type="button"

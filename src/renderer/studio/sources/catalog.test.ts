@@ -17,8 +17,14 @@ describe('source catalogue', () => {
 });
 
 describe('what works now', () => {
-  it('media and text open their panels; the rest are on their way', () => {
+  it('cameras, media and text open their panels; the rest are on their way', () => {
     const now = SOURCE_KINDS.filter((k) => k.opens).map((k) => `${k.id}>${k.opens}`);
-    expect(now).toEqual(['video>media', 'image>media', 'text>text', 'text-template>text']);
+    expect(now).toEqual([
+      'camera>cameras',
+      'video>media',
+      'image>media',
+      'text>text',
+      'text-template>text',
+    ]);
   });
 });

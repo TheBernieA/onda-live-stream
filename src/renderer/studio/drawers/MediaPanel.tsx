@@ -16,11 +16,11 @@ import { Badge } from '../components/Badge';
 import { IconButton } from '../components/Button';
 import { Segmented } from '../components/Segmented';
 import { cn } from '../lib/cn';
-import { freeCorner, type MediaSceneItem, type SceneItem } from '../scenes/sceneItems';
+import { freeCorner, type MediaSceneItem } from '../scenes/sceneItems';
+import { usePlaceItem, type PlaceTarget } from '../scenes/usePlaceItem';
 import { useMediaStore } from '../state/media';
 import { usePlayerStore } from '../state/player';
 import { useStudioStore } from '../state/studio';
-import { useUiStore } from '../state/ui';
 import { DrawerFrame } from './Drawer';
 
 type Filter = 'all' | MediaKind;
@@ -122,32 +122,29 @@ export function MediaPanel() {
 function MediaCard({ m }: { m: MediaItem }) {
   const remove = useMediaStore((s) => s.remove);
   const studioMode = useStudioStore((s) => s.studioMode);
-  const addItem = useStudioStore((s) => s.addItem);
-  const select = useUiStore((s) => s.select);
+  const placeItem = usePlaceItem();
   const play = usePlayerStore((s) => s.play);
   const playing = usePlayerStore((s) => s.mediaId === m.id && s.playing);
   const src = mediaUrl(m.id);
 
-  const itemsIn = (to: 'edit' | 'live'): SceneItem[] => {
-    const s = useStudioStore.getState();
-    return s.items[to === 'edit' && s.studioMode ? s.previewSceneId : s.activeSceneId] ?? [];
-  };
-  const place = (to: 'edit' | 'live'): void => {
-    if (m.kind === 'audio') return;
-    const item: MediaSceneItem = {
-      id: crypto.randomUUID(),
-      type: 'media',
-      mediaId: m.id,
-      kind: m.kind,
-      name: m.name,
-      aspect: m.kind === 'video' ? 9 / 16 : 0.75,
-      loop: true,
-      muted: false,
-      visible: true,
-      placement: { anchor: freeCorner(itemsIn(to)), x: 0, y: 0, size: 0.32, margin: 0.025 },
-    };
-    const sceneId = addItem(to, item);
-    select({ sceneId, itemId: item.id, stage: !studioMode ? 'single' : to });
+  const place = (to: PlaceTarget): void => {
+    const kind = m.kind;
+    if (kind === 'audio') return;
+    placeItem(to, (inScene) => {
+      const item: MediaSceneItem = {
+        id: crypto.randomUUID(),
+        type: 'media',
+        mediaId: m.id,
+        kind,
+        name: m.name,
+        aspect: kind === 'video' ? 9 / 16 : 0.75,
+        loop: true,
+        muted: false,
+        visible: true,
+        placement: { anchor: freeCorner(inScene), x: 0, y: 0, size: 0.32, margin: 0.025 },
+      };
+      return item;
+    });
   };
 
   return (

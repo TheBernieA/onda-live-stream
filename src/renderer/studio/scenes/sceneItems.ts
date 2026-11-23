@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { CAMERA_QUALITIES } from '../lib/cameraPool';
 import { ANCHORS } from '../overlay/logoPlacement';
 import { TEXT_TEMPLATES } from '../text/templates';
 
 /**
- * What a scene shows: media (pictures and videos from the library) and text, each in a box on
+ * What a scene shows: cameras, media (pictures and videos from the library) and text, each in a box on
  * the picture. Placement is the logo's model (overlay/logoPlacement.ts): pinned to one of nine
  * spots, or placed freely, with a width.
  */
@@ -45,10 +46,25 @@ export const TextSceneItemSchema = z.object({
   speed: z.number().min(0.25).max(4),
 });
 
+export const CameraSceneItemSchema = z.object({
+  ...base,
+  type: z.literal('camera'),
+  deviceId: z.string().min(1).max(300),
+  /** The camera's name when it was added (shown if it isn't plugged in). */
+  name: z.string().max(260),
+  quality: z.enum(CAMERA_QUALITIES),
+  /** Shown flipped, like a mirror (natural for a face camera). */
+  mirror: z.boolean(),
+  /** Height / width (updated once the camera's picture arrives). */
+  aspect: z.number().positive().max(20),
+});
+
 export const SceneItemSchema = z.discriminatedUnion('type', [
   MediaSceneItemSchema,
   TextSceneItemSchema,
+  CameraSceneItemSchema,
 ]);
+export type CameraSceneItem = z.infer<typeof CameraSceneItemSchema>;
 export type MediaSceneItem = z.infer<typeof MediaSceneItemSchema>;
 export type TextSceneItem = z.infer<typeof TextSceneItemSchema>;
 export type SceneItem = z.infer<typeof SceneItemSchema>;
@@ -104,10 +120,13 @@ export function dropScene(all: SceneItems, sceneId: string): SceneItems {
 
 const CORNERS = ['top-right', 'top-left', 'bottom-right', 'bottom-left'] as const;
 
-/** Where new media goes: the first corner no visible media item is pinned to (top right first). */
+/**
+ * Where a new picture (media or camera) goes: the first corner no visible picture is pinned to
+ * (top right first). Text has its own places.
+ */
 export function freeCorner(list: readonly SceneItem[]): (typeof CORNERS)[number] {
   const taken = new Set(
-    list.filter((i) => i.type === 'media' && i.visible).map((i) => i.placement.anchor),
+    list.filter((i) => i.type !== 'text' && i.visible).map((i) => i.placement.anchor),
   );
   return CORNERS.find((c) => !taken.has(c)) ?? 'top-right';
 }

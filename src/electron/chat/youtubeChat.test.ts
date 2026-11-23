@@ -47,12 +47,18 @@ const text = (id: string, msg: string, extra: Record<string, unknown> = {}) => (
 });
 
 /** A YouTube that answers from a script; records what was asked. */
-function youtube(script: { broadcasts?: () => Response; messages?: () => Response; send?: () => Response }) {
+function youtube(script: {
+  broadcasts?: () => Response;
+  messages?: () => Response;
+  send?: () => Response;
+}) {
   const asked: string[] = [];
   const fetchFn = ((url: string, init?: RequestInit) => {
     asked.push(`${init?.method ?? 'GET'} ${url.split('?')[0] ?? ''}`);
     if (url.includes('/liveBroadcasts'))
-      return Promise.resolve(script.broadcasts?.() ?? json({ items: [{ snippet: { liveChatId: 'chat1' } }] }));
+      return Promise.resolve(
+        script.broadcasts?.() ?? json({ items: [{ snippet: { liveChatId: 'chat1' } }] }),
+      );
     if (init?.method === 'POST') return Promise.resolve(script.send?.() ?? json({}));
     return Promise.resolve(script.messages?.() ?? json({ items: [], pollingIntervalMillis: 1000 }));
   }) as unknown as typeof fetch;
@@ -92,8 +98,16 @@ describe('readItems', () => {
         },
         authorDetails: { displayName: 'fan', isChatSponsor: true },
       },
-      { id: '4', snippet: { type: 'newSponsorEvent', displayMessage: 'joined' }, authorDetails: { displayName: 'new' } },
-      { id: '5', snippet: { type: 'messageDeletedEvent', messageDeletedDetails: { deletedMessageId: '2' } }, authorDetails: { displayName: 'mod' } },
+      {
+        id: '4',
+        snippet: { type: 'newSponsorEvent', displayMessage: 'joined' },
+        authorDetails: { displayName: 'new' },
+      },
+      {
+        id: '5',
+        snippet: { type: 'messageDeletedEvent', messageDeletedDetails: { deletedMessageId: '2' } },
+        authorDetails: { displayName: 'mod' },
+      },
       { id: '6', snippet: { type: 'pollEvent' }, authorDetails: { displayName: 'x' } },
       { nonsense: true },
     ]);
@@ -114,7 +128,11 @@ describe('YouTubeChat', () => {
     let page = 0;
     const t = setup({
       messages: () =>
-        json({ items: [text(`m${++page}`, 'hello')], nextPageToken: `p${page}`, pollingIntervalMillis: 1000 }),
+        json({
+          items: [text(`m${++page}`, 'hello')],
+          nextPageToken: `p${page}`,
+          pollingIntervalMillis: 1000,
+        }),
     });
     t.chat.start();
     await t.c.tick(); // find + first poll

@@ -5,15 +5,16 @@ const ask = (permission: string, mediaTypes: string[] = [], trusted = true) =>
   grantPermission({ permission, trusted, mediaTypes });
 
 describe('permissions', () => {
-  it('lets Onda’s page use the microphone and pick an output device', () => {
+  it('lets Onda’s page use microphones and cameras, and pick an output device', () => {
     expect(ask('media', ['audio'])).toBe(true);
+    expect(ask('media', ['video'])).toBe(true);
+    expect(ask('media', ['audio', 'video'])).toBe(true);
     expect(ask('speaker-selection')).toBe(true);
   });
 
-  it('refuses the camera and screen until sources need them', () => {
-    expect(ask('media', ['video'])).toBe(false);
-    expect(ask('media', ['audio', 'video'])).toBe(false);
+  it('refuses the screen until its source needs it, and an empty ask', () => {
     expect(ask('media', [])).toBe(false);
+    expect(ask('media', ['screen'])).toBe(false);
     expect(ask('display-capture')).toBe(false);
   });
 
@@ -21,6 +22,7 @@ describe('permissions', () => {
     for (const p of ['geolocation', 'notifications', 'clipboard-read', 'midi', 'hid'])
       expect(ask(p)).toBe(false);
     expect(ask('media', ['audio'], false)).toBe(false);
+    expect(ask('media', ['video'], false)).toBe(false);
     expect(ask('speaker-selection', [], false)).toBe(false);
   });
 });

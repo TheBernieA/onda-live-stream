@@ -16,7 +16,9 @@ export type SettingsSection =
   | 'about';
 
 /** The panels that open beside the rail. */
-export type Drawer = 'media' | 'text';
+import type { Drawer } from '../drawers/drawers';
+
+export type { Drawer };
 
 /** The item picked on a stage (its frame and toolbar show). */
 export interface Selection {

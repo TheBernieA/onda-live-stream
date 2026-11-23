@@ -19,7 +19,11 @@ export const challengeFor = (verifier: string): string =>
 
 export function newPkce(): Pkce {
   const verifier = randomBytes(32).toString('base64url');
-  return { verifier, challenge: challengeFor(verifier), state: randomBytes(16).toString('base64url') };
+  return {
+    verifier,
+    challenge: challengeFor(verifier),
+    state: randomBytes(16).toString('base64url'),
+  };
 }
 
 export function authorizeUrl(

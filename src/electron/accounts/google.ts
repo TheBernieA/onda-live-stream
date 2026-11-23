@@ -22,7 +22,13 @@ export type Fetch = typeof fetch;
 
 export async function exchangeCode(
   fetchFn: Fetch,
-  o: { clientId: string; clientSecret: string; code: string; verifier: string; redirectUri: string },
+  o: {
+    clientId: string;
+    clientSecret: string;
+    code: string;
+    verifier: string;
+    redirectUri: string;
+  },
 ): Promise<TokenResponse> {
   const res = await fetchFn(GOOGLE.token, {
     method: 'POST',
@@ -42,9 +48,7 @@ export async function exchangeCode(
 }
 
 const ChannelsSchema = z.object({
-  items: z
-    .array(z.object({ id: z.string(), snippet: z.object({ title: z.string() }) }))
-    .optional(),
+  items: z.array(z.object({ id: z.string(), snippet: z.object({ title: z.string() }) })).optional(),
 });
 
 /** Thrown when Google no longer accepts a refresh token (revoked, expired, password changed). */
@@ -78,9 +82,12 @@ export async function youtubeChannel(
   fetchFn: Fetch,
   accessToken: string,
 ): Promise<{ id: string; name: string } | null> {
-  const res = await fetchFn('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const res = await fetchFn(
+    'https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true',
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+  );
   if (!res.ok) throw new Error(`channel lookup: ${res.status} ${await errorCode(res)}`);
   const first = ChannelsSchema.parse(await res.json()).items?.[0];
   return first ? { id: first.id, name: first.snippet.title } : null;

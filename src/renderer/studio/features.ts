@@ -129,9 +129,9 @@ export const FEATURES = {
   phoneCamera: {
     title: 'Phone as a camera',
     description:
-      'Continuity Camera (iPhone and Mac) and Windows connected cameras appear as cameras; Onda’s own phone link (scan a QR code, any phone, over Wi-Fi) is coming.',
+      'Continuity Camera (iPhone and Mac) and Windows connected cameras appear in the Cameras panel like any camera; Onda’s own phone link (scan a QR code, any phone, over Wi-Fi) is coming.',
     icon: Smartphone,
-    status: 'soon',
+    status: 'preview',
   },
   plugins: {
     title: 'Plugins and OBS compatibility',
@@ -143,9 +143,9 @@ export const FEATURES = {
   sources: {
     title: 'Cameras, screens and media',
     description:
-      'Cameras and capture cards, microphones, desktop and app audio, screens, screen regions, windows, games (Windows), NDI, Spout and Syphon, video and music, images and slideshows, web pages, text and colour panels. Sources › + shows them all.',
+      'Cameras and capture cards (Cameras panel: pick one, its quality and mirroring), video, music and pictures, and text work now. On the way: desktop and app audio, screens, screen regions, windows, games (Windows), NDI, Spout and Syphon, slideshows, web pages and colour panels. Sources › + shows them all.',
     icon: ScreenShare,
-    status: 'soon',
+    status: 'preview',
   },
   media: {
     title: 'Media library',

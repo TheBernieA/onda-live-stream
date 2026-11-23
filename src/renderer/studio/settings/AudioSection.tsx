@@ -7,7 +7,7 @@ import { Dropdown, type DropdownOption } from '../components/Dropdown';
 import { Row } from '../components/Field';
 import { LevelMeter } from '../components/LevelMeter';
 import { Segmented } from '../components/Segmented';
-import { requestMicAccess, useAudioDevices, type AudioDevices } from '../lib/audioDevices';
+import { requestMicAccess, useAudioDevices, type AudioDevices } from '../lib/devices';
 import { playTestTone } from '../lib/testTone';
 import { useMixerStore } from '../state/mixer';
 import { usePrefsStore } from '../state/prefs';
