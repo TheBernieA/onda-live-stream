@@ -17,6 +17,8 @@ each step should end with `pnpm verify` green and, from step 2, an end-to-end te
 - ✅ Audio settings: Mic/Aux 1–4 devices (each a mixer input) with live meters, meter decay and
   sample/true peak, monitoring device with a test sound. Microphone access is granted to Onda's
   own page only.
+- ✅ Studio mode (Edit / Live with cut or fade), Cameras page (phone as a camera), Plugins page
+  (what's compatible; why native OBS plugins can't load). Everything not done: `docs/backlog.md`.
 - Zod-validated IPC router (port `reference/lampstand/main/ipc/router.ts`) once there is
   something to call.
 - Settings store (Zod schema, atomic writes), secret store for keys (`safeStorage`).

@@ -2,6 +2,7 @@ import {
   AudioLines,
   Captions,
   Clapperboard,
+  Columns2,
   Gauge,
   Image,
   Keyboard,
@@ -9,6 +10,7 @@ import {
   Mic,
   MessagesSquare,
   Palette,
+  Puzzle,
   PhoneCall,
   Radio,
   Repeat,
@@ -104,6 +106,27 @@ export const FEATURES = {
     description:
       'GPU-first encoding, about 0.2 s of added delay, adaptive bitrate and automatic reconnects on weak connections.',
     icon: Tv,
+    status: 'soon',
+  },
+  studioMode: {
+    title: 'Edit / Live (studio mode)',
+    description:
+      'Prepare the next scene in Edit while Live keeps showing, then send it live with a cut or a fade. Scenes show EDIT and LIVE badges.',
+    icon: Columns2,
+    status: 'preview',
+  },
+  phoneCamera: {
+    title: 'Phone as a camera',
+    description:
+      'Continuity Camera (iPhone and Mac) and Windows connected cameras appear as cameras; Onda’s own phone link (scan a QR code, any phone, over Wi-Fi) is coming.',
+    icon: Smartphone,
+    status: 'soon',
+  },
+  plugins: {
+    title: 'Plugins and OBS compatibility',
+    description:
+      'Browser overlays and widgets, obs-websocket remote control, OBS scene collection import, LUTs and sandboxed Onda plugins. Native OBS plugins can’t run outside OBS.',
+    icon: Puzzle,
     status: 'soon',
   },
   sources: {

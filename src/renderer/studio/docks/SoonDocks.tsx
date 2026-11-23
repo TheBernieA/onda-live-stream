@@ -12,18 +12,22 @@ import {
   Monitor,
   PhoneCall,
   Send,
+  Smartphone,
   Type,
   UserRound,
   Users,
   Video,
 } from 'lucide-react';
+import { Button } from '../components/Button';
 import { PlatformMark } from '../components/PlatformMark';
 import { SoonGrid, SoonPanel } from '../components/SoonPanel';
 import { useStudioStore } from '../state/studio';
+import { useUiStore } from '../state/ui';
 
 /** Docks whose features are on the way (see features.ts). */
 
 export function SourcesDock() {
+  const openSettings = useUiStore((s) => s.openSettings);
   return (
     <SoonPanel feature="sources">
       <SoonGrid
@@ -36,8 +40,18 @@ export function SourcesDock() {
           { icon: Globe, label: 'Web page' },
           { icon: Type, label: 'Text' },
           { icon: UserRound, label: 'Guest' },
+          { icon: Smartphone, label: 'Phone' },
         ]}
       />
+      <Button
+        size="sm"
+        variant="ghost"
+        icon={Smartphone}
+        onClick={() => openSettings('cameras')}
+        className="self-start"
+      >
+        Use your phone as a camera
+      </Button>
     </SoonPanel>
   );
 }

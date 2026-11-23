@@ -3,10 +3,12 @@ import {
   Info,
   Keyboard,
   Palette,
+  Puzzle,
   Radio,
   Sparkles,
   Tv,
   Volume2,
+  Webcam,
   type LucideIcon,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
@@ -16,6 +18,8 @@ import { DestinationsSection } from './DestinationsSection';
 import { FeaturesSection } from './FeaturesSection';
 import { GuideSection } from './GuideSection';
 import { AudioSection } from './AudioSection';
+import { CamerasSection } from './CamerasSection';
+import { PluginsSection } from './PluginsSection';
 import { AboutSection, AppearanceSection, ShortcutsSection } from './OtherSections';
 import { OutputSection } from './output/OutputSection';
 
@@ -26,6 +30,8 @@ const SECTIONS: Record<SettingsSection, { label: string; icon: LucideIcon; Page:
     destinations: { label: 'Destinations', icon: Radio, Page: DestinationsSection },
     output: { label: 'Output', icon: Tv, Page: OutputSection },
     audio: { label: 'Audio', icon: Volume2, Page: AudioSection },
+    cameras: { label: 'Cameras', icon: Webcam, Page: CamerasSection },
+    plugins: { label: 'Plugins', icon: Puzzle, Page: PluginsSection },
     appearance: { label: 'Appearance', icon: Palette, Page: AppearanceSection },
     shortcuts: { label: 'Shortcuts', icon: Keyboard, Page: ShortcutsSection },
     about: { label: 'About', icon: Info, Page: AboutSection },

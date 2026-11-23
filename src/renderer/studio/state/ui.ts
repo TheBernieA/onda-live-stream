@@ -7,6 +7,8 @@ export const SETTINGS_SECTIONS = [
   'destinations',
   'output',
   'audio',
+  'cameras',
+  'plugins',
   'appearance',
   'shortcuts',
   'about',

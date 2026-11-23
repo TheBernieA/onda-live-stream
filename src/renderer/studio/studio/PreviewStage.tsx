@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
-import { Frame, MonitorPlay } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import { ArrowRight, Columns2, Frame, MonitorPlay } from 'lucide-react';
 import { IconButton } from '../components/Button';
+import { Segmented } from '../components/Segmented';
 import { cn } from '../lib/cn';
 import { useDrag } from '../lib/useDrag';
 import { dropLogo, logoBox, type Box } from '../overlay/logoPlacement';
@@ -8,14 +9,14 @@ import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
 
 /**
- * The picture. Until the scene compositor lands it shows the stage with the overlays creators
- * place on it (the logo), at the stream's 16:9 shape.
+ * The picture. Normally one stage: what's live. In studio mode two: Edit, where the next scene
+ * is prepared, and Live, with the transition between them. Until the scene compositor lands the
+ * stages show the overlays creators place (the logo) at the stream's 16:9 shape.
  */
 export function PreviewStage() {
-  const scene = useStudioStore((s) => s.scenes.find((x) => x.id === s.activeSceneId));
-  const height = usePrefsStore((s) => s.quality.height);
-  const fps = usePrefsStore((s) => s.quality.fps);
-  const performance = usePrefsStore((s) => s.performance);
+  const studioMode = useStudioStore((s) => s.studioMode);
+  const setStudioMode = useStudioStore((s) => s.setStudioMode);
+  const live = useStudioStore((s) => s.scenes.find((x) => x.id === s.activeSceneId));
   const [guides, setGuides] = useState(false);
 
   return (
@@ -25,13 +26,20 @@ export function PreviewStage() {
     >
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3">
         <MonitorPlay size={15} className="text-ink-2" />
-        <span className="text-[12.5px] font-semibold">{scene?.name ?? 'Scene'}</span>
-        <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11px] font-medium text-ink-3 capitalize">
-          {performance === 'custom'
-            ? `${height}p${fps}`
-            : `${performance === 'auto' ? 'Auto' : performance} quality`}
+        <span className="text-[12.5px] font-semibold">
+          {studioMode ? 'Edit / Live' : (live?.name ?? 'Scene')}
         </span>
-        <div className="ml-auto">
+        <QualityChip />
+        <div className="ml-auto flex items-center gap-0.5">
+          <IconButton
+            icon={Columns2}
+            label={
+              studioMode ? 'Leave studio mode' : 'Studio mode: prepare a scene before it goes live'
+            }
+            size="sm"
+            active={studioMode}
+            onClick={() => setStudioMode(!studioMode)}
+          />
           <IconButton
             icon={Frame}
             label={guides ? 'Hide safe areas' : 'Show safe areas'}
@@ -41,14 +49,128 @@ export function PreviewStage() {
           />
         </div>
       </header>
-      <div className="grid min-h-0 flex-1 place-items-center p-3 [container-type:size]">
-        <Stage guides={guides} />
-      </div>
+      {studioMode ? (
+        <EditLive guides={guides} />
+      ) : (
+        <div className="grid min-h-0 flex-1 place-items-center p-3 [container-type:size]">
+          <Stage guides={guides} editable sceneId={live?.id ?? ''} />
+        </div>
+      )}
     </section>
   );
 }
 
-function Stage({ guides }: { guides: boolean }) {
+function QualityChip() {
+  const mode = usePrefsStore((s) => s.outputMode);
+  const performance = usePrefsStore((s) => s.performance);
+  const height = usePrefsStore((s) => s.quality.height);
+  const fps = usePrefsStore((s) => s.quality.fps);
+  const text =
+    mode === 'advanced' || performance === 'custom'
+      ? `${height}p${fps}`
+      : `${performance === 'auto' ? 'Auto' : performance} quality`;
+  return (
+    <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11px] font-medium text-ink-3 capitalize">
+      {text}
+    </span>
+  );
+}
+
+/** Edit and Live side by side, the transition between them. */
+function EditLive({ guides }: { guides: boolean }) {
+  const edit = useStudioStore((s) => s.scenes.find((x) => x.id === s.previewSceneId));
+  const live = useStudioStore((s) => s.scenes.find((x) => x.id === s.activeSceneId));
+  const transition = useStudioStore((s) => s.transition);
+  const setTransition = useStudioStore((s) => s.setTransition);
+  const takeLive = useStudioStore((s) => s.takeLive);
+  const same = edit?.id === live?.id;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="grid min-h-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3">
+        <Pane>
+          <Stage
+            guides={guides}
+            editable
+            sceneId={edit?.id ?? ''}
+            caption={edit?.name}
+            badge="edit"
+          />
+        </Pane>
+        <div className="flex flex-col items-center gap-2">
+          <button
+            type="button"
+            onClick={takeLive}
+            disabled={same}
+            aria-label="Send Edit live"
+            data-tip={
+              same
+                ? 'Edit and Live show the same scene'
+                : `Send live (${transition.kind === 'cut' ? 'cut' : `fade ${transition.ms} ms`})`
+            }
+            className="no-drag grid size-11 place-items-center rounded-xl border border-line-strong bg-raised text-ink transition hover:border-live/60 hover:bg-live/15 hover:text-white disabled:opacity-35 disabled:hover:border-line-strong disabled:hover:bg-raised"
+          >
+            <ArrowRight size={19} />
+          </button>
+        </div>
+        <Pane>
+          <Stage
+            guides={guides}
+            sceneId={live?.id ?? ''}
+            caption={live?.name}
+            badge="live"
+            fadeMs={transition.kind === 'fade' ? transition.ms : 0}
+          />
+        </Pane>
+      </div>
+      <div className="flex h-11 shrink-0 items-center justify-center gap-3 border-t border-line text-xs text-ink-3">
+        Transition
+        <Segmented
+          label="Transition"
+          size="sm"
+          value={transition.kind}
+          options={[
+            { value: 'cut', label: 'Cut' },
+            { value: 'fade', label: 'Fade' },
+          ]}
+          onChange={(kind) => setTransition({ kind })}
+        />
+        {transition.kind === 'fade' && (
+          <Segmented
+            label="Fade length"
+            size="sm"
+            value={transition.ms}
+            options={[150, 300, 600, 1000].map((ms) => ({ value: ms, label: `${ms} ms` }))}
+            onChange={(ms) => setTransition({ ms })}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Pane({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid h-full min-h-0 min-w-0 place-items-center [container-type:size]">
+      {children}
+    </div>
+  );
+}
+
+interface StageProps {
+  guides: boolean;
+  /** The logo can be dragged here (the stage being prepared, or the only one). */
+  editable?: boolean;
+  sceneId: string;
+  /** The scene's name, shown on the stage in studio mode. */
+  caption?: string | undefined;
+  /** Fade in when the scene changes (Live, with a fade transition). */
+  fadeMs?: number;
+  /** EDIT or LIVE, in studio mode. */
+  badge?: 'edit' | 'live';
+}
+
+function Stage({ guides, editable = false, sceneId, caption, fadeMs = 0, badge }: StageProps) {
   const logo = useStudioStore((s) => s.logo);
   const placeLogo = useStudioStore((s) => s.placeLogo);
   const stage = useRef<HTMLDivElement>(null);
@@ -88,18 +210,36 @@ function Stage({ guides }: { guides: boolean }) {
       className="relative aspect-video overflow-hidden rounded-lg bg-black shadow-[0_30px_80px_-30px_rgb(0_0_0_/_0.9)] ring-1 ring-white/[0.06]"
       style={{ width: 'min(100cqw, calc(100cqh * 16 / 9))' }}
     >
-      <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_20%_10%,color-mix(in_oklab,var(--accent)_22%,transparent),transparent_60%),radial-gradient(70%_60%_at_90%_100%,color-mix(in_oklab,var(--accent-2)_16%,transparent),transparent_60%)]" />
-      <div className="absolute inset-0 bg-[linear-gradient(rgb(255_255_255_/_0.025)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255_/_0.025)_1px,transparent_1px)] bg-size-[6.25%_11.11%]" />
-      <div className="absolute inset-0 grid place-items-center">
-        <div className="text-center">
-          <div className="text-[clamp(14px,2.4cqw,22px)] font-semibold tracking-tight text-white/80">
-            Your picture appears here
-          </div>
-          <div className="mt-1 text-[clamp(11px,1.3cqw,13px)] text-white/40">
-            Cameras, screens and media arrive with sources
+      {/* Keyed by scene: a new scene on Live fades in over the transition's length. */}
+      <div
+        key={sceneId}
+        className="absolute inset-0"
+        style={fadeMs ? { animation: `stage-in ${fadeMs}ms ease-out both` } : undefined}
+      >
+        <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_20%_10%,color-mix(in_oklab,var(--accent)_22%,transparent),transparent_60%),radial-gradient(70%_60%_at_90%_100%,color-mix(in_oklab,var(--accent-2)_16%,transparent),transparent_60%)]" />
+        <div className="absolute inset-0 bg-[linear-gradient(rgb(255_255_255_/_0.025)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255_/_0.025)_1px,transparent_1px)] bg-size-[6.25%_11.11%]" />
+        <div className="absolute inset-0 grid place-items-center">
+          <div className="text-center">
+            <div className="text-[clamp(13px,4.5cqw,22px)] font-semibold tracking-tight text-white/80">
+              {caption ?? 'Your picture appears here'}
+            </div>
+            <div className="mt-1 text-[clamp(10px,2.2cqw,13px)] text-white/40">
+              Cameras, screens and media arrive with sources
+            </div>
           </div>
         </div>
       </div>
+
+      {badge && (
+        <span
+          className={cn(
+            'absolute top-2 left-2 rounded-md px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-white',
+            badge === 'edit' ? 'bg-accent' : 'bg-live',
+          )}
+        >
+          {badge === 'edit' ? 'EDIT' : 'LIVE'}
+        </span>
+      )}
 
       {(guides || drag) && (
         <div aria-hidden className="pointer-events-none absolute inset-0">
@@ -113,10 +253,11 @@ function Stage({ guides }: { guides: boolean }) {
       {logo.src && logo.visible && (
         <div
           role="img"
-          aria-label="Logo: drag to move"
-          onPointerDown={onPointerDown}
+          aria-label={editable ? 'Logo: drag to move' : 'Logo'}
+          onPointerDown={editable ? onPointerDown : undefined}
           className={cn(
-            'group absolute cursor-move touch-none',
+            'group absolute touch-none',
+            editable && 'cursor-move',
             drag && 'outline-2 outline-offset-2',
             drag && (drag.anchor ? 'outline-accent' : 'outline-white/60'),
           )}
@@ -129,7 +270,9 @@ function Stage({ guides }: { guides: boolean }) {
           }}
         >
           <img src={logo.src} alt="" draggable={false} className="size-full object-contain" />
-          <span className="pointer-events-none absolute -inset-1 rounded-md border border-white/0 transition group-hover:border-white/50" />
+          {editable && (
+            <span className="pointer-events-none absolute -inset-1 rounded-md border border-white/0 transition group-hover:border-white/50" />
+          )}
           {drag?.anchor && (
             <span className="accent-gradient absolute -top-6 left-1/2 -translate-x-1/2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-white">
               {drag.anchor.replace('-', ' ')}

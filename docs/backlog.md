@@ -1,0 +1,129 @@
+# Backlog: everything considered, not done yet
+
+Every feature or improvement that has been asked for, designed or noticed and isn't finished,
+in one place. Keep it current: when something lands, delete its line (and update its status in
+`src/renderer/studio/features.ts`, which drives the in-app Features page); when something new
+comes up, add it here.
+
+**Status words:** *UI ready* = designed and usable in the studio, waiting on the engine
+connection. *Planned* = decided, not started. *Investigate* = needs a decision or a measurement
+first. *Not possible* = can't be done as asked; the alternative is noted.
+
+Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
+
+## Going live (roadmap step 2)
+
+| Item | Status | Notes |
+|---|---|---|
+| Session controller (`src/electron/session.ts`) | Planned | Blueprint in CLAUDE.md › "The session"; port `reference/lampstand/main/streamController.ts`. |
+| Go live / stop / record buttons wired | UI ready | Pre-flight checks exist (`shell/GoLive.tsx`); the buttons show "soon". |
+| Scene window + encoding page | Planned | `reference/lampstand/main/pictureWindow.ts`, `renderer/streamPage.ts`. |
+| Advanced encoding reaches ffmpeg | UI ready | Pass `tuning: settings.encoding` to `buildArgs`; resolve `audioEncoder: 'auto'` with `probeAacEncoder`; a chosen encoder means the ffmpeg pipeline. |
+| Stream settings move to main's settings store | Planned | Today they're per-computer prefs in localStorage (`state/prefs.ts`). |
+| Stream keys entered and saved | Planned | `SecretStore` exists; the Destinations page shows the field as "soon". Keys never reach a renderer. |
+| Zod-validated IPC router | Planned | Port `reference/lampstand/main/ipc/router.ts` when there's more than `detectEncoders`. |
+| Stream health dock fed by `StreamStatus` | UI ready | Bitrate, fps, dropped, delay, CPU, connection. |
+| Live timer / status bar | Planned | |
+| End-to-end tests | Planned | Record, stream to a local RTMP server, reconnect (port `reference/lampstand/e2e/`). |
+
+## Picture
+
+| Item | Status | Notes |
+|---|---|---|
+| Scene compositor | Planned | Port `reference/lampstand/renderer-package/sceneRenderer.ts`. Draws the logo at `logoBox()`. |
+| Sources: camera, screen, window, image, video file, web page, text | Planned | Sources dock shows them as "soon". |
+| Source transforms (move, resize, crop), visibility, lock, order | Planned | |
+| Real scene thumbnails | Planned | Cards show a tint until the compositor renders them. |
+| Studio mode pictures | UI ready | Edit / Live, cut and fade work in the studio; real pictures need the compositor. The fade is a fade-in of the new scene; a true crossfade comes with the compositor. |
+| More transitions (slide, stinger, move) | Planned | OBS's Move Transition is the reference. |
+| "Swap Edit and Live after a transition" option | Investigate | OBS has it; PRISM doesn't. |
+| Phone as a camera: Onda phone link | Planned | QR code, phone browser page, WebRTC over the local network. Phones need a secure page to use the camera, so it needs HTTPS on the LAN or a relay; decide which. Continuity Camera and Windows connected cameras already appear as cameras once camera sources exist. |
+| Green screen (chroma key) | Planned | A shader in the compositor. |
+| Background blur / removal / replacement without a green screen | Planned | Segmentation model on the GPU (e.g. MediaPipe selfie segmentation). |
+| LUTs (.cube) | Planned | |
+| Vertical output (9:16) | Planned | Second scene window and encode, or a crop. |
+| Logo: show only while live, per-scene logos | Investigate | |
+| NDI input | Planned | Lampstand only sends NDI. |
+| NDI output UI | Planned | The engine's sender and worker are ported; no settings page yet. |
+
+## Sound (roadmap step 4)
+
+| Item | Status | Notes |
+|---|---|---|
+| Sound engine behind the mixer | Planned | Port `reference/lampstand/sound/mixer.ts`. Faders, mute, solo, buses, trim, pan, delay, gate, noise suppression, EQ, compressor and limiter are UI ready. |
+| Mixer strip meters | UI ready | Feed `Meter` with `meterBallistics` the way `LevelMeter` does. |
+| Mic/Aux devices opened by the engine | UI ready | Each mic channel has a `deviceId` (Settings › Audio). |
+| Monitoring (bus A) to the chosen device | UI ready | `monitorDeviceId`; the test chime already plays there. |
+| Bus B mix-minus to guests | Planned | With guest calls. |
+| Desktop audio | Planned | ScreenCaptureKit loopback (macOS 13+), WASAPI loopback (Windows). |
+| App audio (one app's sound) | Investigate | |
+| "Add audio input" button in the mixer | Planned | Shows "soon" today. |
+| Disable Windows audio ducking | Investigate | Only matters if capture uses a communications stream. |
+| Low-latency audio buffering (NDI/DeckLink) | Investigate | PRISM has it. |
+| Voice preset (one-click mic chain) | Planned | |
+
+## Creators
+
+| Item | Status | Notes |
+|---|---|---|
+| Platform sign-in (YouTube, Twitch, Facebook, Kick) | Planned | OAuth in the system browser; tokens in `SecretStore`. Each platform's API needs its own app review. |
+| Live title applied to platforms | UI ready | Title, per-platform limits and per-destination sync exist; Facebook and Kick limits unknown until sign-in. |
+| Category / game, description, tags | Planned | |
+| Unified chat (read and reply) | Planned | Chat dock is "soon". Needs sign-in. |
+| Chat overlay on the stream | Planned | |
+| Guest calls by link | Planned | WebRTC; guest video as a source, sound as a mixer input with a mix-minus. |
+| WhatsApp calls in Onda | Not possible | WhatsApp has no way for other apps to answer its calls. Alternative: capture the WhatsApp window and its sound as a source. |
+| Alerts (follows, subs, donations) | Planned | As browser overlays. |
+| Replay buffer | Planned | Tab in Output › Advanced is "soon". |
+| Clip markers | Planned | |
+| Drawing on the picture | Investigate | PRISM has a pen tool over Edit. |
+
+## Recording
+
+| Item | Status | Notes |
+|---|---|---|
+| MKV (and other formats) | Planned | MP4 only today. |
+| Separate high-quality recording encode | Planned | Today the recording is the stream's encode. |
+| Choose the recording folder | Planned | Needs a folder dialog over IPC. |
+
+## Plugins and OBS compatibility
+
+| Item | Status | Notes |
+|---|---|---|
+| Browser overlays and widgets | Planned | With web-page sources (isolated `WebContentsView`, `reference/lampstand/main/windows/webView.ts`). |
+| obs-websocket compatible server | Planned | Lets Stream Deck, Touch Portal and Companion drive Onda. |
+| Import OBS scene collections | Planned | |
+| Onda plugins (sandboxed, web-based) and a catalogue | Planned | Design the API and permissions first. |
+| Native OBS plugins | Not possible | They're compiled for libobs. Settings › Plugins maps popular ones to Onda equivalents. |
+
+## Studio and workspace
+
+| Item | Status | Notes |
+|---|---|---|
+| Pop-out (floating) docks | Planned | |
+| Layout presets (e.g. "Just chatting", "Gaming") | Planned | |
+| Hotkeys | Planned | Settings › Shortcuts lists the first ones as "soon". |
+| Stream Deck, MIDI, OSC control | Planned | Lampstand has MIDI and OSC to port. |
+| Rename audio inputs; reorder mixer strips | Planned | |
+| Scene drag-to-reorder | Planned | |
+| Light theme | Investigate | |
+| Translations | Investigate | |
+
+## Engine quality (measure first)
+
+| Item | Status | Notes |
+|---|---|---|
+| VideoToolbox true CBR (`-constant_bit_rate 1`) | Investigate | Listed in `docs/roadmap.md` › Quality experiments. |
+| NVENC spatial AQ / multipass by default | Investigate | Available as advanced settings already; default unchanged. |
+| x264 strict CBR (`nal-hrd=cbr`) | Investigate | |
+| Balanced at 4–4.5 Mb/s | Investigate | |
+| Adaptive bitrate on the CPU pipeline | Planned | GPU pipeline only today. |
+
+## Shipping and platforms
+
+| Item | Status | Notes |
+|---|---|---|
+| Packaging (electron-builder), notarisation, Windows installer | Planned | Mac Info.plist needs microphone (and later camera/screen) usage descriptions and the audio-input entitlement. |
+| Auto-update | Planned | |
+| Windows testing | Investigate | Nothing has been run on Windows yet: title bar buttons, NVENC/QSV/AMF/MF arguments, Phone Link camera. |
+| Intel Mac testing | Investigate | No Rosetta on the dev Mac. |

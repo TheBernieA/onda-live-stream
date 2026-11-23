@@ -55,6 +55,11 @@
     transform: translateY(4px) scale(0.98);
   }
 }
+@keyframes stage-in {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes live {
   50% {
     opacity: 0.45;

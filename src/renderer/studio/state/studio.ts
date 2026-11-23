@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { persisted } from '../lib/persisted';
+import * as scenes from '../scenes/sceneModel';
 import { ANCHORS, type LogoPlacement } from '../overlay/logoPlacement';
 import { PLATFORM_IDS, PLATFORMS, type PlatformId } from '../platforms/platforms';
 
@@ -42,6 +43,12 @@ const StudioSchema = z.object({
   destinations: z.array(DestinationSchema).max(8),
   scenes: z.array(SceneSchema).min(1).max(50),
   activeSceneId: z.string(),
+  previewSceneId: z.string().prefault(''),
+  studioMode: z.boolean().prefault(false),
+  /** How Edit goes live in studio mode. */
+  transition: z
+    .object({ kind: z.enum(['cut', 'fade']), ms: z.number().int().min(100).max(3000) })
+    .prefault({ kind: 'fade', ms: 300 }),
   logo: LogoSchema,
 });
 type Studio = z.infer<typeof StudioSchema>;
@@ -55,6 +62,10 @@ interface StudioState extends Studio {
   renameScene: (id: string, name: string) => void;
   removeScene: (id: string) => void;
   selectScene: (id: string) => void;
+  setStudioMode: (on: boolean) => void;
+  /** Send the Edit scene live (studio mode). */
+  takeLive: () => void;
+  setTransition: (t: Partial<Studio['transition']>) => void;
   setLogo: (patch: Partial<Logo>) => void;
   placeLogo: (p: LogoPlacement) => void;
 }
@@ -74,6 +85,9 @@ export const useStudioStore = create<StudioState>()(
       destinations: [],
       scenes: firstScenes,
       activeSceneId: firstScenes[0]?.id ?? '',
+      previewSceneId: firstScenes[0]?.id ?? '',
+      studioMode: false,
+      transition: { kind: 'fade', ms: 300 },
       logo: {
         src: null,
         name: '',
@@ -112,32 +126,34 @@ export const useStudioStore = create<StudioState>()(
       removeDestination: (id) =>
         set((s) => ({ destinations: s.destinations.filter((d) => d.id !== id) })),
       addScene: () =>
-        set((s) => {
-          const scene = { id: newId(), name: `Scene ${s.scenes.length + 1}` };
-          return { scenes: [...s.scenes, scene], activeSceneId: scene.id };
-        }),
+        set((s) => scenes.addScene(s, { id: newId(), name: `Scene ${s.scenes.length + 1}` })),
       renameScene: (id, name) =>
         set((s) => ({
           scenes: s.scenes.map((x) => (x.id === id ? { ...x, name: name.trim() || x.name } : x)),
         })),
-      removeScene: (id) =>
-        set((s) => {
-          if (s.scenes.length <= 1) return s;
-          const scenes = s.scenes.filter((x) => x.id !== id);
-          const activeSceneId = s.activeSceneId === id ? (scenes[0]?.id ?? '') : s.activeSceneId;
-          return { scenes, activeSceneId };
-        }),
-      selectScene: (activeSceneId) => set({ activeSceneId }),
+      removeScene: (id) => set((s) => scenes.removeScene(s, id)),
+      selectScene: (id) => set((s) => scenes.selectScene(s, id)),
+      setStudioMode: (on) => set((s) => scenes.setStudioMode(s, on)),
+      takeLive: () => set((s) => scenes.takeLive(s)),
+      setTransition: (t) => set((s) => ({ transition: { ...s.transition, ...t } })),
       setLogo: (patch) => set((s) => ({ logo: { ...s.logo, ...patch } })),
       placeLogo: ({ anchor, x, y, size, margin }) =>
         set((s) => ({ logo: { ...s.logo, anchor, x, y, size, margin } })),
     }),
-    persisted<StudioState, typeof StudioSchema>('studio', StudioSchema, (s) => ({
-      title: s.title,
-      destinations: s.destinations,
-      scenes: s.scenes,
-      activeSceneId: s.activeSceneId,
-      logo: s.logo,
-    })),
+    persisted<StudioState, typeof StudioSchema>(
+      'studio',
+      StudioSchema,
+      (s) => ({
+        title: s.title,
+        destinations: s.destinations,
+        scenes: s.scenes,
+        activeSceneId: s.activeSceneId,
+        previewSceneId: s.previewSceneId,
+        studioMode: s.studioMode,
+        transition: s.transition,
+        logo: s.logo,
+      }),
+      (saved) => ({ ...saved, ...scenes.normalizeScenes(saved) }),
+    ),
   ),
 );

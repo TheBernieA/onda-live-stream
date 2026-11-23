@@ -94,6 +94,7 @@ scripts/               buildFfmpegMac.sh, prepareFfmpeg.mjs, throttle.py (slow-u
 resources/ffmpeg/      platform ffmpeg binaries (gitignored) + README
 docs/engine.md         how the engine works, measurements, and why
 docs/roadmap.md        what to build next
+docs/backlog.md        every feature considered and not done (keep current: delete what lands, add what comes up)
 reference/lampstand/   Lampstand code to port from (controller, stream window/page, preloads, IPC,
                        Live console UI, mixer, switcher, NDI controller, hardening, packaging,
                        e2e harnesses) — NOT compiled/linted; see its README.md
@@ -101,7 +102,8 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
 
 ## The studio (`src/renderer/studio/`)
 
-- **Feature status lives in one place**: `features.ts` (`available` / `preview` / `soon`). The
+- **Feature status lives in one place**: `features.ts` (`available` / `preview` / `soon`); the
+  developer-side list of everything not done is `docs/backlog.md`. Update both together. The
   Settings › Features page, the guide's legend and every "Soon"/"Preview" badge read from it.
   When a feature lands, change its status there.
 - **Pure logic in plain modules with tests**, components stay thin: `layout/dockLayout.ts` (move,
@@ -127,6 +129,9 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   decay and peak type (`audio/meterBallistics.ts`, IEC PPM rates, interpolated true peak) apply
   to every meter; the monitoring device has a test chime (`AudioContext.setSinkId`). Desktop
   audio waits for capture.
+- **Scenes and studio mode** (`scenes/sceneModel.ts`): `activeSceneId` is Live (what the stream
+  shows); in studio mode selecting a scene sets `previewSceneId` (Edit) and `takeLive` sends it
+  live with the store's `transition` (cut or fade).
 - **Docks**: `docks/registry.tsx` maps each `DockId` to its title, icon, body, header actions and
   feature. A new dock = an id in `DOCK_IDS` + `HOME_ZONE`, and a registry entry.
 - **Reusable UI** in `components/` (Button, IconButton, Badge/StatusBadge/FeatureBadge, Switch,

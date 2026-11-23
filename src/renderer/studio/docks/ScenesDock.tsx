@@ -20,7 +20,8 @@ export function ScenesDock() {
 }
 
 function SceneCard({ scene, index }: { scene: Scene; index: number }) {
-  const active = useStudioStore((s) => s.activeSceneId === scene.id);
+  const live = useStudioStore((s) => s.activeSceneId === scene.id);
+  const inEdit = useStudioStore((s) => s.studioMode && s.previewSceneId === scene.id);
   const canRemove = useStudioStore((s) => s.scenes.length > 1);
   const select = useStudioStore((s) => s.selectScene);
   const rename = useStudioStore((s) => s.renameScene);
@@ -34,10 +35,14 @@ function SceneCard({ scene, index }: { scene: Scene; index: number }) {
         type="button"
         onClick={() => select(scene.id)}
         onDoubleClick={() => setEditing(true)}
-        aria-pressed={active}
+        aria-pressed={inEdit || live}
         className={cn(
           'relative block aspect-video w-full overflow-hidden rounded-xl border transition',
-          active ? 'border-transparent ring-2 ring-accent' : 'border-line hover:border-line-strong',
+          inEdit
+            ? 'border-transparent ring-2 ring-accent'
+            : live
+              ? 'border-transparent ring-2 ring-live/80'
+              : 'border-line hover:border-line-strong',
         )}
         style={{
           background: `radial-gradient(120% 90% at 0% 0%, ${tint}55, transparent 60%), radial-gradient(90% 90% at 100% 100%, ${tint}22, transparent 60%), #101017`,
@@ -46,11 +51,18 @@ function SceneCard({ scene, index }: { scene: Scene; index: number }) {
         <span className="absolute top-1.5 left-1.5 rounded-md bg-black/50 px-1.5 py-0.5 font-mono text-[10px] text-ink-2 backdrop-blur">
           {index + 1}
         </span>
-        {active && (
-          <span className="absolute top-1.5 right-1.5 rounded-md bg-live px-1.5 py-0.5 text-[9.5px] font-bold tracking-wider text-white">
-            PROGRAM
-          </span>
-        )}
+        <span className="absolute top-1.5 right-1.5 flex gap-1">
+          {inEdit && (
+            <span className="rounded-md bg-accent px-1.5 py-0.5 text-[9.5px] font-bold tracking-wider text-white">
+              EDIT
+            </span>
+          )}
+          {live && (
+            <span className="rounded-md bg-live px-1.5 py-0.5 text-[9.5px] font-bold tracking-wider text-white">
+              LIVE
+            </span>
+          )}
+        </span>
       </button>
       {editing ? (
         <TextInput
