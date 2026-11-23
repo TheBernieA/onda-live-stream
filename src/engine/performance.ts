@@ -1,4 +1,4 @@
-import { recommendedKbps, type StreamSettings } from './types';
+import { recommendedKbps, type AudioKbps, type StreamSettings } from './types';
 
 export type PerformanceMode = 'light' | 'balanced' | 'quality';
 
@@ -16,7 +16,7 @@ export interface StreamProfile {
   height: 540 | 720 | 1080;
   fps: 30 | 60;
   videoKbps: number;
-  audioKbps: 128 | 160 | 192;
+  audioKbps: AudioKbps;
   /** libx264's speed preset (hardware encoders ignore it). */
   x264Preset: 'ultrafast' | 'superfast' | 'veryfast' | 'faster';
   /** Live console preview frames per second. */
@@ -66,9 +66,12 @@ export function autoMode(m: MachineInfo, benchmark: StreamSettings['benchmark'])
   return 'balanced';
 }
 
-/** The stream's size, rate and encoder effort for these settings on this computer. */
+/**
+ * The stream's size, rate and encoder effort for these settings on this computer. Advanced
+ * output mode, like Custom, uses the quality values exactly as set.
+ */
 export function resolvePerformance(s: StreamSettings, m: MachineInfo): StreamProfile {
-  if (s.performance === 'custom') {
+  if (s.performance === 'custom' || s.outputMode === 'advanced') {
     const q = s.quality;
     return {
       mode: 'custom',

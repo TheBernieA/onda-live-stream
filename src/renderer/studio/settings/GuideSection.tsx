@@ -39,8 +39,8 @@ const STEPS: Step[] = [
   {
     icon: Tv,
     title: 'Pick your quality',
-    body: 'Auto suits most computers. Light keeps older laptops smooth; Quality sends 1080p when your computer and upload can take it.',
-    action: { label: 'Video', to: 'video' },
+    body: 'Auto suits most computers. Light keeps older laptops smooth; Quality sends 1080p. Switch Output to Advanced to choose the encoder, rate control, keyframes, preset, profile, B-frames and audio encoder yourself.',
+    action: { label: 'Output', to: 'output' },
   },
   {
     icon: GripVertical,

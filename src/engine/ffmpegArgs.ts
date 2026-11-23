@@ -4,7 +4,15 @@
  * unit-tested.
  */
 import { existsSync } from 'node:fs';
-import { STREAM_ENCODERS, type StreamDestination, type StreamEncoderId } from './types';
+import {
+  DEFAULT_ENCODING,
+  ENCODER_CAPS,
+  STREAM_ENCODERS,
+  type Encoding,
+  type RateControl,
+  type StreamDestination,
+  type StreamEncoderId,
+} from './types';
 
 type DestinationKind = StreamDestination['kind'];
 type ServiceKind = Exclude<DestinationKind, 'custom' | 'direct'>;
@@ -201,6 +209,8 @@ export interface EncodeOptions {
   tls?: TlsOptions;
   /** The AAC encoder: Apple's where this ffmpeg has it (better sound), else ffmpeg's own. */
   audioEncoder?: 'aac' | 'aac_at';
+  /** Advanced encoder settings; the defaults (DEFAULT_ENCODING) when unset. */
+  tuning?: Encoding;
   /** libx264's speed preset (from the performance mode). Hardware encoders ignore it. */
   x264Preset?: 'ultrafast' | 'superfast' | 'veryfast' | 'faster';
   /** Full destination URLs (keys included): RTMP(S) services, and SRT/UDP direct links. */
@@ -222,23 +232,33 @@ export const colourFilter = (e: Encoder): string =>
   `scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd,format=${takesNv12(e) ? 'nv12' : 'yuv420p'},setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`;
 
 /**
- * Encoder settings: constant bitrate-ish, a keyframe every 2 s, High profile (sharper text), and
- * no B-frames or frame queueing inside the encoder (each adds delay).
+ * Encoder settings. By default: constant bitrate, a keyframe every 2 s, High profile (sharper
+ * text), and no B-frames or frame queueing inside the encoder (each adds delay). Advanced
+ * settings (`tuning`) change these where the encoder supports it (ENCODER_CAPS).
  */
 export function videoCodecArgs(
-  o: Pick<EncodeOptions, 'encoder' | 'fps' | 'videoKbps' | 'x264Preset'>,
+  o: Pick<EncodeOptions, 'encoder' | 'fps' | 'videoKbps' | 'x264Preset' | 'tuning'>,
 ): string[] {
-  const rate = [
-    `-b:v`,
-    `${o.videoKbps}k`,
-    '-maxrate',
-    `${o.videoKbps}k`,
-    // A one-second rate buffer (as OBS uses): keyframe bursts stay small, so on an upload near
-    // its limit they don't queue for long.
-    '-bufsize',
-    `${o.videoKbps}k`,
-  ];
-  const gop = ['-g', String(o.fps * 2), '-keyint_min', String(o.fps * 2)];
+  const t = o.tuning ?? DEFAULT_ENCODING;
+  const caps = ENCODER_CAPS[o.encoder];
+  // A setting this encoder can't honour falls back to the default rather than failing.
+  const rc: RateControl = caps.rateControls.includes(t.rateControl) ? t.rateControl : 'cbr';
+  const preset = caps.preset ? t.preset : 'auto';
+  // Baseline has no B-frames.
+  const bf = String(caps.bFrames && t.profile !== 'baseline' ? t.bFrames : 0);
+  const lookahead = caps.lookahead && t.lookahead;
+  const cq = String(t.cqLevel);
+  const k = o.videoKbps;
+  // CBR: a one-second rate buffer (as OBS uses), so keyframe bursts stay small and don't queue
+  // for long on an upload near its limit. VBR: busy scenes may take half as much again.
+  const rate =
+    rc === 'cqp'
+      ? []
+      : rc === 'vbr'
+        ? ['-b:v', `${k}k`, '-maxrate', `${Math.round(k * 1.5)}k`, '-bufsize', `${k * 2}k`]
+        : ['-b:v', `${k}k`, '-maxrate', `${k}k`, '-bufsize', `${k}k`];
+  const keyint = String(o.fps * t.keyframeSec);
+  const gop = ['-g', keyint, '-keyint_min', keyint];
   switch (o.encoder) {
     case 'h264_videotoolbox':
       return [
@@ -248,8 +268,13 @@ export function videoCodecArgs(
         '1',
         '-allow_sw',
         '1',
+        ...(preset === 'speed'
+          ? ['-prio_speed', '1']
+          : preset === 'quality'
+            ? ['-prio_speed', '0']
+            : []),
         '-profile:v',
-        'high',
+        t.profile,
         ...rate,
         ...gop,
       ];
@@ -258,17 +283,19 @@ export function videoCodecArgs(
         '-c:v',
         'h264_nvenc',
         '-preset',
-        'p4',
+        { auto: 'p4', speed: 'p2', balanced: 'p4', quality: 'p6' }[preset],
         '-tune',
         'll',
         '-rc',
-        'cbr',
+        rc === 'cqp' ? 'constqp' : rc,
+        ...(rc === 'cqp' ? ['-qp', cq] : []),
         '-profile:v',
-        'high',
+        t.profile,
         '-bf',
-        '0',
-        '-zerolatency',
-        '1',
+        bf,
+        // Look-ahead studies frames before sending them; zero-latency sends each at once.
+        ...(lookahead ? ['-rc-lookahead', '20'] : ['-zerolatency', '1']),
+        ...(caps.psychoVisual && t.psychoVisual ? ['-spatial-aq', '1'] : []),
         ...rate,
         ...gop,
       ];
@@ -277,11 +304,12 @@ export function videoCodecArgs(
         '-c:v',
         'h264_qsv',
         '-preset',
-        'veryfast',
+        { auto: 'veryfast', speed: 'veryfast', balanced: 'faster', quality: 'medium' }[preset],
+        ...(rc === 'cqp' ? ['-global_quality', cq] : []),
         '-profile:v',
-        'high',
+        t.profile,
         '-bf',
-        '0',
+        bf,
         '-async_depth',
         '1',
         ...rate,
@@ -294,11 +322,12 @@ export function videoCodecArgs(
         '-usage',
         'lowlatency',
         '-rc',
-        'cbr',
+        rc === 'vbr' ? 'vbr_peak' : 'cbr',
+        ...(preset === 'auto' ? [] : ['-quality', preset]),
         '-profile:v',
-        'high',
+        t.profile,
         '-bf',
-        '0',
+        bf,
         ...rate,
         ...gop,
       ];
@@ -306,20 +335,20 @@ export function videoCodecArgs(
       // Windows' Media Foundation: whatever hardware encoder the graphics driver provides (Intel,
       // AMD, NVIDIA, Qualcomm), where ffmpeg's own route to it doesn't work. Hardware only
       // (Windows' software one is poor); constant frame rate (camera_record) so it doesn't drop
-      // frames; High profile by number (its own default is Baseline).
+      // frames; the profile by number (its own default is Baseline).
       return [
         '-c:v',
         'h264_mf',
         '-hw_encoding',
         '1',
         '-rate_control',
-        'cbr',
+        rc === 'vbr' ? 'pc_vbr' : 'cbr',
         '-scenario',
         'camera_record',
         '-profile:v',
-        '100',
+        { baseline: '66', main: '77', high: '100' }[t.profile],
         '-bf',
-        '0',
+        bf,
         ...rate,
         ...gop,
       ];
@@ -328,13 +357,19 @@ export function videoCodecArgs(
         '-c:v',
         'libx264',
         '-preset',
-        o.x264Preset ?? 'veryfast',
+        preset === 'auto'
+          ? (o.x264Preset ?? 'veryfast')
+          : { speed: 'superfast', balanced: 'veryfast', quality: 'fast' }[preset],
         '-tune',
         'zerolatency',
         '-profile:v',
-        'high',
+        t.profile,
         '-sc_threshold',
         '0',
+        // zerolatency turns B-frames and look-ahead off; explicit settings turn them back on.
+        ...(bf === '0' ? [] : ['-bf', bf]),
+        ...(lookahead ? ['-rc-lookahead', '20'] : []),
+        ...(rc === 'cqp' ? ['-crf', cq] : []),
         ...rate,
         ...gop,
       ];

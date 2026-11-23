@@ -83,7 +83,8 @@ src/engine/ndi/        NDI sender: runtime discovery + worker (koffi, NDI Tools'
 src/electron/          main-process helpers that need Electron: textureRelay, secretStore
                        (safeStorage), atomic (crash-safe JSON writes)
 src/electron/preload/  preload helpers: gpuFrames (shared texture → VideoFrame), listen
-src/electron/main.ts   the app's entry: hardening, the studio window
+src/electron/main.ts   the app's entry: hardening, configureFfmpeg, IPC handlers, the studio window
+src/electron/ipcContract.ts  IPC channel names and payload types (shared by main and preload)
 src/electron/security/ CSP (prod meta tag / dev header), hardened webPreferences, permission guards
 src/renderer/encoder/  the GPU pipeline's encoder (WebCodecs, in a worker) + the PCM audio tap
 src/renderer/studio/   the studio UI (React 19, Zustand, Tailwind v4, lucide icons) — see "The studio"
@@ -111,6 +112,14 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   `lib/persisted.ts`, which Zod-checks what comes back and falls back to defaults. These are
   per-computer UI preferences in localStorage; stream settings move to main's settings store with
   the session. Stream keys never go here.
+- **Output settings** (`settings/output/`): Simple (performance modes) or Advanced (tabs:
+  Streaming, Audio, Recording, Replay buffer). Advanced writes `quality` and `encoding` (the
+  engine's `EncodingSchema`); `videoCodecArgs` applies them per encoder (`ENCODER_CAPS`; a
+  setting an encoder can't honour falls back to the default) and `resolvePerformance` uses the
+  values as set. Defaults give exactly the old arguments (`encoding.test.ts` pins them). The
+  encoder list comes from main (`window.onda.detectEncoders`: `probeEncoders` test-encodes each).
+  They reach ffmpeg once the session passes `tuning: settings.encoding` to `buildArgs` and
+  resolves `audioEncoder` 'auto' with `probeAacEncoder`.
 - **Docks**: `docks/registry.tsx` maps each `DockId` to its title, icon, body, header actions and
   feature. A new dock = an id in `DOCK_IDS` + `HOME_ZONE`, and a registry entry.
 - **Reusable UI** in `components/` (Button, IconButton, Badge/StatusBadge/FeatureBadge, Switch,
@@ -126,7 +135,7 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
 
 | Module | What it does | Key exports |
 |---|---|---|
-| `types.ts` | Settings schema (Zod), destinations, encoders, status and encoder message types | `StreamSettingsSchema`, `StreamDestination`, `STREAM_ENCODERS`, `StreamStatus`, `EncodeConfig`, `EncoderReport`, `EncoderChannel`, `recommendedKbps` |
+| `types.ts` | Settings schema (Zod), destinations, encoders, advanced encoding settings and what each encoder supports, status and encoder message types | `StreamSettingsSchema`, `EncodingSchema`, `DEFAULT_ENCODING`, `ENCODER_CAPS`, `ENCODER_NAMES`, `AUDIO_KBPS`, `StreamDestination`, `STREAM_ENCODERS`, `StreamStatus`, `EncodeConfig`, `EncoderReport`, `EncoderChannel`, `recommendedKbps` |
 | `ffmpegArgs.ts` | ffmpeg's whole command line; addresses, keys, progress parsing, recording names (pure) | `buildArgs`, `videoCodecArgs`, `colourFilter`, `destinationUrl`, `directUrl`, `isStreamUrl`, `isDirectUrl`, `cleanStreamKey`, `plausibleKey`, `redactKeys`, `destinationFailure`, `encoderFailed`, `parseProgress`, `pickEncoder`, `teeEscape`, `sendBufferBytes`, `STALLED_WRITE_US`, `recordingName`, `freeName` |
 | `ffmpeg.ts` | Finding ffmpeg; what it can do (protocols, encoders that really work, AAC); TLS setup | `configureFfmpeg`, `findFfmpeg`, `hasGoodTls`, `tlsOptionsFor`, `probeProtocols`, `probeEncoders`, `probeAacEncoder` |
 | `certificates.ts` | The Mac's trusted roots for mbedTLS; checking ffmpeg accepts the file | `usableRoots`, `caFileLoads` |

@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { StreamSettingsSchema, type StreamSettings } from '../../../engine/types';
+import {
+  DEFAULT_ENCODING,
+  StreamSettingsSchema,
+  type Encoding,
+  type StreamSettings,
+} from '../../../engine/types';
 import { persisted } from '../lib/persisted';
 
 export const ACCENTS = {
@@ -13,10 +18,13 @@ export const ACCENTS = {
 export type AccentId = keyof typeof ACCENTS;
 const ACCENT_IDS = Object.keys(ACCENTS) as [AccentId, ...AccentId[]];
 
+const S = StreamSettingsSchema.shape;
 const PrefsSchema = z.object({
   accent: z.enum(ACCENT_IDS),
-  performance: StreamSettingsSchema.shape.performance,
-  quality: StreamSettingsSchema.shape.quality,
+  performance: S.performance,
+  outputMode: S.outputMode,
+  quality: S.quality,
+  encoding: S.encoding,
   recordWhileStreaming: z.boolean(),
 });
 type Prefs = z.infer<typeof PrefsSchema>;
@@ -28,7 +36,10 @@ type Prefs = z.infer<typeof PrefsSchema>;
 interface PrefsState extends Prefs {
   setAccent: (accent: AccentId) => void;
   setPerformance: (p: StreamSettings['performance']) => void;
+  setOutputMode: (m: StreamSettings['outputMode']) => void;
   setQuality: (q: Partial<StreamSettings['quality']>) => void;
+  setEncoding: (e: Partial<Encoding>) => void;
+  resetEncoding: () => void;
   setRecordWhileStreaming: (on: boolean) => void;
 }
 
@@ -39,17 +50,27 @@ export const usePrefsStore = create<PrefsState>()(
     (set) => ({
       accent: 'wave',
       performance: defaults.performance,
+      outputMode: defaults.outputMode,
       quality: defaults.quality,
+      encoding: defaults.encoding,
       recordWhileStreaming: defaults.recording.recordWhileStreaming,
       setAccent: (accent) => set({ accent }),
       setPerformance: (performance) => set({ performance }),
+      setOutputMode: (outputMode) => set({ outputMode }),
       setQuality: (q) => set((s) => ({ quality: { ...s.quality, ...q } })),
+      setEncoding: (e) => set((s) => ({ encoding: { ...s.encoding, ...e } })),
+      resetEncoding: () =>
+        set((s) => ({
+          encoding: { ...DEFAULT_ENCODING, audioEncoder: s.encoding.audioEncoder },
+        })),
       setRecordWhileStreaming: (recordWhileStreaming) => set({ recordWhileStreaming }),
     }),
     persisted<PrefsState, typeof PrefsSchema>('prefs', PrefsSchema, (s) => ({
       accent: s.accent,
       performance: s.performance,
+      outputMode: s.outputMode,
       quality: s.quality,
+      encoding: s.encoding,
       recordWhileStreaming: s.recordWhileStreaming,
     })),
   ),

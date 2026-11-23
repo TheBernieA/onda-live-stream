@@ -12,6 +12,7 @@ import {
   Radio,
   Repeat,
   ScreenShare,
+  SlidersHorizontal,
   Smartphone,
   Sparkles,
   Tv,
@@ -68,6 +69,13 @@ export const FEATURES = {
     description:
       'Faders in dB, mute and solo, buses (stream, monitor, guests), trim, pan, sync delay, EQ, compressor, gate, noise suppression and a master limiter.',
     icon: AudioLines,
+    status: 'preview',
+  },
+  encoding: {
+    title: 'Advanced output settings',
+    description:
+      'Simple or Advanced output: pick the video encoder (Onda tests which work on this computer), resolution, frame rate, bitrate, rate control (CBR, VBR, constant quality), keyframe interval, preset, profile, B-frames, look-ahead, psycho-visual tuning, and the AAC encoder and bitrate.',
+    icon: SlidersHorizontal,
     status: 'preview',
   },
   scenes: {

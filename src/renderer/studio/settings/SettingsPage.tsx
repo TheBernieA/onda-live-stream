@@ -6,7 +6,6 @@ import {
   Radio,
   Sparkles,
   Tv,
-  Volume2,
   type LucideIcon,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
@@ -15,16 +14,15 @@ import { SETTINGS_SECTIONS, useUiStore, type SettingsSection } from '../state/ui
 import { DestinationsSection } from './DestinationsSection';
 import { FeaturesSection } from './FeaturesSection';
 import { GuideSection } from './GuideSection';
-import { AboutSection, AppearanceSection, AudioSection, ShortcutsSection } from './OtherSections';
-import { VideoSection } from './VideoSection';
+import { AboutSection, AppearanceSection, ShortcutsSection } from './OtherSections';
+import { OutputSection } from './output/OutputSection';
 
 const SECTIONS: Record<SettingsSection, { label: string; icon: LucideIcon; Page: ComponentType }> =
   {
     guide: { label: 'Guide', icon: BookOpen, Page: GuideSection },
     features: { label: 'Features', icon: Sparkles, Page: FeaturesSection },
     destinations: { label: 'Destinations', icon: Radio, Page: DestinationsSection },
-    video: { label: 'Video', icon: Tv, Page: VideoSection },
-    audio: { label: 'Audio', icon: Volume2, Page: AudioSection },
+    output: { label: 'Output', icon: Tv, Page: OutputSection },
     appearance: { label: 'Appearance', icon: Palette, Page: AppearanceSection },
     shortcuts: { label: 'Shortcuts', icon: Keyboard, Page: ShortcutsSection },
     about: { label: 'About', icon: Info, Page: AboutSection },

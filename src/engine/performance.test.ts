@@ -37,6 +37,24 @@ describe('stream performance', () => {
     expect(custom).toMatchObject({ mode: 'custom', height: 1080, fps: 60, videoKbps: 9000 });
   });
 
+  it('Advanced output mode uses the values as set, whatever the performance mode', () => {
+    const p = resolvePerformance(
+      settings({
+        performance: 'light',
+        outputMode: 'advanced',
+        quality: { height: 720, fps: 60, videoKbps: 6000, audioKbps: 320, encoder: 'libx264' },
+      }),
+      machine(4, 8, false),
+    );
+    expect(p).toMatchObject({
+      mode: 'custom',
+      height: 720,
+      fps: 60,
+      videoKbps: 6000,
+      audioKbps: 320,
+    });
+  });
+
   it('defaults to Auto', () => {
     expect(settings().performance).toBe('auto');
     expect(resolvePerformance(settings(), machine(6, 16, true)).mode).toBe('balanced');

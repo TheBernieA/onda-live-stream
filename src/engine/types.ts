@@ -31,6 +31,108 @@ export const ENCODER_SHORT_NAMES: Record<StreamEncoderId | 'webcodecs', string> 
   webcodecs: 'GPU · hardware encoder',
 };
 
+/** Long names for settings ("Video encoder"). */
+export const ENCODER_NAMES: Record<StreamEncoderId, string> = {
+  h264_videotoolbox: 'Apple VideoToolbox H.264',
+  h264_nvenc: 'NVIDIA NVENC H.264',
+  h264_qsv: 'Intel Quick Sync H.264',
+  h264_amf: 'AMD AMF H.264',
+  h264_mf: 'Media Foundation H.264',
+  libx264: 'x264 (software)',
+};
+
+/** Audio bitrates offered, in kb/s. */
+export const AUDIO_KBPS = [96, 128, 160, 192, 256, 320] as const;
+export type AudioKbps = (typeof AUDIO_KBPS)[number];
+
+/**
+ * How the encoder spends its bitrate. CBR is what platforms ask for; VBR lets busy scenes take
+ * up to half as much again; constant quality ('cqp') ignores the bitrate (for recording; most
+ * platforms reject or stall on it).
+ */
+export const RATE_CONTROLS = ['cbr', 'vbr', 'cqp'] as const;
+export type RateControl = (typeof RATE_CONTROLS)[number];
+
+/**
+ * Advanced encoder settings (Settings › Output › Advanced). The defaults are exactly what Onda
+ * uses without them: CBR, a keyframe every 2 s, High profile, no B-frames, no look-ahead. They
+ * apply when a specific encoder is chosen (ffmpeg encodes); 'auto' uses the GPU pipeline, whose
+ * encoder keeps its own low-delay settings.
+ */
+export const EncodingSchema = z.object({
+  rateControl: z.enum(RATE_CONTROLS).default('cbr'),
+  keyframeSec: z.number().int().min(1).max(10).default(2),
+  /** Encoder effort: 'auto' is Onda's choice (the performance mode's for x264). */
+  preset: z.enum(['auto', 'speed', 'balanced', 'quality']).default('auto'),
+  profile: z.enum(['baseline', 'main', 'high']).default('high'),
+  /** B-frames sharpen motion at the same bitrate but add a frame of delay each. */
+  bFrames: z.number().int().min(0).max(2).default(0),
+  /** Look ahead before choosing how to spend bits (better quality, adds ~20 frames of delay). */
+  lookahead: z.boolean().default(false),
+  /** Spend bits where the eye looks (NVENC spatial adaptive quantisation). */
+  psychoVisual: z.boolean().default(false),
+  /** Quality for constant quality (lower is better and bigger). */
+  cqLevel: z.number().int().min(14).max(36).default(23),
+  /** AAC encoder: 'auto' is Apple's where ffmpeg has it (better sound), else ffmpeg's own. */
+  audioEncoder: z.enum(['auto', 'aac', 'aac_at']).default('auto'),
+});
+export type Encoding = z.infer<typeof EncodingSchema>;
+export const DEFAULT_ENCODING: Encoding = EncodingSchema.parse({});
+
+/** Which encoding settings each encoder can honour (the rest are hidden for it). */
+export interface EncoderCaps {
+  rateControls: readonly RateControl[];
+  preset: boolean;
+  bFrames: boolean;
+  lookahead: boolean;
+  psychoVisual: boolean;
+}
+
+export const ENCODER_CAPS: Record<StreamEncoderId, EncoderCaps> = {
+  h264_videotoolbox: {
+    rateControls: ['cbr', 'vbr'],
+    preset: true,
+    bFrames: false,
+    lookahead: false,
+    psychoVisual: false,
+  },
+  h264_nvenc: {
+    rateControls: RATE_CONTROLS,
+    preset: true,
+    bFrames: true,
+    lookahead: true,
+    psychoVisual: true,
+  },
+  h264_qsv: {
+    rateControls: RATE_CONTROLS,
+    preset: true,
+    bFrames: true,
+    lookahead: false,
+    psychoVisual: false,
+  },
+  h264_amf: {
+    rateControls: ['cbr', 'vbr'],
+    preset: true,
+    bFrames: true,
+    lookahead: false,
+    psychoVisual: false,
+  },
+  h264_mf: {
+    rateControls: ['cbr', 'vbr'],
+    preset: false,
+    bFrames: false,
+    lookahead: false,
+    psychoVisual: false,
+  },
+  libx264: {
+    rateControls: RATE_CONTROLS,
+    preset: true,
+    bFrames: true,
+    lookahead: true,
+    psychoVisual: false,
+  },
+};
+
 /** A place the stream goes. Its key is stored encrypted, never here. */
 export const StreamDestinationSchema = z.object({
   id: z.string().min(1).max(64),
@@ -57,7 +159,7 @@ export const StreamSettingsSchema = z.object({
       height: z.union([z.literal(540), z.literal(720), z.literal(1080)]).default(720),
       fps: z.union([z.literal(30), z.literal(60)]).default(30),
       videoKbps: z.number().int().min(800).max(20_000).default(3500),
-      audioKbps: z.union([z.literal(128), z.literal(160), z.literal(192)]).default(160),
+      audioKbps: z.literal(AUDIO_KBPS).default(160),
       /** 'auto' picks the best hardware encoder this computer has. */
       encoder: z.string().max(40).default('auto'),
     })
@@ -67,6 +169,9 @@ export const StreamSettingsSchema = z.object({
    * computer (or from the benchmark); Custom uses the quality values as set.
    */
   performance: z.enum(['auto', 'light', 'balanced', 'quality', 'custom']).default('auto'),
+  /** Simple: the performance mode decides everything. Advanced: `quality` and `encoding` as set. */
+  outputMode: z.enum(['simple', 'advanced']).default('simple'),
+  encoding: EncodingSchema.prefault({}),
   /** The last benchmark result: the best mode it managed, and when. */
   benchmark: z
     .object({

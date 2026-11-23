@@ -1,49 +1,9 @@
 import { Check } from 'lucide-react';
 import { Badge } from '../components/Badge';
 import { Row } from '../components/Field';
-import { Segmented } from '../components/Segmented';
 import { cn } from '../lib/cn';
 import { ACCENTS, usePrefsStore, type AccentId } from '../state/prefs';
 import { Card, PageHeader } from './parts';
-
-export function AudioSection() {
-  const audioKbps = usePrefsStore((s) => s.quality.audioKbps);
-  const setQuality = usePrefsStore((s) => s.setQuality);
-  return (
-    <>
-      <PageHeader title="Audio">
-        Sound goes out as AAC at 48 kHz stereo, kept in step with the picture. Levels and processing
-        live in the studio’s audio mixer.
-      </PageHeader>
-      <Card>
-        <Row
-          label="Audio bitrate"
-          hint="160 kb/s is clear for voice and music; 192 for music-first streams."
-        >
-          <Segmented
-            label="Audio bitrate"
-            value={audioKbps}
-            options={[
-              { value: 128, label: '128' },
-              { value: 160, label: '160' },
-              { value: 192, label: '192' },
-            ]}
-            onChange={(v) => setQuality({ audioKbps: v })}
-          />
-        </Row>
-        <Row label="Sample rate" hint="What every platform expects.">
-          <span className="font-mono text-xs text-ink-2">48 kHz · stereo</span>
-        </Row>
-        <Row
-          label="Silence warning"
-          hint="Onda tells you if you’re live but nothing has been heard for 15 seconds."
-        >
-          <Badge tone="ok">On</Badge>
-        </Row>
-      </Card>
-    </>
-  );
-}
 
 export function AppearanceSection() {
   const accent = usePrefsStore((s) => s.accent);

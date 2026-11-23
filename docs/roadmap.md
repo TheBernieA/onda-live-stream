@@ -11,6 +11,9 @@ each step should end with `pnpm verify` green and, from step 2, an end-to-end te
   overlay (9 anchors + free placement), vMix-style mixer (faders, mute/solo, M/A/B buses, trim,
   pan, sync delay, gate, noise suppression, EQ, compressor, master limiter), Settings with a
   guide and a feature list driven by `features.ts`.
+- ✅ Output settings, Simple or Advanced (encoder detected on this computer, resolution, fps,
+  bitrate, rate control, keyframes, preset, profile, B-frames, look-ahead, psycho-visual, AAC
+  encoder and bitrate), applied by `videoCodecArgs`.
 - Zod-validated IPC router (port `reference/lampstand/main/ipc/router.ts`) once there is
   something to call.
 - Settings store (Zod schema, atomic writes), secret store for keys (`safeStorage`).
@@ -18,7 +21,9 @@ each step should end with `pnpm verify` green and, from step 2, an end-to-end te
 
 ## 2. The session
 - `src/electron/session.ts` from the blueprint in CLAUDE.md › "The session" (port from
-  `reference/lampstand/main/streamController.ts`).
+  `reference/lampstand/main/streamController.ts`). Pass `tuning: settings.encoding` to
+  `buildArgs`, honour `quality.encoder` (a chosen encoder means the ffmpeg pipeline), and resolve
+  the AAC encoder from `encoding.audioEncoder`.
 - Scene window + encoding page (`reference/lampstand/main/pictureWindow.ts`,
   `renderer/streamPage.ts`), the texture relay and encoder already ported.
 - Go live / stop / record; status bar (live timer, fps, bitrate, delay, dropped, health).
