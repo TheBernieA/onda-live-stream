@@ -27,63 +27,61 @@ export function LiveTitle() {
 
   return (
     <Popover
-      className="w-[420px] p-0"
+      align="end"
+      className="w-[440px] p-0"
       trigger={({ toggle, open }) => (
-        <div
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          aria-label={title ? `Live title: ${title}` : 'Add a live title'}
+          data-tip={open ? undefined : 'Live title, for every platform'}
           className={cn(
-            'no-drag flex h-9 w-[clamp(240px,34vw,520px)] items-center gap-2 rounded-xl border bg-raised/70 pr-1.5 pl-3 transition',
+            'no-drag flex h-8 max-w-[clamp(140px,22vw,300px)] min-w-0 items-center gap-2 rounded-[10px] border px-2.5 text-[12.5px] transition',
             open
-              ? 'border-accent/60 ring-3 ring-accent/15'
-              : 'border-line hover:border-line-strong',
+              ? 'border-accent/60 bg-white/[0.06]'
+              : 'border-line bg-white/[0.03] hover:border-line-strong hover:bg-white/[0.06]',
             over && 'border-warn/60',
           )}
         >
-          <Captions size={15} className="shrink-0 text-ink-3" />
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onFocus={() => !open && toggle()}
-            placeholder="What’s your stream about?"
-            aria-label="Live title"
-            maxLength={500}
-            className="h-full min-w-0 flex-1 bg-transparent text-[13px] font-medium outline-none placeholder:text-ink-3 placeholder:font-normal"
-          />
-          {limit !== undefined && (
-            <span
-              className={cn(
-                'font-mono text-[10.5px] tabular-nums',
-                over ? 'text-warn' : 'text-ink-3',
-              )}
-            >
-              {length}/{limit}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label="Where the title goes"
-            className="flex items-center -space-x-1.5 rounded-lg px-1 py-1 hover:bg-white/[0.06]"
-          >
-            {synced.length === 0 ? (
-              <span className="px-1 text-[11px] text-ink-3">All platforms</span>
-            ) : (
-              synced
-                .slice(0, 4)
-                .map((d) => (
-                  <PlatformMark
-                    key={d.id}
-                    platform={d.platform}
-                    size={18}
-                    className="ring-2 ring-raised"
-                  />
-                ))
-            )}
-          </button>
-        </div>
+          <Captions size={15} className={cn('shrink-0', over ? 'text-warn' : 'text-ink-3')} />
+          <span className={cn('truncate', title ? 'font-medium text-ink' : 'text-ink-3')}>
+            {title || 'Add a title'}
+          </span>
+        </button>
       )}
     >
       {() => (
         <div>
+          <div className="border-b border-line p-3">
+            <div
+              className={cn(
+                'flex h-10 items-center gap-2 rounded-xl border bg-bg/70 px-3 transition focus-within:border-accent/60 focus-within:ring-3 focus-within:ring-accent/15',
+                over ? 'border-warn/60' : 'border-line',
+              )}
+            >
+              <Captions size={15} className="shrink-0 text-ink-3" />
+              <input
+                autoFocus
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="What’s your stream about?"
+                aria-label="Live title"
+                maxLength={500}
+                className="h-full min-w-0 flex-1 bg-transparent text-[13.5px] font-medium outline-none placeholder:font-normal placeholder:text-ink-3"
+              />
+              {limit !== undefined && (
+                <span
+                  className={cn(
+                    'font-mono text-[10.5px] tabular-nums',
+                    over ? 'text-warn' : 'text-ink-3',
+                  )}
+                >
+                  {length}/{limit}
+                </span>
+              )}
+            </div>
+          </div>
           <div className="flex items-center gap-2 border-b border-line px-4 py-3">
             <span className="text-[13px] font-semibold">Live title</span>
             <FeatureBadge id="title" />

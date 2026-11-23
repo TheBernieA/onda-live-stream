@@ -2,7 +2,7 @@ import { Circle } from 'lucide-react';
 import { Button } from '../components/Button';
 import { cn } from '../lib/cn';
 import { useUiStore } from '../state/ui';
-import { ChannelsToggle } from './ChannelsBar';
+import { ChannelsStrip } from './ChannelsBar';
 import { GoLive } from './GoLive';
 import { LiveTitle } from './LiveTitle';
 import { Wordmark } from './Wordmark';
@@ -10,8 +10,8 @@ import { Wordmark } from './Wordmark';
 const mac = window.onda.platform === 'darwin';
 
 /**
- * The window's title bar (drag to move the window): brand and channels, the live title in the
- * middle, the session's state and the controls for going live. Room is left for the Mac's
+ * The window's title bar (drag to move the window): brand, your channels (they slide out from
+ * their button), then the live title, the session's state and the controls for going live. Room is left for the Mac's
  * traffic lights or Windows' caption buttons.
  */
 export function TopBar() {
@@ -19,17 +19,18 @@ export function TopBar() {
   return (
     <header
       className={cn(
-        'drag-region grid h-[52px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 px-3',
+        'drag-region flex h-[52px] shrink-0 items-center gap-3 px-3',
         mac ? 'pl-[86px]' : 'pr-[148px]',
       )}
     >
-      <div className="flex min-w-0 items-center gap-3">
-        <Wordmark />
-        <span className="h-5 w-px bg-line" />
-        <ChannelsToggle />
+      <Wordmark />
+      <span className="h-5 w-px shrink-0 bg-line" />
+      {/* The channels take what room there is; the rest of the bar is a handle to move the window. */}
+      <div className="flex min-w-0 flex-1 items-center">
+        <ChannelsStrip />
       </div>
-      <LiveTitle />
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex shrink-0 items-center gap-2">
+        <LiveTitle />
         <SessionState />
         <Button
           icon={Circle}

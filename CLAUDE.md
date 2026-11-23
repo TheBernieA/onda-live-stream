@@ -166,9 +166,10 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   light top edge (`--edge`) instead of shadows; `surface` (panels) and `surface-raised` (cards)
   utilities in `styles.css`; off-white text; a faint accent glow and grain on the canvas. No
   continuous animations (they repaint every frame on machines that are also encoding).
-- **Shell**: `shell/TopBar` (brand, channels toggle, title, OFFLINE/LIVE state, Record, Go live),
-  `shell/ChannelsBar` (the foldable row of channels with on/off, viewers and likes; open state
-  in the layout store), `shell/NavRail` (Studio, Channels; Chat and Guests show/hide; Panels,
+- **Shell**: `shell/TopBar` (brand; `ChannelsStrip` from `shell/ChannelsBar.tsx`: a summary
+  button whose channels slide out to the right, each with on/off, viewers and likes, open state in
+  the layout store; the live title as a compact chip whose popover holds the input; OFFLINE/LIVE
+  state; Record; Go live), `shell/NavRail` (Studio, Channels; Chat and Guests show/hide; Panels,
   Guide and Settings at the bottom), `shell/StatusBar`
   (output summary from `lib/outputSummary.ts`; a monitor of the stream and Onda's real CPU and
   memory, `lib/useAppMetrics.ts`, polled every 2 s while visible, that opens the Health panel).

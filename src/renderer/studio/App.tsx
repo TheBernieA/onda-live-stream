@@ -5,7 +5,6 @@ import { AddSourceDialog } from './sources/AddSourceDialog';
 import { SettingsPage } from './settings/SettingsPage';
 import { Drawer } from './drawers/Drawer';
 import { BackgroundAudio } from './shell/BackgroundAudio';
-import { ChannelsBar } from './shell/ChannelsBar';
 import { NavRail } from './shell/NavRail';
 import { StatusBar } from './shell/StatusBar';
 import { Toasts } from './shell/Toasts';
@@ -29,7 +28,6 @@ export function App() {
         <NavRail />
         {view === 'studio' ? (
           <div className="flex min-w-0 flex-1 flex-col">
-            <ChannelsBar />
             <div className="flex min-h-0 flex-1">
               <Drawer />
               <Workspace />
