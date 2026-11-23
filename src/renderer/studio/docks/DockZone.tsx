@@ -18,6 +18,9 @@ export function DockZone({ zone }: { zone: Zone }) {
   const setDragging = useLayoutStore((s) => s.setDragging);
   const [dropAt, setDropAt] = useState<number | null>(null);
   const row = zone === 'bottom';
+  const collapsed = useLayoutStore((s) => s.layout.collapsed);
+  // A side zone whose docks are all collapsed shrinks to slim tabs and gives the picture the room.
+  const slim = !row && ids.length > 0 && ids.every((id) => collapsed.includes(id));
 
   const overPanel = (index: number) => (e: DragEvent<HTMLElement>) => {
     if (!dragging) return;
@@ -42,7 +45,7 @@ export function DockZone({ zone }: { zone: Zone }) {
   if (ids.length === 0 && !dragging) return null;
 
   const empty = ids.length === 0;
-  const style = empty ? undefined : row ? { height: size } : { width: size };
+  const style = empty || slim ? undefined : row ? { height: size } : { width: size };
   return (
     <div
       onDragOver={overZone}
@@ -70,12 +73,12 @@ export function DockZone({ zone }: { zone: Zone }) {
       >
         {ids.map((id, i) => (
           <Slot key={id} row={row} active={dropAt === i}>
-            <DockPanel id={id} row={row} onDragOver={overPanel(i)} />
+            <DockPanel id={id} row={row} strip={slim} onDragOver={overPanel(i)} />
           </Slot>
         ))}
         {!empty && dropAt === ids.length && <DropBar row={row} />}
       </div>
-      {!empty && <Splitter zone={zone} />}
+      {!empty && !slim && <Splitter zone={zone} />}
     </div>
   );
 }
@@ -102,7 +105,6 @@ function DropBar({ row }: { row: boolean }) {
 }
 
 const EDGE: Record<Zone, string> = {
-  left: '-right-[5px] top-0 h-full w-2 cursor-col-resize',
   right: '-left-[5px] top-0 h-full w-2 cursor-col-resize',
   bottom: '-top-[5px] left-0 w-full h-2 cursor-row-resize',
 };
@@ -114,7 +116,7 @@ function Splitter({ zone }: { zone: Zone }) {
   const onPointerDown = useDrag(
     (dx, dy) => {
       const from = start.current;
-      resize(zone, zone === 'left' ? from + dx : zone === 'right' ? from - dx : from - dy);
+      resize(zone, zone === 'right' ? from - dx : from - dy);
     },
     () => {
       start.current = useLayoutStore.getState().layout.sizes[zone];

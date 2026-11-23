@@ -69,6 +69,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Platform sign-in (YouTube, Twitch, Facebook, Kick) | Planned | OAuth in the system browser; tokens in `SecretStore`. Each platform's API needs its own app review. |
 | Live title applied to platforms | UI ready | Title, per-platform limits and per-destination sync exist; Facebook and Kick limits unknown until sign-in. |
 | Category / game, description, tags | Planned | |
+| Viewers and likes per channel | UI ready | The channels row shows the slots (`shell/ChannelsBar.tsx`); needs platform sign-in and each platform's live stats API. |
 | Unified chat (read and reply) | Planned | Chat dock is "soon". Needs sign-in. |
 | Chat overlay on the stream | Planned | |
 | Guest calls by link | Planned | WebRTC; guest video as a source, sound as a mixer input with a mix-minus. |

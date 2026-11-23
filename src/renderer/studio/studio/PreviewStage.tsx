@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, Columns2, Frame, MonitorPlay } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Columns2, Frame, MonitorPlay } from 'lucide-react';
+import { MenuItem, MenuLabel, Popover } from '../components/Popover';
 import { IconButton } from '../components/Button';
-import { Segmented } from '../components/Segmented';
 import { cn } from '../lib/cn';
 import { useDrag } from '../lib/useDrag';
 import { dropLogo, logoBox, type Box } from '../overlay/logoPlacement';
@@ -76,76 +76,112 @@ function QualityChip() {
   );
 }
 
-/** Edit and Live side by side, the transition between them. */
+/** Edit and Live side by side; the arrow that sends Edit live sits above, between their names. */
 function EditLive({ guides }: { guides: boolean }) {
   const edit = useStudioStore((s) => s.scenes.find((x) => x.id === s.previewSceneId));
   const live = useStudioStore((s) => s.scenes.find((x) => x.id === s.activeSceneId));
   const transition = useStudioStore((s) => s.transition);
-  const setTransition = useStudioStore((s) => s.setTransition);
   const takeLive = useStudioStore((s) => s.takeLive);
   const same = edit?.id === live?.id;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid min-h-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2 p-3">
-        <Pane>
-          <Stage
-            guides={guides}
-            editable
-            sceneId={edit?.id ?? ''}
-            caption={edit?.name}
-            badge="edit"
-          />
-        </Pane>
-        <div className="flex flex-col items-center gap-2">
+    <div className="flex min-h-0 flex-1 flex-col px-3 pb-3">
+      <div className="grid h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <div className="truncate text-center text-[12px] font-semibold">
+          <span className="mr-1.5 text-accent">EDIT</span>
+          <span className="text-ink-2">{edit?.name}</span>
+        </div>
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={takeLive}
             disabled={same}
             aria-label="Send Edit live"
-            data-tip={
-              same
-                ? 'Edit and Live show the same scene'
-                : `Send live (${transition.kind === 'cut' ? 'cut' : `fade ${transition.ms} ms`})`
-            }
-            className="no-drag grid size-11 place-items-center rounded-xl border border-line-strong bg-raised text-ink transition hover:border-live/60 hover:bg-live/15 hover:text-white disabled:opacity-35 disabled:hover:border-line-strong disabled:hover:bg-raised"
+            data-tip={same ? 'Edit and Live show the same scene' : 'Send Edit live'}
+            className="grid h-8 w-11 place-items-center rounded-lg border border-line-strong bg-white/[0.05] text-ink shadow-(--edge) transition hover:border-live/60 hover:bg-live/20 disabled:opacity-35 disabled:hover:border-line-strong disabled:hover:bg-white/[0.05]"
           >
-            <ArrowRight size={19} />
+            <ArrowRight size={17} />
           </button>
+          <TransitionMenu />
         </div>
+        <div className="truncate text-center text-[12px] font-semibold">
+          <span className="mr-1.5 text-live">LIVE</span>
+          <span className="text-ink-2">{live?.name}</span>
+        </div>
+      </div>
+      <div className="grid min-h-0 flex-1 grid-cols-2 gap-3">
+        <Pane>
+          <Stage guides={guides} editable sceneId={edit?.id ?? ''} caption={edit?.name} />
+        </Pane>
         <Pane>
           <Stage
             guides={guides}
             sceneId={live?.id ?? ''}
             caption={live?.name}
-            badge="live"
             fadeMs={transition.kind === 'fade' ? transition.ms : 0}
           />
         </Pane>
       </div>
-      <div className="flex h-11 shrink-0 items-center justify-center gap-3 border-t border-line text-xs text-ink-3">
-        Transition
-        <Segmented
-          label="Transition"
-          size="sm"
-          value={transition.kind}
-          options={[
-            { value: 'cut', label: 'Cut' },
-            { value: 'fade', label: 'Fade' },
-          ]}
-          onChange={(kind) => setTransition({ kind })}
-        />
-        {transition.kind === 'fade' && (
-          <Segmented
-            label="Fade length"
-            size="sm"
-            value={transition.ms}
-            options={[150, 300, 600, 1000].map((ms) => ({ value: ms, label: `${ms} ms` }))}
-            onChange={(ms) => setTransition({ ms })}
-          />
-        )}
-      </div>
     </div>
+  );
+}
+
+const FADES = [150, 300, 600, 1000] as const;
+
+/** How Edit goes live: a cut, or a fade of a chosen length. */
+function TransitionMenu() {
+  const transition = useStudioStore((s) => s.transition);
+  const setTransition = useStudioStore((s) => s.setTransition);
+  const label = transition.kind === 'cut' ? 'Cut' : `Fade ${transition.ms} ms`;
+  return (
+    <Popover
+      align="start"
+      className="w-48"
+      trigger={({ toggle, open }) => (
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          aria-label={`Transition: ${label}`}
+          className="flex h-8 items-center gap-1 rounded-lg px-2 text-[11.5px] text-ink-3 transition hover:bg-white/[0.05] hover:text-ink"
+        >
+          {label}
+          <ChevronDown size={12} />
+        </button>
+      )}
+    >
+      {(close) => (
+        <>
+          <MenuLabel>Transition</MenuLabel>
+          <MenuItem
+            label="Cut"
+            hint="Straight to the new scene"
+            trailing={
+              transition.kind === 'cut' ? <Check size={14} className="text-accent" /> : undefined
+            }
+            onSelect={() => {
+              setTransition({ kind: 'cut' });
+              close();
+            }}
+          />
+          {FADES.map((ms) => (
+            <MenuItem
+              key={ms}
+              label={`Fade · ${ms} ms`}
+              trailing={
+                transition.kind === 'fade' && transition.ms === ms ? (
+                  <Check size={14} className="text-accent" />
+                ) : undefined
+              }
+              onSelect={() => {
+                setTransition({ kind: 'fade', ms });
+                close();
+              }}
+            />
+          ))}
+        </>
+      )}
+    </Popover>
   );
 }
 
@@ -166,11 +202,9 @@ interface StageProps {
   caption?: string | undefined;
   /** Fade in when the scene changes (Live, with a fade transition). */
   fadeMs?: number;
-  /** EDIT or LIVE, in studio mode. */
-  badge?: 'edit' | 'live';
 }
 
-function Stage({ guides, editable = false, sceneId, caption, fadeMs = 0, badge }: StageProps) {
+function Stage({ guides, editable = false, sceneId, caption, fadeMs = 0 }: StageProps) {
   const logo = useStudioStore((s) => s.logo);
   const placeLogo = useStudioStore((s) => s.placeLogo);
   const stage = useRef<HTMLDivElement>(null);
@@ -241,17 +275,6 @@ function Stage({ guides, editable = false, sceneId, caption, fadeMs = 0, badge }
           </div>
         </div>
       </div>
-
-      {badge && (
-        <span
-          className={cn(
-            'absolute top-2 left-2 rounded-md px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-white',
-            badge === 'edit' ? 'bg-accent' : 'bg-live',
-          )}
-        >
-          {badge === 'edit' ? 'EDIT' : 'LIVE'}
-        </span>
-      )}
 
       {(guides || drag) && (
         <div aria-hidden className="pointer-events-none absolute inset-0">

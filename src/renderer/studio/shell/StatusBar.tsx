@@ -94,10 +94,6 @@ function HealthMonitor({ metrics }: { metrics: MetricsHistory }) {
               : 'border-transparent hover:border-line hover:bg-white/[0.03]',
           )}
         >
-          <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider">
-            <span className="size-1.5 rounded-full bg-ink-3" /> OFFLINE
-          </span>
-          <Sep />
           <Reading icon={Gauge} value="—" unit="kb/s" />
           <Reading icon={Activity} value="—" unit="fps" />
           <Reading icon={SkipForward} value="—" unit="dropped" />

@@ -17,14 +17,18 @@ import { persisted } from '../lib/persisted';
 
 const ids = z.array(z.string().max(40)).max(40);
 const StoredLayoutSchema = z.object({
-  zones: z.object({ left: ids, right: ids, bottom: ids }),
+  zones: z.object({ left: ids.optional(), right: ids, bottom: ids }),
   hidden: ids,
   collapsed: ids,
-  sizes: z.object({ left: z.number(), right: z.number(), bottom: z.number() }),
+  sizes: z.object({ right: z.number(), bottom: z.number() }),
+  /** The channels row under the top bar is open. */
+  channelsBar: z.boolean().optional(),
 });
 
 interface LayoutState {
   layout: DockLayout;
+  channelsBar: boolean;
+  toggleChannelsBar: () => void;
   /** The dock being dragged (drop targets light up while it is set). */
   dragging: DockId | null;
   setDragging: (id: DockId | null) => void;
@@ -44,6 +48,8 @@ export const useLayoutStore = create<LayoutState>()(
       };
       return {
         layout: DEFAULT_LAYOUT,
+        channelsBar: true,
+        toggleChannelsBar: () => set((s) => ({ channelsBar: !s.channelsBar })),
         dragging: null,
         setDragging: (dragging) => set({ dragging }),
         move: (id, zone, index) => apply((l) => moveDock(l, id, zone, index)),
@@ -57,8 +63,8 @@ export const useLayoutStore = create<LayoutState>()(
     persisted<LayoutState, typeof StoredLayoutSchema>(
       'layout',
       StoredLayoutSchema,
-      (s) => s.layout,
-      (saved) => ({ layout: normalizeLayout(saved) }),
+      (s) => ({ ...s.layout, channelsBar: s.channelsBar }),
+      (saved) => ({ layout: normalizeLayout(saved), channelsBar: saved.channelsBar ?? true }),
     ),
   ),
 );

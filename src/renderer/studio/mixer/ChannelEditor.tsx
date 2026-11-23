@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
-import { X } from 'lucide-react';
 import { formatPan } from '../audio/levels';
 import type { Channel } from '../audio/mixerModel';
-import { IconButton } from '../components/Button';
+import { Modal } from '../components/Modal';
 import { Slider } from '../components/Slider';
 import { Switch } from '../components/Switch';
 import { useMixerStore } from '../state/mixer';
@@ -22,7 +21,7 @@ function Section({
   children?: ReactNode;
 }) {
   return (
-    <section className="border-b border-line px-3 py-3 last:border-b-0">
+    <section className="surface-raised rounded-xl px-3.5 py-3">
       <div className="mb-2.5 flex items-center justify-between">
         <h3 className="text-[11px] font-semibold tracking-wider text-ink-2 uppercase">{title}</h3>
         {onToggle && <Switch size="sm" checked={on ?? false} label={title} onChange={onToggle} />}
@@ -49,12 +48,13 @@ export function ChannelEditor({ ch }: { ch: Channel }) {
   const set = (patch: Partial<Omit<Channel, 'id'>>): void => update(ch.id, patch);
 
   return (
-    <aside className="animate-pop absolute inset-y-2 right-2 z-10 flex w-[min(18rem,calc(100%-1rem))] flex-col overflow-hidden rounded-xl border border-line-strong bg-[#15151d]/95 shadow-(--shadow-float) backdrop-blur-xl">
-      <header className="flex h-9 shrink-0 items-center justify-between border-b border-line pr-1 pl-3">
-        <span className="truncate text-xs font-semibold">{ch.name} · processing</span>
-        <IconButton icon={X} label="Close" size="sm" onClick={() => edit(null)} />
-      </header>
-      <div className="min-h-0 flex-1 overflow-auto">
+    <Modal
+      title={ch.name}
+      subtitle="Processing, in the order the sound goes through it"
+      onClose={() => edit(null)}
+      width="w-[640px]"
+    >
+      <div className="grid grid-cols-2 gap-2.5">
         <Section title="Input">
           <Slider
             label="Trim"
@@ -192,6 +192,6 @@ export function ChannelEditor({ ch }: { ch: Channel }) {
           />
         </Section>
       </div>
-    </aside>
+    </Modal>
   );
 }

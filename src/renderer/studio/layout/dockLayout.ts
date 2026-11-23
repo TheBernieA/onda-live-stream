@@ -7,26 +7,26 @@
 export const DOCK_IDS = ['scenes', 'sources', 'chat', 'guests', 'mixer'] as const;
 export type DockId = (typeof DOCK_IDS)[number];
 
-export type Zone = 'left' | 'right' | 'bottom';
+/** Docks sit on the right or along the bottom (never the left: the picture gets the room). */
+export type Zone = 'right' | 'bottom';
 
 export interface DockLayout {
   zones: Record<Zone, DockId[]>;
   hidden: DockId[];
   collapsed: DockId[];
-  /** Width of the side zones and height of the bottom zone, in px. */
+  /** Width of the right zone and height of the bottom zone, in px. */
   sizes: Record<Zone, number>;
 }
 
 export const SIZE_LIMITS: Record<Zone, readonly [min: number, max: number]> = {
-  left: [220, 440],
   right: [260, 500],
   bottom: [170, 440],
 };
 
 /** Where a dock goes when it is shown again or missing from a saved layout. */
 const HOME_ZONE: Record<DockId, Zone> = {
-  scenes: 'left',
-  sources: 'left',
+  scenes: 'bottom',
+  sources: 'bottom',
   chat: 'right',
   guests: 'right',
   mixer: 'bottom',
@@ -34,13 +34,12 @@ const HOME_ZONE: Record<DockId, Zone> = {
 
 export const DEFAULT_LAYOUT: DockLayout = {
   zones: {
-    left: ['scenes', 'sources'],
     right: ['chat', 'guests'],
-    bottom: ['mixer'],
+    bottom: ['scenes', 'sources', 'mixer'],
   },
   hidden: [],
   collapsed: ['guests'],
-  sizes: { left: 280, right: 340, bottom: 300 },
+  sizes: { right: 340, bottom: 270 },
 };
 
 export const isDockId = (v: string): v is DockId => (DOCK_IDS as readonly string[]).includes(v);
@@ -51,7 +50,6 @@ function without(l: DockLayout, id: DockId): DockLayout {
   return {
     ...l,
     zones: {
-      left: l.zones.left.filter((d) => d !== id),
       right: l.zones.right.filter((d) => d !== id),
       bottom: l.zones.bottom.filter((d) => d !== id),
     },
@@ -99,7 +97,8 @@ export function resizeZone(l: DockLayout, zone: Zone, px: number): DockLayout {
 
 /** What a saved layout may look like once it has been parsed as JSON of the right shape. */
 export interface StoredLayout {
-  zones: Record<Zone, string[]>;
+  /** Older versions also had a left zone: its docks go back to their home zone. */
+  zones: Record<Zone, string[]> & { left?: string[] };
   hidden: string[];
   collapsed: string[];
   sizes: Record<Zone, number>;
@@ -114,14 +113,12 @@ export function normalizeLayout(s: StoredLayout): DockLayout {
   const keep = (ids: string[]): DockId[] =>
     ids.filter(isDockId).filter((id) => (seen.has(id) ? false : (seen.add(id), true)));
   const zones: Record<Zone, DockId[]> = {
-    left: keep(s.zones.left),
     right: keep(s.zones.right),
     bottom: keep(s.zones.bottom),
   };
   const hidden = keep(s.hidden);
   for (const id of DOCK_IDS) if (!seen.has(id)) zones[HOME_ZONE[id]].push(id);
   const sizes = {
-    left: clamp(s.sizes.left, SIZE_LIMITS.left),
     right: clamp(s.sizes.right, SIZE_LIMITS.right),
     bottom: clamp(s.sizes.bottom, SIZE_LIMITS.bottom),
   };

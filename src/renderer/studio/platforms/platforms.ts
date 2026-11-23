@@ -3,6 +3,9 @@
  * listed where the platform documents one; the rest are checked when platform sign-in lands.
  */
 
+/** Up to this many destinations stream at once (StreamSettingsSchema). */
+export const MAX_DESTINATIONS = 8;
+
 export const PLATFORM_IDS = ['youtube', 'twitch', 'facebook', 'kick', 'custom', 'srt'] as const;
 export type PlatformId = (typeof PLATFORM_IDS)[number];
 

@@ -11,10 +11,12 @@ interface DockPanelProps {
   id: DockId;
   /** Panels in the bottom zone sit side by side; elsewhere they stack. */
   row: boolean;
+  /** Show as a slim vertical tab when collapsed (bottom zone, or a side zone with all docks collapsed). */
+  strip?: boolean;
   onDragOver: (e: DragEvent<HTMLElement>) => void;
 }
 
-export function DockPanel({ id, row, onDragOver }: DockPanelProps) {
+export function DockPanel({ id, row, strip = false, onDragOver }: DockPanelProps) {
   const dock = DOCKS[id];
   const collapsed = useLayoutStore((s) => s.layout.collapsed.includes(id));
   const dragging = useLayoutStore((s) => s.dragging === id);
@@ -29,7 +31,7 @@ export function DockPanel({ id, row, onDragOver }: DockPanelProps) {
     setDragging(id);
   };
 
-  if (collapsed && row) {
+  if (collapsed && (row || strip)) {
     return (
       <section
         aria-label={dock.title}

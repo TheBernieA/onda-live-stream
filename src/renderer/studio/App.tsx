@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { DestinationDialog } from './platforms/DestinationDialog';
 import { SettingsPage } from './settings/SettingsPage';
+import { ChannelsBar } from './shell/ChannelsBar';
 import { NavRail } from './shell/NavRail';
 import { StatusBar } from './shell/StatusBar';
 import { Toasts } from './shell/Toasts';
@@ -22,7 +23,14 @@ export function App() {
       <TopBar />
       <div className="flex min-h-0 flex-1">
         <NavRail />
-        {view === 'studio' ? <Workspace /> : <SettingsPage />}
+        {view === 'studio' ? (
+          <div className="flex min-w-0 flex-1 flex-col">
+            <ChannelsBar />
+            <Workspace />
+          </div>
+        ) : (
+          <SettingsPage />
+        )}
       </div>
       <StatusBar />
       <DestinationDialog />

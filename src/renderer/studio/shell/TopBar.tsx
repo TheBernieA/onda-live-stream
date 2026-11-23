@@ -2,7 +2,7 @@ import { Circle } from 'lucide-react';
 import { Button } from '../components/Button';
 import { cn } from '../lib/cn';
 import { useUiStore } from '../state/ui';
-import { ChannelsMenu } from './ChannelsMenu';
+import { ChannelsToggle } from './ChannelsBar';
 import { GoLive } from './GoLive';
 import { LiveTitle } from './LiveTitle';
 import { Wordmark } from './Wordmark';
@@ -26,7 +26,7 @@ export function TopBar() {
       <div className="flex min-w-0 items-center gap-3">
         <Wordmark />
         <span className="h-5 w-px bg-line" />
-        <ChannelsMenu />
+        <ChannelsToggle />
       </div>
       <LiveTitle />
       <div className="flex items-center justify-end gap-2">

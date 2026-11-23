@@ -1,5 +1,15 @@
 import type { ReactNode } from 'react';
-import { BookOpen, LayoutDashboard, Radio, Settings2, type LucideIcon } from 'lucide-react';
+import {
+  BookOpen,
+  LayoutDashboard,
+  MessagesSquare,
+  PhoneCall,
+  Radio,
+  Settings2,
+  type LucideIcon,
+} from 'lucide-react';
+import type { DockId } from '../layout/dockLayout';
+import { useLayoutStore } from '../state/layout';
 import { cn } from '../lib/cn';
 import { useUiStore } from '../state/ui';
 import { DocksMenu } from './DocksMenu';
@@ -29,6 +39,13 @@ export function NavRail() {
           openSettings(section === 'destinations' || section === 'guide' ? 'output' : section)
         }
       />
+      {!inSettings && (
+        <>
+          <span className="my-2 h-px w-6 bg-line" />
+          <DockToggle id="chat" icon={MessagesSquare} label="Chat" />
+          <DockToggle id="guests" icon={PhoneCall} label="Guests" />
+        </>
+      )}
       <div className="flex-1" />
       {!inSettings && <DocksMenu />}
       <RailItem
@@ -41,17 +58,36 @@ export function NavRail() {
   );
 }
 
+/** Show or hide a panel from the rail (lit while it's showing). */
+function DockToggle({ id, icon, label }: { id: DockId; icon: LucideIcon; label: string }) {
+  const shown = useLayoutStore((s) => !s.layout.hidden.includes(id));
+  const show = useLayoutStore((s) => s.show);
+  const hide = useLayoutStore((s) => s.hide);
+  return (
+    <RailItem
+      icon={icon}
+      label={shown ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+      active={shown}
+      subtle
+      onClick={() => (shown ? hide(id) : show(id))}
+    />
+  );
+}
+
 export function RailItem({
   icon: Icon,
   label,
   active,
   onClick,
+  subtle = false,
   children,
 }: {
   icon: LucideIcon;
   label: string;
   active: boolean;
   onClick: () => void;
+  /** A toggle rather than a place: lit without the location marker. */
+  subtle?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -69,7 +105,7 @@ export function RailItem({
           : 'text-ink-3 hover:bg-white/[0.04] hover:text-ink',
       )}
     >
-      {active && (
+      {active && !subtle && (
         <span className="accent-gradient absolute top-2.5 -left-2 h-5 w-[3px] rounded-full" />
       )}
       <Icon size={18} strokeWidth={1.9} />

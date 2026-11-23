@@ -36,7 +36,7 @@ export const DOCKS: Record<DockId, DockDef> = {
   mixer: {
     title: 'Audio mixer',
     icon: AudioLines,
-    grow: 3,
+    grow: 1.6,
     Body: MixerDock,
     Actions: MixerActions,
   },

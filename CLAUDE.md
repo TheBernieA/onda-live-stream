@@ -140,14 +140,20 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   the engine's own rules (`src/engine/addresses.ts`). The key goes straight to main
   (`window.onda.streamKeys.save`); the page only ever knows whether one is saved
   (`state/streamKeys.ts`).
-- **Docks**: `docks/registry.tsx` maps each `DockId` to its title, icon, body, header actions and
+- **Docks** sit on the right or along the bottom, never the left (`Zone = 'right' | 'bottom'`;
+  saved layouts with a left zone send those docks home). A side zone whose docks are all
+  collapsed shrinks to slim tabs. The mixer is rows (`mixer/ChannelRow.tsx`: horizontal fader
+  over a stereo meter, mute, solo, buses); processing opens in a popup (`ChannelEditor`).
+- **Docks registry**: `docks/registry.tsx` maps each `DockId` to its title, icon, body, header actions and
   feature. A new dock = an id in `DOCK_IDS` + `HOME_ZONE`, and a registry entry.
 - **Look**: four surface levels (`bg` canvas, `panel`, `raised`, `overlay`), hairline borders and a
   light top edge (`--edge`) instead of shadows; `surface` (panels) and `surface-raised` (cards)
   utilities in `styles.css`; off-white text; a faint accent glow and grain on the canvas. No
   continuous animations (they repaint every frame on machines that are also encoding).
-- **Shell**: `shell/TopBar` (brand, channels, title, OFFLINE/LIVE state, Record, Go live),
-  `shell/NavRail` (Studio, Channels, Settings; Panels and Guide at the bottom), `shell/StatusBar`
+- **Shell**: `shell/TopBar` (brand, channels toggle, title, OFFLINE/LIVE state, Record, Go live),
+  `shell/ChannelsBar` (the foldable row of channels with on/off, viewers and likes; open state
+  in the layout store), `shell/NavRail` (Studio, Channels, Settings; Chat and Guests show/hide;
+  Panels and Guide at the bottom), `shell/StatusBar`
   (output summary from `lib/outputSummary.ts`; a monitor of the stream and Onda's real CPU and
   memory, `lib/useAppMetrics.ts`, polled every 2 s while visible, that opens the Health panel).
 - **Logo and background** aren't docks: Settings › Logo & background, and the Logo / Background
