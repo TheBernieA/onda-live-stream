@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { TooltipLayer } from './components/TooltipLayer';
 import { DestinationDialog } from './platforms/DestinationDialog';
 import { AddSourceDialog } from './sources/AddSourceDialog';
 import { SettingsPage } from './settings/SettingsPage';
@@ -37,6 +38,7 @@ export function App() {
       <DestinationDialog />
       <AddSourceDialog />
       <Toasts />
+      <TooltipLayer />
     </div>
   );
 }
