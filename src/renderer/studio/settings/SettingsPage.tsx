@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Image,
   Info,
   Keyboard,
   Palette,
@@ -18,6 +19,7 @@ import { DestinationsSection } from './DestinationsSection';
 import { FeaturesSection } from './FeaturesSection';
 import { GuideSection } from './GuideSection';
 import { AudioSection } from './AudioSection';
+import { BrandingSection } from './BrandingSection';
 import { CamerasSection } from './CamerasSection';
 import { PluginsSection } from './PluginsSection';
 import { AboutSection, AppearanceSection, ShortcutsSection } from './OtherSections';
@@ -32,6 +34,7 @@ const SECTIONS: Record<SettingsSection, { label: string; icon: LucideIcon; Page:
     audio: { label: 'Audio', icon: Volume2, Page: AudioSection },
     cameras: { label: 'Cameras', icon: Webcam, Page: CamerasSection },
     plugins: { label: 'Plugins', icon: Puzzle, Page: PluginsSection },
+    branding: { label: 'Logo & background', icon: Image, Page: BrandingSection },
     appearance: { label: 'Appearance', icon: Palette, Page: AppearanceSection },
     shortcuts: { label: 'Shortcuts', icon: Keyboard, Page: ShortcutsSection },
     about: { label: 'About', icon: Info, Page: AboutSection },
@@ -40,7 +43,7 @@ const SECTIONS: Record<SettingsSection, { label: string; icon: LucideIcon; Page:
 /** The sections, grouped as people look for them. */
 const GROUPS: { label: string; items: readonly SettingsSection[] }[] = [
   { label: 'Streaming', items: ['destinations', 'output', 'audio', 'cameras'] },
-  { label: 'Studio', items: ['appearance', 'shortcuts', 'plugins'] },
+  { label: 'Studio', items: ['branding', 'appearance', 'shortcuts', 'plugins'] },
   { label: 'Help', items: ['guide', 'features', 'about'] },
 ];
 

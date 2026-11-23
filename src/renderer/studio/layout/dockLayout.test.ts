@@ -21,23 +21,36 @@ describe('dock layout', () => {
 
   it('moves a dock to another zone at a position', () => {
     const l = moveDock(L, 'chat', 'left', 1);
-    expect(l.zones.left).toEqual(['scenes', 'chat', 'sources', 'brand']);
+    expect(l.zones.left).toEqual(['scenes', 'chat', 'sources']);
     expect(l.zones.right).not.toContain('chat');
     expect(all(l)).toHaveLength(DOCK_IDS.length);
   });
 
   it('reorders within a zone using positions as they were before the move', () => {
-    // Drop "scenes" before "brand" (index 2): it lands between sources and brand.
-    expect(moveDock(L, 'scenes', 'left', 2).zones.left).toEqual(['sources', 'scenes', 'brand']);
-    // Drop "brand" at the top.
-    expect(moveDock(L, 'brand', 'left', 0).zones.left).toEqual(['brand', 'scenes', 'sources']);
+    const three = moveDock(L, 'guests', 'left', 2); // left: scenes, sources, guests
+    // Drop "scenes" before "guests" (index 2): it lands between sources and guests.
+    expect(moveDock(three, 'scenes', 'left', 2).zones.left).toEqual([
+      'sources',
+      'scenes',
+      'guests',
+    ]);
+    // Drop "guests" at the top.
+    expect(moveDock(three, 'guests', 'left', 0).zones.left).toEqual([
+      'guests',
+      'scenes',
+      'sources',
+    ]);
     // Drop at the end.
-    expect(moveDock(L, 'scenes', 'left', 3).zones.left).toEqual(['sources', 'brand', 'scenes']);
+    expect(moveDock(three, 'scenes', 'left', 3).zones.left).toEqual([
+      'sources',
+      'guests',
+      'scenes',
+    ]);
   });
 
   it('clamps an out-of-range index', () => {
-    expect(moveDock(L, 'stats', 'left', 99).zones.left.at(-1)).toBe('stats');
-    expect(moveDock(L, 'stats', 'left', -5).zones.left[0]).toBe('stats');
+    expect(moveDock(L, 'mixer', 'left', 99).zones.left.at(-1)).toBe('mixer');
+    expect(moveDock(L, 'mixer', 'left', -5).zones.left[0]).toBe('mixer');
   });
 
   it('hides and shows a dock back in its home zone', () => {
@@ -78,7 +91,7 @@ describe('dock layout', () => {
       collapsed: ['chat', 'nope'],
       sizes: { left: 5, right: 300, bottom: 5000 },
     });
-    expect(l.zones.left).toEqual(['scenes', 'sources', 'brand']);
+    expect(l.zones.left).toEqual(['scenes', 'sources']);
     expect(l.hidden).toEqual(['mixer']);
     expect(l.collapsed).toEqual(['chat']);
     expect(all(l).sort()).toEqual([...DOCK_IDS].sort());

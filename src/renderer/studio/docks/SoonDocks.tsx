@@ -1,12 +1,9 @@
 import {
   AppWindow,
-  Aperture,
-  Blend,
   Camera,
   Film,
   Globe,
   Image,
-  ImagePlus,
   Link2,
   Monitor,
   PhoneCall,
@@ -14,7 +11,6 @@ import {
   Smartphone,
   Type,
   UserRound,
-  Users,
   Video,
 } from 'lucide-react';
 import { Button } from '../components/Button';
@@ -52,21 +48,6 @@ export function SourcesDock() {
       >
         Use your phone as a camera
       </Button>
-    </SoonPanel>
-  );
-}
-
-export function CameraFxDock() {
-  return (
-    <SoonPanel feature="background">
-      <SoonGrid
-        items={[
-          { icon: Aperture, label: 'Blur' },
-          { icon: Users, label: 'Remove' },
-          { icon: ImagePlus, label: 'Replace' },
-          { icon: Blend, label: 'Chroma key' },
-        ]}
-      />
     </SoonPanel>
   );
 }

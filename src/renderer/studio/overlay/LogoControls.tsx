@@ -1,11 +1,11 @@
 import { useRef, useState, type DragEvent } from 'react';
-import { ImagePlus, RefreshCw, Trash, Upload } from 'lucide-react';
+import { RefreshCw, Trash, Upload } from 'lucide-react';
 import { Button, IconButton } from '../components/Button';
 import { Slider } from '../components/Slider';
 import { Switch } from '../components/Switch';
 import { cn } from '../lib/cn';
-import { LOGO_ACCEPT, loadLogo } from '../overlay/loadLogo';
-import { ANCHORS, logoBox, type Anchor } from '../overlay/logoPlacement';
+import { LOGO_ACCEPT, loadLogo } from './loadLogo';
+import { ANCHORS, logoBox, type Anchor } from './logoPlacement';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 
@@ -43,7 +43,8 @@ function useLogoPicker() {
   return { picker, open: () => input.current?.click(), take };
 }
 
-export function BrandDock() {
+/** Everything about the logo: pick it, place it, size and opacity. */
+export function LogoControls() {
   const logo = useStudioStore((s) => s.logo);
   const setLogo = useStudioStore((s) => s.setLogo);
   const placeLogo = useStudioStore((s) => s.placeLogo);
@@ -206,16 +207,4 @@ function fit(l: {
 }) {
   const b = logoBox(l, l.aspect);
   return { size: l.size, x: b.x, y: b.y };
-}
-
-export function BrandActions() {
-  const has = useStudioStore((s) => s.logo.src !== null);
-  const { picker, open } = useLogoPicker();
-  if (has) return null;
-  return (
-    <>
-      {picker}
-      <IconButton icon={ImagePlus} label="Add logo" size="sm" onClick={open} />
-    </>
-  );
 }

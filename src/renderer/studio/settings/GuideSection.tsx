@@ -29,7 +29,7 @@ const STEPS: Step[] = [
   {
     icon: Image,
     title: 'Put your logo on the picture',
-    body: 'In the Logo panel, add a PNG or SVG. Pick a corner, or drag it anywhere on the preview: it snaps to corners and edges.',
+    body: 'Click Logo above the preview (or Settings › Logo & background) and add a PNG or SVG. Pick a corner, or drag it anywhere on the preview: it snaps to corners and edges.',
   },
   {
     icon: AudioLines,

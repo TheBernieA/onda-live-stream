@@ -6,6 +6,7 @@ import { cn } from '../lib/cn';
 import { useDrag } from '../lib/useDrag';
 import { dropLogo, logoBox, type Box } from '../overlay/logoPlacement';
 import { outputSummary } from '../lib/outputSummary';
+import { QuickLooks } from './QuickLooks';
 import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
 
@@ -31,7 +32,9 @@ export function PreviewStage() {
           {studioMode ? 'Edit / Live' : (live?.name ?? 'Scene')}
         </span>
         <QualityChip />
-        <div className="ml-auto flex items-center gap-0.5">
+        <div className="ml-auto flex items-center gap-1">
+          <QuickLooks />
+          <span className="mx-1 h-4 w-px bg-line" />
           <IconButton
             icon={Columns2}
             label={

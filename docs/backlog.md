@@ -22,7 +22,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Stream settings move to main's settings store | Planned | Today they're per-computer prefs in localStorage (`state/prefs.ts`). |
 | Destinations reach the engine | Planned | Map studio destinations to `StreamDestination`: YouTube/Facebook as themselves, Twitch/Kick/custom as `custom` with their `url`, SRT/UDP as `direct`; keys from `SecretStore` under `streamKeyName(id)`. |
 | Check a stream key works before going live | Investigate | A test connection to the ingest (reachability exists; a key test means a short publish). |
-| Stream health dock fed by `StreamStatus` | UI ready | Bitrate, fps, dropped, delay, CPU, connection. |
+| Status bar and Health panel fed by `StreamStatus` | UI ready | Bitrate, fps, dropped, delay, encoder speed, connection (`shell/StatusBar.tsx`); CPU and memory are already live. |
 | Live timer / status bar | Planned | |
 | End-to-end tests | Planned | Record, stream to a local RTMP server, reconnect (port `reference/lampstand/e2e/`). |
 

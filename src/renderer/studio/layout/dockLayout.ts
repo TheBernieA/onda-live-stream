@@ -4,16 +4,7 @@
  * every move is unit-tested.
  */
 
-export const DOCK_IDS = [
-  'scenes',
-  'sources',
-  'brand',
-  'camerafx',
-  'chat',
-  'guests',
-  'mixer',
-  'stats',
-] as const;
+export const DOCK_IDS = ['scenes', 'sources', 'chat', 'guests', 'mixer'] as const;
 export type DockId = (typeof DOCK_IDS)[number];
 
 export type Zone = 'left' | 'right' | 'bottom';
@@ -36,22 +27,19 @@ export const SIZE_LIMITS: Record<Zone, readonly [min: number, max: number]> = {
 const HOME_ZONE: Record<DockId, Zone> = {
   scenes: 'left',
   sources: 'left',
-  brand: 'left',
-  camerafx: 'right',
   chat: 'right',
   guests: 'right',
   mixer: 'bottom',
-  stats: 'bottom',
 };
 
 export const DEFAULT_LAYOUT: DockLayout = {
   zones: {
-    left: ['scenes', 'sources', 'brand'],
-    right: ['chat', 'camerafx', 'guests'],
-    bottom: ['mixer', 'stats'],
+    left: ['scenes', 'sources'],
+    right: ['chat', 'guests'],
+    bottom: ['mixer'],
   },
   hidden: [],
-  collapsed: ['camerafx', 'guests'],
+  collapsed: ['guests'],
   sizes: { left: 280, right: 340, bottom: 300 },
 };
 

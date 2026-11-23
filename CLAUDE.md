@@ -148,8 +148,11 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   continuous animations (they repaint every frame on machines that are also encoding).
 - **Shell**: `shell/TopBar` (brand, channels, title, OFFLINE/LIVE state, Record, Go live),
   `shell/NavRail` (Studio, Channels, Settings; Panels and Guide at the bottom), `shell/StatusBar`
-  (output summary from `lib/outputSummary.ts`, Onda's real CPU and memory via
-  `window.onda.appMetrics`, polled every 2 s while visible).
+  (output summary from `lib/outputSummary.ts`; a monitor of the stream and Onda's real CPU and
+  memory, `lib/useAppMetrics.ts`, polled every 2 s while visible, that opens the Health panel).
+- **Logo and background** aren't docks: Settings › Logo & background, and the Logo / Background
+  buttons in the preview header (`studio/QuickLooks.tsx`) open the same controls
+  (`overlay/LogoControls.tsx`, `overlay/BackgroundOptions.tsx`) over the picture.
 - **Reusable UI** in `components/` (Button, IconButton, Badge/StatusBadge/FeatureBadge, Switch,
   Slider, Segmented, Row/TextInput/Select, Popover/MenuItem, EmptyState, PlatformMark,
   SoonPanel). Tooltips are CSS (`data-tip`). Design tokens are in `styles.css` (`@theme`); the

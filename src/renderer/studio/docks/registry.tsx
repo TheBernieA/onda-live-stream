@@ -2,21 +2,16 @@ import type { ComponentType } from 'react';
 import {
   AudioLines,
   Clapperboard,
-  Gauge,
-  Image,
   Layers,
   MessagesSquare,
   PhoneCall,
-  Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import type { FeatureId } from '../features';
 import type { DockId } from '../layout/dockLayout';
-import { BrandActions, BrandDock } from './BrandDock';
 import { MixerActions, MixerDock } from './MixerDock';
 import { ScenesDock } from './ScenesDock';
-import { CameraFxDock, ChatDock, GuestsDock, SourcesDock } from './SoonDocks';
-import { StatsDock } from './StatsDock';
+import { ChatDock, GuestsDock, SourcesDock } from './SoonDocks';
 
 /** The drag payload type for a dock being moved. */
 export const DOCK_MIME = 'application/x-onda-dock';
@@ -36,14 +31,6 @@ export interface DockDef {
 export const DOCKS: Record<DockId, DockDef> = {
   scenes: { title: 'Scenes', icon: Clapperboard, grow: 1, Body: ScenesDock },
   sources: { title: 'Sources', icon: Layers, feature: 'sources', grow: 1, Body: SourcesDock },
-  brand: { title: 'Logo', icon: Image, grow: 1, Body: BrandDock, Actions: BrandActions },
-  camerafx: {
-    title: 'Background',
-    icon: Sparkles,
-    feature: 'background',
-    grow: 1,
-    Body: CameraFxDock,
-  },
   chat: { title: 'Chat', icon: MessagesSquare, feature: 'chat', grow: 1, Body: ChatDock },
   guests: { title: 'Guests', icon: PhoneCall, feature: 'guests', grow: 1, Body: GuestsDock },
   mixer: {
@@ -53,5 +40,4 @@ export const DOCKS: Record<DockId, DockDef> = {
     Body: MixerDock,
     Actions: MixerActions,
   },
-  stats: { title: 'Stream health', icon: Gauge, feature: 'health', grow: 1, Body: StatsDock },
 };

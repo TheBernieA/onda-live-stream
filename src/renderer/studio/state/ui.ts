@@ -10,6 +10,7 @@ export type SettingsSection =
   | 'audio'
   | 'cameras'
   | 'plugins'
+  | 'branding'
   | 'appearance'
   | 'shortcuts'
   | 'about';
