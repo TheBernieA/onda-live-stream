@@ -1,10 +1,10 @@
 import { useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { isDockId, type Zone } from '../layout/dockLayout';
+import { isDockId, splitShares, type DockId, type Zone } from '../layout/dockLayout';
 import { cn } from '../lib/cn';
 import { useDrag } from '../lib/useDrag';
 import { useLayoutStore } from '../state/layout';
 import { DockPanel } from './DockPanel';
-import { DOCK_MIME } from './registry';
+import { DOCK_MIME, DOCKS } from './registry';
 
 /**
  * One of the three dock zones. While a panel is dragged, the zone shows where it would land
@@ -66,16 +66,24 @@ export function DockZone({ zone }: { zone: Zone }) {
     >
       {/* Panels scroll inside the zone; the splitter stays outside so it is never clipped. */}
       <div
-        className={cn(
-          'flex min-h-0 min-w-0 flex-1 gap-2',
-          row ? 'flex-row' : 'flex-col overflow-y-auto',
-        )}
+        className={cn('flex min-h-0 min-w-0 flex-1', row ? 'flex-row' : 'flex-col overflow-y-auto')}
       >
-        {ids.map((id, i) => (
-          <Slot key={id} row={row} active={dropAt === i}>
-            <DockPanel id={id} row={row} strip={slim} onDragOver={overPanel(i)} />
-          </Slot>
-        ))}
+        {ids.map((id, i) => {
+          const before = ids[i - 1];
+          return (
+            <Slot key={id} row={row} active={dropAt === i}>
+              {before && (
+                <Divider
+                  row={row}
+                  a={before}
+                  b={id}
+                  fixed={slim || collapsed.includes(before) || collapsed.includes(id)}
+                />
+              )}
+              <DockPanel id={id} row={row} strip={slim} onDragOver={overPanel(i)} />
+            </Slot>
+          );
+        })}
         {!empty && dropAt === ids.length && <DropBar row={row} />}
       </div>
       {!empty && !slim && <Splitter zone={zone} />}
@@ -133,6 +141,76 @@ function Splitter({ zone }: { zone: Zone }) {
         className={cn(
           'rounded-full bg-accent opacity-0 transition-opacity group-hover/split:opacity-70',
           zone === 'bottom' ? 'h-0.5 w-10' : 'h-10 w-0.5',
+        )}
+      />
+    </div>
+  );
+}
+
+/** Smallest a dock may be dragged to beside its neighbour, in px. */
+const MIN_DOCK_PX = { row: 220, column: 112 };
+
+/**
+ * The gap between two docks in a zone. Drag it to share the space differently between them;
+ * double-click to even them out. Next to a collapsed dock it's just a gap.
+ */
+function Divider({ row, a, b, fixed }: { row: boolean; a: DockId; b: DockId; fixed: boolean }) {
+  const setWeights = useLayoutStore((s) => s.setWeights);
+  const start = useRef<{
+    a: { share: number; px: number };
+    b: { share: number; px: number };
+  } | null>(null);
+  const shareOf = (id: DockId): number =>
+    useLayoutStore.getState().layout.weights[id] ?? DOCKS[id].grow;
+  const sizeOf = (id: DockId): number => {
+    const el = document.querySelector<HTMLElement>(`[data-dock="${id}"]`);
+    return el ? (row ? el.offsetWidth : el.offsetHeight) : 0;
+  };
+  const onPointerDown = useDrag(
+    (dx, dy) => {
+      const s = start.current;
+      if (!s) return;
+      const [wa, wb] = splitShares(
+        s.a,
+        s.b,
+        row ? dx : dy,
+        row ? MIN_DOCK_PX.row : MIN_DOCK_PX.column,
+      );
+      setWeights([
+        [a, wa],
+        [b, wb],
+      ]);
+    },
+    () => {
+      start.current = {
+        a: { share: shareOf(a), px: sizeOf(a) },
+        b: { share: shareOf(b), px: sizeOf(b) },
+      };
+    },
+  );
+  if (fixed) return <div aria-hidden className={row ? 'w-2 shrink-0' : 'h-2 shrink-0'} />;
+  return (
+    <div
+      role="separator"
+      aria-orientation={row ? 'vertical' : 'horizontal'}
+      aria-label="Drag to resize"
+      onPointerDown={onPointerDown}
+      onDoubleClick={() => {
+        const even = (shareOf(a) + shareOf(b)) / 2;
+        setWeights([
+          [a, even],
+          [b, even],
+        ]);
+      }}
+      className={cn(
+        'group/div flex shrink-0 touch-none items-center justify-center',
+        row ? 'w-2 cursor-col-resize' : 'h-2 cursor-row-resize',
+      )}
+    >
+      <span
+        className={cn(
+          'rounded-full bg-accent opacity-0 transition-opacity group-hover/div:opacity-70 group-active/div:opacity-100',
+          row ? 'h-10 w-0.5' : 'h-0.5 w-10',
         )}
       />
     </div>

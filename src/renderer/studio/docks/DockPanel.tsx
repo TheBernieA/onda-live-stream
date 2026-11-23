@@ -19,6 +19,7 @@ interface DockPanelProps {
 export function DockPanel({ id, row, strip = false, onDragOver }: DockPanelProps) {
   const dock = DOCKS[id];
   const collapsed = useLayoutStore((s) => s.layout.collapsed.includes(id));
+  const share = useLayoutStore((s) => s.layout.weights[id]) ?? dock.grow;
   const dragging = useLayoutStore((s) => s.dragging === id);
   const setDragging = useLayoutStore((s) => s.setDragging);
   const toggleCollapsed = useLayoutStore((s) => s.toggleCollapsed);
@@ -62,10 +63,11 @@ export function DockPanel({ id, row, strip = false, onDragOver }: DockPanelProps
     <section
       aria-label={dock.title}
       onDragOver={onDragOver}
-      style={row && !collapsed ? { flexGrow: dock.grow } : undefined}
+      data-dock={id}
+      style={collapsed ? undefined : { flexGrow: share }}
       className={cn(
         'group/dock flex min-h-0 min-w-0 flex-col overflow-hidden rounded-(--radius-panel) surface transition-opacity',
-        collapsed ? 'shrink-0' : row ? 'min-w-56 basis-0' : 'min-h-40 flex-1 basis-0',
+        collapsed ? 'shrink-0' : row ? 'min-w-56 basis-0' : 'min-h-28 basis-0',
         dragging && 'opacity-40',
       )}
     >

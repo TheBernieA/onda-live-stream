@@ -6,8 +6,10 @@ import {
   moveDock,
   normalizeLayout,
   resizeZone,
+  setWeights,
   showDock,
   SIZE_LIMITS,
+  splitShares,
   toggleCollapsed,
 } from './dockLayout';
 
@@ -80,5 +82,33 @@ describe('dock layout', () => {
     expect(l.collapsed).toEqual(['chat']);
     expect(all(l).sort()).toEqual([...DOCK_IDS].sort());
     expect(l.sizes).toEqual({ right: SIZE_LIMITS.right[0], bottom: SIZE_LIMITS.bottom[1] });
+  });
+});
+
+describe('dividers between docks', () => {
+  it('moves space from one neighbour to the other, keeping their total', () => {
+    const [a, b] = splitShares({ share: 1, px: 300 }, { share: 1, px: 300 }, 100, 150);
+    expect(a + b).toBeCloseTo(2);
+    expect(a / (a + b)).toBeCloseTo(400 / 600);
+  });
+
+  it('stops at the smallest size either may have', () => {
+    const [a, b] = splitShares({ share: 1, px: 300 }, { share: 2, px: 600 }, -500, 200);
+    expect(a / (a + b)).toBeCloseTo(200 / 900);
+    const [c] = splitShares({ share: 1, px: 300 }, { share: 1, px: 300 }, 1000, 200);
+    expect(c / 2).toBeCloseTo(400 / 600);
+  });
+
+  it('keeps shares that are saved, and drops nonsense', () => {
+    const l = setWeights(DEFAULT_LAYOUT, [
+      ['scenes', 0.8],
+      ['sources', 1.2],
+    ]);
+    expect(l.weights).toEqual({ scenes: 0.8, sources: 1.2 });
+    const n = normalizeLayout({
+      ...l,
+      weights: { scenes: 0.8, gone: 2, mixer: -1, chat: Number.NaN },
+    });
+    expect(n.weights).toEqual({ scenes: 0.8 });
   });
 });

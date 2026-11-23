@@ -16,6 +16,11 @@ export interface DockLayout {
   collapsed: DockId[];
   /** Width of the right zone and height of the bottom zone, in px. */
   sizes: Record<Zone, number>;
+  /**
+   * Each dock's share of its zone (flex grow), once the divider beside it has been dragged.
+   * Docks without one use their registry default.
+   */
+  weights: Partial<Record<DockId, number>>;
 }
 
 export const SIZE_LIMITS: Record<Zone, readonly [min: number, max: number]> = {
@@ -40,6 +45,7 @@ export const DEFAULT_LAYOUT: DockLayout = {
   hidden: [],
   collapsed: ['guests'],
   sizes: { right: 340, bottom: 270 },
+  weights: {},
 };
 
 export const isDockId = (v: string): v is DockId => (DOCK_IDS as readonly string[]).includes(v);
@@ -102,6 +108,7 @@ export interface StoredLayout {
   hidden: string[];
   collapsed: string[];
   sizes: Record<Zone, number>;
+  weights?: Record<string, number>;
 }
 
 /**
@@ -122,5 +129,37 @@ export function normalizeLayout(s: StoredLayout): DockLayout {
     right: clamp(s.sizes.right, SIZE_LIMITS.right),
     bottom: clamp(s.sizes.bottom, SIZE_LIMITS.bottom),
   };
-  return { zones, hidden, collapsed: s.collapsed.filter(isDockId), sizes };
+  const weights = Object.fromEntries(
+    Object.entries(s.weights ?? {}).filter(
+      ([id, w]) => isDockId(id) && Number.isFinite(w) && w > 0,
+    ),
+  );
+  return { zones, hidden, collapsed: s.collapsed.filter(isDockId), sizes, weights };
+}
+
+export function setWeights(
+  l: DockLayout,
+  pairs: readonly (readonly [DockId, number])[],
+): DockLayout {
+  return { ...l, weights: { ...l.weights, ...Object.fromEntries(pairs) } };
+}
+
+/**
+ * Dragging the divider between two neighbouring docks: their shares change so the first grows
+ * by `delta` px and the second shrinks by as much, neither going below `minPx`. Their total
+ * share stays the same, so the other docks in the zone don't move.
+ */
+export function splitShares(
+  a: { share: number; px: number },
+  b: { share: number; px: number },
+  delta: number,
+  minPx: number,
+): [number, number] {
+  const total = a.px + b.px;
+  if (total <= 0) return [a.share, b.share];
+  const lo = Math.min(minPx, total / 2);
+  const aPx = Math.min(Math.max(a.px + delta, lo), total - lo);
+  const shares = a.share + b.share;
+  const aShare = (aPx / total) * shares;
+  return [aShare, shares - aShare];
 }

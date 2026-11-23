@@ -146,7 +146,8 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   (`state/streamKeys.ts`).
 - **Docks** sit on the right or along the bottom, never the left (`Zone = 'right' | 'bottom'`;
   saved layouts with a left zone send those docks home). A side zone whose docks are all
-  collapsed shrinks to slim tabs. The mixer is rows (`mixer/ChannelRow.tsx`: horizontal fader
+  collapsed shrinks to slim tabs. Docks in a zone share it by `weights` (flex grow); the divider between
+  two expanded neighbours drags their shares (`splitShares`), double-click evens them. The mixer is rows (`mixer/ChannelRow.tsx`: horizontal fader
   over a stereo meter, mute, solo, buses); processing opens in a popup (`ChannelEditor`).
 - **Docks registry**: `docks/registry.tsx` maps each `DockId` to its title, icon, body, header actions and
   feature. A new dock = an id in `DOCK_IDS` + `HOME_ZONE`, and a registry entry.

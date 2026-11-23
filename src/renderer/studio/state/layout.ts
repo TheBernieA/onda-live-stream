@@ -7,6 +7,7 @@ import {
   moveDock,
   normalizeLayout,
   resizeZone,
+  setWeights,
   showDock,
   toggleCollapsed,
   type DockId,
@@ -21,6 +22,7 @@ const StoredLayoutSchema = z.object({
   hidden: ids,
   collapsed: ids,
   sizes: z.object({ right: z.number(), bottom: z.number() }),
+  weights: z.record(z.string().max(40), z.number()).optional(),
   /** The channels row under the top bar is open. */
   channelsBar: z.boolean().optional(),
 });
@@ -37,6 +39,8 @@ interface LayoutState {
   show: (id: DockId) => void;
   toggleCollapsed: (id: DockId) => void;
   resize: (zone: Zone, px: number) => void;
+  /** Set the shares of docks beside a dragged divider. */
+  setWeights: (pairs: readonly (readonly [DockId, number])[]) => void;
   reset: () => void;
 }
 
@@ -57,6 +61,7 @@ export const useLayoutStore = create<LayoutState>()(
         show: (id) => apply((l) => showDock(l, id)),
         toggleCollapsed: (id) => apply((l) => toggleCollapsed(l, id)),
         resize: (zone, px) => apply((l) => resizeZone(l, zone, px)),
+        setWeights: (pairs) => apply((l) => setWeights(l, pairs)),
         reset: () => set({ layout: DEFAULT_LAYOUT }),
       };
     },
