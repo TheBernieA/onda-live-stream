@@ -47,6 +47,32 @@ const ChannelsSchema = z.object({
     .optional(),
 });
 
+/** Thrown when Google no longer accepts a refresh token (revoked, expired, password changed). */
+export class RevokedError extends Error {}
+
+/** A fresh access token from the saved refresh token. */
+export async function refreshAccess(
+  fetchFn: Fetch,
+  o: { clientId: string; clientSecret: string; refreshToken: string },
+): Promise<TokenResponse> {
+  const res = await fetchFn(GOOGLE.token, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: o.clientId,
+      client_secret: o.clientSecret,
+      refresh_token: o.refreshToken,
+      grant_type: 'refresh_token',
+    }),
+  });
+  if (!res.ok) {
+    const code = await errorCode(res);
+    if (code === 'invalid_grant') throw new RevokedError('refresh token no longer valid');
+    throw new Error(`token refresh: ${res.status} ${code}`);
+  }
+  return TokenResponseSchema.parse(await res.json());
+}
+
 /** The signed-in account's YouTube channel, or null if it has none. */
 export async function youtubeChannel(
   fetchFn: Fetch,

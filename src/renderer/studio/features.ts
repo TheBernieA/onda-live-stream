@@ -170,9 +170,10 @@ export const FEATURES = {
   },
   chat: {
     title: 'Unified chat',
-    description: 'Comments from every platform in one feed, with replies and a chat overlay.',
+    description:
+      'Your live chat in the Chat panel, with Super Chats, new members and moderator deletions, and replies from Onda. YouTube now; Twitch, Facebook and Kick next, then a chat overlay on the picture.',
     icon: MessagesSquare,
-    status: 'soon',
+    status: 'available',
   },
   guests: {
     title: 'Guests and calls',

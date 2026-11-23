@@ -12,7 +12,8 @@ import type { DockId } from '../layout/dockLayout';
 import { MixerActions, MixerDock } from './MixerDock';
 import { ScenesDock } from './ScenesDock';
 import { SourcesActions, SourcesDock } from '../sources/SourcesDock';
-import { ChatDock, GuestsDock } from './SoonDocks';
+import { ChatDock } from '../chat/ChatDock';
+import { GuestsDock } from './GuestsDock';
 
 /** The drag payload type for a dock being moved. */
 export const DOCK_MIME = 'application/x-onda-dock';

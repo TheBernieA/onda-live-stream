@@ -6,7 +6,15 @@ import type {
   ConnectedAccount,
   ConnectResult,
 } from '../ipcContract';
-import { exchangeCode, GOOGLE, revoke, youtubeChannel, type Fetch } from './google';
+import {
+  exchangeCode,
+  GOOGLE,
+  refreshAccess,
+  revoke,
+  RevokedError,
+  youtubeChannel,
+  type Fetch,
+} from './google';
 import type { Loopback, OpenLoopback } from './loopback';
 import { authorizeUrl, grantedAll, newPkce } from './oauth';
 
@@ -29,6 +37,7 @@ export interface AccountsDeps {
   google: { clientId: string; clientSecret: string | undefined };
   /** How long to wait for the browser (default 5 minutes). */
   timeoutMs?: number;
+  now?: () => number;
 }
 
 /** A connected account as saved (encrypted, in the secret store). */
@@ -43,6 +52,9 @@ export const accountSecretName = (p: AccountPlatform): string => `account:${p}`;
  */
 export class Accounts {
   private pending: Loopback | null = null;
+  /** Access tokens in memory only (they last about an hour); refreshed from the saved token. */
+  private access = new Map<AccountPlatform, { token: string; until: number }>();
+  private listeners = new Set<() => void>();
 
   constructor(private readonly d: AccountsDeps) {}
 
@@ -104,6 +116,8 @@ export class Accounts {
 
       const saved: Saved = { refreshToken: tokens.refresh_token, ...channel };
       await this.d.secrets.set(accountSecretName(platform), JSON.stringify(saved));
+      this.remember(platform, tokens.access_token, tokens.expires_in);
+      this.changed();
       return { ok: true, account: { name: channel.name } };
     } catch (err) {
       // Messages carry status codes and Google's error names, never a token.
@@ -128,7 +142,61 @@ export class Accounts {
   async disconnect(platform: AccountPlatform): Promise<void> {
     const saved = await this.saved(platform);
     if (saved) await revoke(this.d.fetch, saved.refreshToken);
+    await this.forget(platform);
+  }
+
+  /** Called when an account is connected, disconnected or dropped by the platform. */
+  onChange(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  /**
+   * An access token for the platform's API (main only; never sent to a page), or null when no
+   * account is connected. An account the platform no longer accepts is forgotten.
+   */
+  async accessToken(platform: AccountPlatform): Promise<string | null> {
+    const now = (this.d.now ?? Date.now)();
+    const cached = this.access.get(platform);
+    if (cached && cached.until > now) return cached.token;
+    const saved = await this.saved(platform);
+    const { clientId, clientSecret } = this.d.google;
+    if (!saved || !clientSecret) return null;
+    try {
+      const t = await refreshAccess(this.d.fetch, {
+        clientId,
+        clientSecret,
+        refreshToken: saved.refreshToken,
+      });
+      this.remember(platform, t.access_token, t.expires_in);
+      return t.access_token;
+    } catch (err) {
+      if (!(err instanceof RevokedError)) throw err;
+      this.d.log.warn('account no longer accepted; disconnected', { platform });
+      await this.forget(platform);
+      return null;
+    }
+  }
+
+  /** The API said the token isn't good (401): the next call refreshes it. */
+  dropAccess(platform: AccountPlatform): void {
+    this.access.delete(platform);
+  }
+
+  private remember(platform: AccountPlatform, token: string, expiresIn = 3600): void {
+    // A minute early, so a call never starts with a token about to run out.
+    const until = (this.d.now ?? Date.now)() + Math.max(0, expiresIn - 60) * 1000;
+    this.access.set(platform, { token, until });
+  }
+
+  private async forget(platform: AccountPlatform): Promise<void> {
+    this.access.delete(platform);
     await this.d.secrets.delete(accountSecretName(platform));
+    this.changed();
+  }
+
+  private changed(): void {
+    for (const fn of this.listeners) fn();
   }
 
   private async account(platform: AccountPlatform): Promise<ConnectedAccount | null> {

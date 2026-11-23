@@ -75,7 +75,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Live title applied to platforms | UI ready | Title, per-platform limits and per-destination sync exist; Facebook and Kick limits unknown until sign-in. |
 | Category / game, description, tags | Planned | |
 | Viewers and likes per channel | UI ready | The channels row shows the slots (`shell/ChannelsBar.tsx`); needs platform sign-in and each platform's live stats API. |
-| Unified chat (read and reply) | Planned | Chat dock is "soon". Needs sign-in. |
+| Unified chat (read and reply) | YouTube done | `src/electron/chat/` (ChatHub + one provider per platform; YouTube polls at its own pace, ≥ 5 s, only while the Chat panel shows, because each poll spends the daily API quota). Next: Twitch (EventSub/IRC, no quota), Facebook, Kick; a chat overlay source; moderation (delete, time out); YouTube's streaming chat endpoint to save quota. |
 | Chat overlay on the stream | Planned | |
 | Guest calls by link | Planned | WebRTC; guest video as a source, sound as a mixer input with a mix-minus. |
 | WhatsApp calls in Onda | Not possible | WhatsApp has no way for other apps to answer its calls. Alternative: capture the WhatsApp window and its sound as a source. |

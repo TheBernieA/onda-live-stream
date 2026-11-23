@@ -4,10 +4,13 @@ import {
   type AccountPlatform,
   type AccountStatus,
   type AppMetrics,
+  type ChatEvent,
+  type ChatSendResult,
   type ConnectResult,
   type EncoderSupport,
 } from '../ipcContract';
 import type { MediaItem } from '../mediaTypes';
+import { listen } from './listen';
 
 /**
  * The studio window's API. Verbs only, never `ipcRenderer` (CLAUDE.md › Working rules). It grows
@@ -63,6 +66,16 @@ const api = {
       ipcRenderer.invoke(Channels.accountStatus) as Promise<AccountStatus | null>,
     disconnect: (platform: AccountPlatform): Promise<boolean | null> =>
       ipcRenderer.invoke(Channels.accountDisconnect, platform) as Promise<boolean | null>,
+  },
+  /** Live chat from every connected account. */
+  chat: {
+    /** Follow chat (while the Chat panel shows) or stop. */
+    watch: (on: boolean): Promise<boolean | null> =>
+      ipcRenderer.invoke(Channels.chatWatch, on) as Promise<boolean | null>,
+    /** Send to every chat that's live; says which took it. */
+    send: (text: string): Promise<ChatSendResult | null> =>
+      ipcRenderer.invoke(Channels.chatSend, text) as Promise<ChatSendResult | null>,
+    onEvent: (cb: (e: ChatEvent) => void): (() => void) => listen(Channels.chatEvent, cb),
   },
 } as const;
 

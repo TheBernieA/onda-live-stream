@@ -24,6 +24,11 @@ export const Channels = {
   accountCancel: 'onda:account:cancel',
   accountStatus: 'onda:account:status',
   accountDisconnect: 'onda:account:disconnect',
+  /** Chat: start or stop following (while the Chat panel shows), send a message, events out. */
+  chatWatch: 'onda:chat:watch',
+  chatSend: 'onda:chat:send',
+  /** main → page: ChatEvent. */
+  chatEvent: 'onda:chat:event',
 } as const;
 
 /** Platforms Onda can sign in to so far. */
@@ -68,3 +73,40 @@ export interface EncoderSupport {
   /** Apple's AAC encoder is available (macOS builds of ffmpeg). */
   appleAac: boolean;
 }
+
+/** Longest chat message Onda sends (YouTube's limit; the shortest of the platforms). */
+export const CHAT_MAX_LENGTH = 200;
+
+export interface ChatMessage {
+  /** Unique per platform. */
+  id: string;
+  platform: AccountPlatform;
+  author: string;
+  /** The author's standing in this chat. */
+  role: 'owner' | 'moderator' | 'member' | 'viewer';
+  verified: boolean;
+  text: string;
+  /** ms since the epoch. */
+  at: number;
+  /** Paid messages (Super Chat, Super Sticker) carry their amount as shown, e.g. "€5.00". */
+  amount?: string;
+  /** A notice rather than a message (a new member, a milestone). */
+  notice?: boolean;
+}
+
+export type ChatStatus =
+  /** Looking for the live broadcast's chat. */
+  | 'connecting'
+  /** Signed in, but nothing is live on this account right now. */
+  | 'offline'
+  | 'live'
+  /** The platform's API allowance for today is used up. */
+  | 'quota'
+  | 'error';
+
+export type ChatEvent =
+  | { type: 'messages'; messages: ChatMessage[] }
+  | { type: 'removed'; platform: AccountPlatform; ids: string[] }
+  | { type: 'status'; platform: AccountPlatform; status: ChatStatus | null };
+
+export type ChatSendResult = Partial<Record<AccountPlatform, boolean>>;

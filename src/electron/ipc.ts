@@ -6,7 +6,14 @@ import { findFfmpeg, probeAacEncoder, probeEncoders } from '../engine/ffmpeg';
 import type { Logger } from '../engine/logger';
 import { STREAM_ENCODERS, type StreamEncoderId } from '../engine/types';
 import type { Accounts } from './accounts/accounts';
-import { ACCOUNT_PLATFORMS, Channels, type AppMetrics, type EncoderSupport } from './ipcContract';
+import type { ChatHub } from './chat/chatHub';
+import {
+  ACCOUNT_PLATFORMS,
+  CHAT_MAX_LENGTH,
+  Channels,
+  type AppMetrics,
+  type EncoderSupport,
+} from './ipcContract';
 import type { MediaLibrary } from './media/mediaLibrary';
 import { MAX_IMPORT } from './media/mediaLibrary';
 import { MEDIA_EXTENSIONS } from './mediaTypes';
@@ -45,6 +52,7 @@ interface IpcDeps {
   secrets: SecretStore;
   media: MediaLibrary;
   accounts: Accounts;
+  chat: ChatHub;
   log: Logger;
 }
 
@@ -52,7 +60,7 @@ interface IpcDeps {
  * Every IPC handler. Each checks the sender is Onda's page and parses its arguments with Zod;
  * a refused or malformed call gets null. Stream keys go in and are never sent back out.
  */
-export function registerIpc({ isOurPage, secrets, media, accounts, log }: IpcDeps): void {
+export function registerIpc({ isOurPage, secrets, media, accounts, chat, log }: IpcDeps): void {
   const handle = <S extends z.ZodType, R>(
     channel: string,
     schema: S,
@@ -123,6 +131,14 @@ export function registerIpc({ isOurPage, secrets, media, accounts, log }: IpcDep
     await accounts.disconnect(p);
     return true;
   });
+
+  handle(Channels.chatWatch, z.boolean(), async (on) => {
+    await chat.watch(on);
+    return true;
+  });
+  handle(Channels.chatSend, z.string().trim().min(1).max(CHAT_MAX_LENGTH), (text) =>
+    chat.send(text),
+  );
 
   handle(Channels.forgetStreamKey, DestinationId, async (id) => {
     await secrets.delete(streamKeyName(id));

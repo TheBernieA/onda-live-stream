@@ -6,7 +6,9 @@ import { consoleLogger } from '../engine/logger';
 import { Accounts } from './accounts/accounts';
 import { GOOGLE } from './accounts/google';
 import { openLoopback } from './accounts/loopback';
+import { ChatHub } from './chat/chatHub';
 import { registerIpc } from './ipc';
+import { Channels, type ChatEvent } from './ipcContract';
 import { MediaLibrary } from './media/mediaLibrary';
 import { handleMediaScheme, registerMediaScheme } from './media/mediaProtocol';
 import { SecretStore } from './secretStore';
@@ -51,6 +53,12 @@ function createStudioWindow(): BrowserWindow {
   return win;
 }
 
+/** main → page events, only to Onda's own pages. */
+function postToPages(e: ChatEvent): void {
+  for (const win of BrowserWindow.getAllWindows())
+    if (isOurPage(win.webContents.getURL())) win.webContents.send(Channels.chatEvent, e);
+}
+
 /** Back to Onda after signing in in the browser. */
 function focusApp(): void {
   const win = BrowserWindow.getAllWindows()[0];
@@ -87,7 +95,13 @@ void app.whenReady().then(() => {
       clientSecret: import.meta.env.MAIN_VITE_GOOGLE_CLIENT_SECRET,
     },
   });
-  registerIpc({ isOurPage, media, secrets, accounts, log: log.child('ipc') });
+  const chat = new ChatHub({
+    accounts,
+    fetch: (input, init) => fetch(input, init),
+    post: postToPages,
+    log: log.child('chat'),
+  });
+  registerIpc({ isOurPage, media, secrets, accounts, chat, log: log.child('ipc') });
   createStudioWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createStudioWindow();

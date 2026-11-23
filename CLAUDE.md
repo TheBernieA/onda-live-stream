@@ -95,6 +95,9 @@ src/electron/accounts/ platform sign-in: oauth.ts (PKCE, callback parsing), loop
                        accounts.ts (connect/status/disconnect; refresh token JSON in SecretStore as
                        account:<platform>; the page only gets the channel name). Client secret from
                        MAIN_VITE_GOOGLE_CLIENT_SECRET in .env.local (see .env.example; never committed)
+src/electron/chat/     live chat: ChatHub (follows every connected account's chat only while the
+                       page watches), PollingProvider (run numbers, one timer), youtubeChat.ts
+                       (find the live broadcast, poll ≥ 5 s, send; readItems maps messages)
 src/electron/security/ CSP (prod meta tag / dev header), hardened webPreferences, permission policy
                        (permissions.ts: Onda's own page only, microphone + output choice only), trust check
 src/renderer/encoder/  the GPU pipeline's encoder (WebCodecs, in a worker) + the PCM audio tap
@@ -154,6 +157,9 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   switch and the Edit scene aren't saved; Edit starts on what's live). `activeSceneId` is Live (what the stream
   shows); in studio mode selecting a scene sets `previewSceneId` (Edit) and `takeLive` sends it
   live with the store's `transition` (cut or fade).
+- **Chat** (`chat/`): `chatFeed.ts` applies main's ChatEvents (dedupe, time order, 400 kept,
+  deletions, per-platform status); `state/chat.ts` `follow()` watches only while mounted;
+  `ChatDock.tsx` (status chips, feed that sticks to the newest unless scrolled up, composer).
 - **Destinations** are not a dock: the top bar's channels menu and Settings › Destinations open
   one popup (`platforms/DestinationDialog.tsx`) per platform's needs (`PLATFORMS[p].server`:
   fixed, prefilled, required, or a direct link's address), checked by `destinationForm.ts` with

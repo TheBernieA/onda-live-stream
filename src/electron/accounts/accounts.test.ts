@@ -149,3 +149,48 @@ describe('Accounts.disconnect', () => {
     expect(await t.accounts.status()).toEqual({ youtube: null });
   });
 });
+
+describe('Accounts.accessToken', () => {
+  function connected(tokenAnswer: () => Response) {
+    const secrets = memorySecrets();
+    secrets.all.set(
+      accountSecretName('youtube'),
+      JSON.stringify({ refreshToken: 'rt', id: 'UC1', name: 'Ch' }),
+    );
+    let calls = 0;
+    let now = 1_000_000;
+    const accounts = new Accounts({
+      secrets,
+      fetch: () => {
+        calls++;
+        return Promise.resolve(tokenAnswer());
+      },
+      openLoopback: () => Promise.reject(new Error('not used')),
+      openBrowser: () => Promise.resolve(),
+      focusApp: () => undefined,
+      log: quiet,
+      google: { clientId: 'id', clientSecret: 'secret' },
+      now: () => now,
+    });
+    return { accounts, secrets, calls: () => calls, advance: (ms: number) => (now += ms) };
+  }
+
+  it('refreshes once and reuses the token until just before it runs out', async () => {
+    const t = connected(() => json({ access_token: 'fresh', expires_in: 3600 }));
+    expect(await t.accounts.accessToken('youtube')).toBe('fresh');
+    expect(await t.accounts.accessToken('youtube')).toBe('fresh');
+    expect(t.calls()).toBe(1);
+    t.advance(3600_000 - 30_000);
+    await t.accounts.accessToken('youtube');
+    expect(t.calls()).toBe(2);
+  });
+
+  it('forgets an account Google no longer accepts, and says so', async () => {
+    const t = connected(() => json({ error: 'invalid_grant' }, 400));
+    let changes = 0;
+    t.accounts.onChange(() => changes++);
+    expect(await t.accounts.accessToken('youtube')).toBeNull();
+    expect(t.secrets.all.size).toBe(0);
+    expect(changes).toBe(1);
+  });
+});
