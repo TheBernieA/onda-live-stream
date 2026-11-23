@@ -45,8 +45,6 @@ const StudioSchema = z.object({
   destinations: z.array(DestinationSchema).max(8),
   scenes: z.array(SceneSchema).min(1).max(50),
   activeSceneId: z.string(),
-  previewSceneId: z.string().prefault(''),
-  studioMode: z.boolean().prefault(false),
   /** How Edit goes live in studio mode. */
   transition: z
     .object({ kind: z.enum(['cut', 'fade']), ms: z.number().int().min(100).max(3000) })
@@ -56,6 +54,10 @@ const StudioSchema = z.object({
 type Studio = z.infer<typeof StudioSchema>;
 
 interface StudioState extends Studio {
+  /** The scene being prepared in studio mode (not saved: Edit starts on what's live). */
+  previewSceneId: string;
+  /** Edit beside Live (not saved: Onda always opens in studio mode). */
+  studioMode: boolean;
   setTitle: (title: string) => void;
   /** Add a destination (on); its id, for saving its stream key. */
   addDestination: (d: Omit<Destination, 'id' | 'enabled'>) => string;
@@ -89,7 +91,8 @@ export const useStudioStore = create<StudioState>()(
       scenes: firstScenes,
       activeSceneId: firstScenes[0]?.id ?? '',
       previewSceneId: firstScenes[0]?.id ?? '',
-      studioMode: false,
+      // Onda opens in studio mode: Edit beside Live (not saved, so every launch starts this way).
+      studioMode: true,
       transition: { kind: 'fade', ms: 300 },
       logo: {
         src: null,
@@ -138,12 +141,18 @@ export const useStudioStore = create<StudioState>()(
         destinations: s.destinations,
         scenes: s.scenes,
         activeSceneId: s.activeSceneId,
-        previewSceneId: s.previewSceneId,
-        studioMode: s.studioMode,
         transition: s.transition,
         logo: s.logo,
       }),
-      (saved) => ({ ...saved, ...scenes.normalizeScenes(saved) }),
+      // Edit starts on what's live.
+      (saved) => ({
+        ...saved,
+        ...scenes.normalizeScenes({
+          ...saved,
+          previewSceneId: saved.activeSceneId,
+          studioMode: true,
+        }),
+      }),
     ),
   ),
 );

@@ -1,56 +1,10 @@
-import {
-  AppWindow,
-  Camera,
-  Film,
-  Globe,
-  Image,
-  Link2,
-  Monitor,
-  PhoneCall,
-  Send,
-  Smartphone,
-  Type,
-  UserRound,
-  Video,
-} from 'lucide-react';
-import { Button } from '../components/Button';
+import { Link2, PhoneCall, Send, Video } from 'lucide-react';
 import { PlatformMark } from '../components/PlatformMark';
 import type { PlatformId } from '../platforms/platforms';
-import { SoonGrid, SoonPanel } from '../components/SoonPanel';
+import { SoonPanel } from '../components/SoonPanel';
 import { useStudioStore } from '../state/studio';
-import { useUiStore } from '../state/ui';
 
 /** Docks whose features are on the way (see features.ts). */
-
-export function SourcesDock() {
-  const openSettings = useUiStore((s) => s.openSettings);
-  return (
-    <SoonPanel feature="sources">
-      <SoonGrid
-        items={[
-          { icon: Camera, label: 'Camera' },
-          { icon: Monitor, label: 'Screen' },
-          { icon: AppWindow, label: 'Window' },
-          { icon: Image, label: 'Image' },
-          { icon: Film, label: 'Video file' },
-          { icon: Globe, label: 'Web page' },
-          { icon: Type, label: 'Text' },
-          { icon: UserRound, label: 'Guest' },
-          { icon: Smartphone, label: 'Phone' },
-        ]}
-      />
-      <Button
-        size="sm"
-        variant="ghost"
-        icon={Smartphone}
-        onClick={() => openSettings('cameras')}
-        className="self-start"
-      >
-        Use your phone as a camera
-      </Button>
-    </SoonPanel>
-  );
-}
 
 /** Ghost messages: how the unified feed will read, with each platform's mark. */
 const GHOSTS = [

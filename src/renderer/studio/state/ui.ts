@@ -28,6 +28,10 @@ export type DestinationDialog = { platform?: PlatformId } | { id: string };
 interface UiState {
   view: View;
   destinationDialog: DestinationDialog | null;
+  /** Sources › Add source, open on a kind of source or none. */
+  sourcePicker: { kind?: string } | null;
+  openSourcePicker: (kind?: string) => void;
+  closeSourcePicker: () => void;
   openDestinationDialog: (d: DestinationDialog) => void;
   closeDestinationDialog: () => void;
   section: SettingsSection;
@@ -45,6 +49,9 @@ export const useUiStore = create<UiState>()((set, get) => ({
   view: 'studio',
   section: 'guide',
   destinationDialog: null,
+  sourcePicker: null,
+  openSourcePicker: (kind) => set({ sourcePicker: kind ? { kind } : {} }),
+  closeSourcePicker: () => set({ sourcePicker: null }),
   openDestinationDialog: (destinationDialog) => set({ destinationDialog }),
   closeDestinationDialog: () => set({ destinationDialog: null }),
   toasts: [],

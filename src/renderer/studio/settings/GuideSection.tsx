@@ -1,4 +1,14 @@
-import { ArrowRight, AudioLines, Captions, GripVertical, Image, Radio, Tv } from 'lucide-react';
+import {
+  ArrowRight,
+  AudioLines,
+  Captions,
+  Columns2,
+  GripVertical,
+  Image,
+  Layers,
+  Radio,
+  Tv,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '../components/Button';
 import { StatusBadge } from '../components/Badge';
@@ -43,9 +53,19 @@ const STEPS: Step[] = [
     action: { label: 'Output', to: 'output' },
   },
   {
+    icon: Layers,
+    title: 'Build scenes from sources',
+    body: 'In the Sources panel, click + to see every source: cameras, screens, media, and Onda’s overlays like chat, clocks and stickers. Each shows what it does; they’re arriving soon.',
+  },
+  {
+    icon: Columns2,
+    title: 'Prepare in Edit, send to Live',
+    body: 'Onda opens in studio mode. Click a scene to prepare it in Edit while Live keeps showing, then press the arrow above the pictures to send it live, as a cut or a fade.',
+  },
+  {
     icon: GripVertical,
     title: 'Make the studio yours',
-    body: 'Drag any panel by its header to the left, right or bottom. Drag the edges to resize, double-click a header to collapse it, and use the Panels menu to hide, show or reset.',
+    body: 'Drag any panel by its header to the right or along the bottom; the picture keeps the rest. Drag the edges to resize, double-click a header to collapse it, show or hide Chat and Guests from the left rail, and use Panels to reset.',
   },
 ];
 

@@ -31,7 +31,9 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Item | Status | Notes |
 |---|---|---|
 | Scene compositor | Planned | Port `reference/lampstand/renderer-package/sceneRenderer.ts`. Draws the logo at `logoBox()`. |
-| Sources: camera, screen, window, image, video file, web page, text | Planned | Sources dock shows them as "soon". |
+| Sources: capture | Planned | Camera / capture card, microphone, desktop audio, app audio, screen, screen region, window, game (Windows), NDI input, Spout (Windows) / Syphon (macOS). Listed in Sources › + (`sources/catalog.ts`). |
+| Sources: media | Planned | Video / music, image, image slideshow, web page (OBS browser-source URLs), text, colour panel. |
+| Onda sources and widgets | Planned | Phone camera, guest, chat overlay, text templates, stickers and GIFs, music playlist, audio visualizer, background templates, clock and countdown, viewers and goals. |
 | Source transforms (move, resize, crop), visibility, lock, order | Planned | |
 | Real scene thumbnails | Planned | Cards show a tint until the compositor renders them. |
 | Studio mode pictures | UI ready | Edit / Live, cut and fade work in the studio; real pictures need the compositor. The fade is a fade-in of the new scene; a true crossfade comes with the compositor. |

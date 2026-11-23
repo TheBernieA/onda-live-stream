@@ -11,7 +11,8 @@ import type { FeatureId } from '../features';
 import type { DockId } from '../layout/dockLayout';
 import { MixerActions, MixerDock } from './MixerDock';
 import { ScenesDock } from './ScenesDock';
-import { ChatDock, GuestsDock, SourcesDock } from './SoonDocks';
+import { SourcesActions, SourcesDock } from '../sources/SourcesDock';
+import { ChatDock, GuestsDock } from './SoonDocks';
 
 /** The drag payload type for a dock being moved. */
 export const DOCK_MIME = 'application/x-onda-dock';
@@ -30,7 +31,14 @@ export interface DockDef {
 
 export const DOCKS: Record<DockId, DockDef> = {
   scenes: { title: 'Scenes', icon: Clapperboard, grow: 1, Body: ScenesDock },
-  sources: { title: 'Sources', icon: Layers, feature: 'sources', grow: 1, Body: SourcesDock },
+  sources: {
+    title: 'Sources',
+    icon: Layers,
+    feature: 'sources',
+    grow: 1,
+    Body: SourcesDock,
+    Actions: SourcesActions,
+  },
   chat: { title: 'Chat', icon: MessagesSquare, feature: 'chat', grow: 1, Body: ChatDock },
   guests: { title: 'Guests', icon: PhoneCall, feature: 'guests', grow: 1, Body: GuestsDock },
   mixer: {

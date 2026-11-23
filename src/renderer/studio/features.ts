@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   Smartphone,
   Sparkles,
+  Sticker,
   Tv,
   type LucideIcon,
 } from 'lucide-react';
@@ -43,7 +44,7 @@ export const FEATURES = {
   workspace: {
     title: 'Dockable workspace',
     description:
-      'Drag any panel by its header to the left, right or bottom; reorder, collapse, hide and resize. Your layout is remembered.',
+      'Drag any panel by its header to the right or along the bottom; reorder, collapse, hide and resize. Chat and Guests show or hide from the rail. Your layout is remembered.',
     icon: LayoutDashboard,
     status: 'available',
   },
@@ -111,7 +112,7 @@ export const FEATURES = {
   studioMode: {
     title: 'Edit / Live (studio mode)',
     description:
-      'Prepare the next scene in Edit while Live keeps showing, then send it live with a cut or a fade. Scenes show EDIT and LIVE badges.',
+      'Onda opens in studio mode: prepare the next scene in Edit while Live keeps showing, then send it live with the arrow, as a cut or a fade. Scenes show EDIT and LIVE badges; turn it off from the preview header.',
     icon: Columns2,
     status: 'preview',
   },
@@ -131,8 +132,16 @@ export const FEATURES = {
   },
   sources: {
     title: 'Cameras, screens and media',
-    description: 'Camera, screen and window capture, images, video files, web pages and text.',
+    description:
+      'Cameras and capture cards, microphones, desktop and app audio, screens, screen regions, windows, games (Windows), NDI, Spout and Syphon, video and music, images and slideshows, web pages, text and colour panels. Sources › + shows them all.',
     icon: ScreenShare,
+    status: 'soon',
+  },
+  widgets: {
+    title: 'Overlays and widgets',
+    description:
+      'Chat overlay, text templates, stickers and GIFs, music playlist, audio visualizer, background templates, clock and countdown, viewer count and goals, and your phone as a camera.',
+    icon: Sticker,
     status: 'soon',
   },
   chat: {

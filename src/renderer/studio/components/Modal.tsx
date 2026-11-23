@@ -29,12 +29,14 @@ export function Modal({
     const d = ref.current;
     if (!d || d.open) return;
     d.showModal();
-    // The dialog focuses its first button (Close); start in the first field instead.
-    d.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select')?.focus();
+    // The dialog focuses its first button (Close, which would flash its tooltip); start in the
+    // first field instead, or on the dialog itself when it has none.
+    (d.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select') ?? d).focus();
   }, []);
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       onClose={onClose}
       onCancel={(e) => {
         e.preventDefault();
@@ -43,7 +45,7 @@ export function Modal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`animate-pop m-auto max-h-[86vh] max-w-[calc(100vw-48px)] ${width} overflow-hidden rounded-3xl border border-line-strong bg-[#111118] p-0 text-ink shadow-(--shadow-float) backdrop:bg-black/60 backdrop:backdrop-blur-sm`}
+      className={`animate-pop m-auto max-h-[86vh] max-w-[calc(100vw-48px)] ${width} overflow-hidden rounded-3xl border outline-none border-line-strong bg-[#111118] p-0 text-ink shadow-(--shadow-float) backdrop:bg-black/60 backdrop:backdrop-blur-sm`}
     >
       <div className="flex max-h-[86vh] flex-col">
         <header className="flex items-start gap-3 px-6 pt-5 pb-4">

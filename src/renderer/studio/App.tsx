@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { DestinationDialog } from './platforms/DestinationDialog';
+import { AddSourceDialog } from './sources/AddSourceDialog';
 import { SettingsPage } from './settings/SettingsPage';
 import { ChannelsBar } from './shell/ChannelsBar';
 import { NavRail } from './shell/NavRail';
@@ -34,6 +35,7 @@ export function App() {
       </div>
       <StatusBar />
       <DestinationDialog />
+      <AddSourceDialog />
       <Toasts />
     </div>
   );

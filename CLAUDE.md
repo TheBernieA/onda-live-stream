@@ -131,7 +131,11 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   decay and peak type (`audio/meterBallistics.ts`, IEC PPM rates, interpolated true peak) apply
   to every meter; the monitoring device has a test chime (`AudioContext.setSinkId`). Desktop
   audio waits for capture.
-- **Scenes and studio mode** (`scenes/sceneModel.ts`): `activeSceneId` is Live (what the stream
+- **Sources** (`sources/`): `catalog.ts` lists every kind of source (capture, media, Onda's own)
+  with what each does; Sources › + (or a quick button) opens `AddSourceDialog`. All are "soon"
+  until the compositor; add a source kind here and it appears in the picker.
+- **Scenes and studio mode** (`scenes/sceneModel.ts`): Onda always opens in studio mode (the
+  switch and the Edit scene aren't saved; Edit starts on what's live). `activeSceneId` is Live (what the stream
   shows); in studio mode selecting a scene sets `previewSceneId` (Edit) and `takeLive` sends it
   live with the store's `transition` (cut or fade).
 - **Destinations** are not a dock: the top bar's channels menu and Settings › Destinations open
@@ -152,8 +156,8 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   continuous animations (they repaint every frame on machines that are also encoding).
 - **Shell**: `shell/TopBar` (brand, channels toggle, title, OFFLINE/LIVE state, Record, Go live),
   `shell/ChannelsBar` (the foldable row of channels with on/off, viewers and likes; open state
-  in the layout store), `shell/NavRail` (Studio, Channels, Settings; Chat and Guests show/hide;
-  Panels and Guide at the bottom), `shell/StatusBar`
+  in the layout store), `shell/NavRail` (Studio, Channels; Chat and Guests show/hide; Panels,
+  Guide and Settings at the bottom), `shell/StatusBar`
   (output summary from `lib/outputSummary.ts`; a monitor of the stream and Onda's real CPU and
   memory, `lib/useAppMetrics.ts`, polled every 2 s while visible, that opens the Health panel).
 - **Logo and background** aren't docks: Settings › Logo & background, and the Logo / Background

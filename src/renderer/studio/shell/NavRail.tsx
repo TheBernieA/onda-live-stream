@@ -31,14 +31,6 @@ export function NavRail() {
         active={inSettings && section === 'destinations'}
         onClick={() => openSettings('destinations')}
       />
-      <RailItem
-        icon={Settings2}
-        label="Settings"
-        active={inSettings && section !== 'destinations' && section !== 'guide'}
-        onClick={() =>
-          openSettings(section === 'destinations' || section === 'guide' ? 'output' : section)
-        }
-      />
       {!inSettings && (
         <>
           <span className="my-2 h-px w-6 bg-line" />
@@ -53,6 +45,14 @@ export function NavRail() {
         label="Guide"
         active={inSettings && section === 'guide'}
         onClick={() => openSettings('guide')}
+      />
+      <RailItem
+        icon={Settings2}
+        label="Settings"
+        active={inSettings && section !== 'destinations' && section !== 'guide'}
+        onClick={() =>
+          openSettings(section === 'destinations' || section === 'guide' ? 'output' : section)
+        }
       />
     </nav>
   );
