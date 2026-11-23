@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, ChevronDown, Columns2, Frame, MonitorPlay } from 'lucide-react';
 import { MenuItem, MenuLabel, Popover } from '../components/Popover';
 import { IconButton } from '../components/Button';
+import { SceneBackdrop } from '../backgrounds/SceneBackdrop';
 import { cn } from '../lib/cn';
 import { useDrag } from '../lib/useDrag';
 import { dropLogo, logoBox, type Box } from '../overlay/logoPlacement';
@@ -275,8 +276,7 @@ function Stage({
         className="absolute inset-0"
         style={fadeMs ? { animation: `stage-in ${fadeMs}ms ease-out both` } : undefined}
       >
-        <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_20%_10%,color-mix(in_oklab,var(--accent)_22%,transparent),transparent_60%),radial-gradient(70%_60%_at_90%_100%,color-mix(in_oklab,var(--accent-2)_16%,transparent),transparent_60%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(rgb(255_255_255_/_0.025)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255_/_0.025)_1px,transparent_1px)] bg-size-[6.25%_11.11%]" />
+        <SceneBackdrop sceneId={sceneId} />
         <div className={cn('absolute inset-0 grid place-items-center', hasItems && 'hidden')}>
           <div className="flex flex-col items-center text-center">
             <span className="mb-[3cqw] grid size-[clamp(28px,7cqw,52px)] place-items-center rounded-[28%] border border-white/10 bg-white/[0.04] shadow-[inset_0_1px_0_rgb(255_255_255_/_0.08)]">

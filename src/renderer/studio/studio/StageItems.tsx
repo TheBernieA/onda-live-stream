@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { mediaUrl } from '../../../electron/mediaTypes';
 import { StreamVideo } from '../components/StreamVideo';
+import { EffectCanvas } from '../effects/EffectCanvas';
+import { useEffectProcessor } from '../effects/processor';
 import { describeCameraProblem, useCamera } from '../lib/cameraPool';
 import { cn } from '../lib/cn';
 import { useDrag } from '../lib/useDrag';
@@ -211,6 +213,8 @@ function ItemView({
 function CameraView({ item, sceneId }: { item: CameraSceneItem; sceneId: string }) {
   const update = useStudioStore((s) => s.updateItem);
   const { stream, problem } = useCamera(item.deviceId, item.quality);
+  const processor = useEffectProcessor(item.id, stream, item.effect);
+  if (stream && processor) return <EffectCanvas processor={processor} mirror={item.mirror} />;
   if (stream) {
     return (
       <StreamVideo

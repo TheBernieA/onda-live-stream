@@ -4,7 +4,8 @@
  */
 export const PROD_CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  // 'wasm-unsafe-eval' compiles WebAssembly (the camera's segmentation model); not JS eval.
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: onda-media:",
   "media-src 'self' blob: mediastream: onda-media:",
@@ -19,7 +20,7 @@ export function devCsp(devOrigin: string): string {
   const ws = devOrigin.replace(/^http/, 'ws');
   return [
     `default-src 'self' ${devOrigin}`,
-    `script-src 'self' 'unsafe-inline' ${devOrigin}`,
+    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${devOrigin}`,
     `style-src 'self' 'unsafe-inline' ${devOrigin}`,
     `img-src 'self' data: blob: onda-media: ${devOrigin}`,
     "media-src 'self' blob: mediastream: onda-media:",

@@ -185,9 +185,9 @@ export const FEATURES = {
   background: {
     title: 'Green screen and backgrounds',
     description:
-      'Chroma key for a real green screen, or remove and replace your background without one.',
+      'Scene backgrounds (six of Onda’s, or your own pictures and videos), and for each camera: blur, remove (only you, over the scene background) or a green or blue screen keyed out, with similarity, smoothness and spill controls. Person detection runs on this computer’s GPU. Reaches the stream with the compositor.',
     icon: Sparkles,
-    status: 'soon',
+    status: 'preview',
   },
   health: {
     title: 'Stream health',

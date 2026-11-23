@@ -3,15 +3,7 @@ import { MEDIA_SCHEME } from '../mediaTypes';
 import { fileResponse } from './fileResponse';
 import type { MediaLibrary } from './mediaLibrary';
 
-/** Must run before `app.ready`: media streams and seeks like any web media. */
-export function registerMediaScheme(): void {
-  protocol.registerSchemesAsPrivileged([
-    {
-      scheme: MEDIA_SCHEME,
-      privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true },
-    },
-  ]);
-}
+/* The scheme is registered with the app's own in appProtocol.ts (registerSchemes). */
 
 /** `onda-media://item/<id>`: a file in the media library, with byte ranges; nothing else. */
 export function handleMediaScheme(library: MediaLibrary): void {

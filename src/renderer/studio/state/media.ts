@@ -8,8 +8,8 @@ interface MediaState {
   items: MediaItem[];
   loaded: boolean;
   load: () => Promise<void>;
-  /** The system's file picker. */
-  pick: () => Promise<void>;
+  /** The system's file picker; what it added. */
+  pick: () => Promise<MediaItem[]>;
   /** Files dropped on the page. */
   addFiles: (files: File[]) => Promise<void>;
   remove: (id: string) => Promise<void>;
@@ -41,8 +41,9 @@ export const useMediaStore = create<MediaState>()((set, get) => {
       set({ items: items ?? [], loaded: true });
     },
     pick: async () => {
-      const added = await window.onda.media.pick();
-      if (added) set((s) => ({ items: merge(s.items, added) }));
+      const added = (await window.onda.media.pick()) ?? [];
+      set((s) => ({ items: merge(s.items, added) }));
+      return added;
     },
     addFiles: async (files) => took(await window.onda.media.add(files), files.length),
     remove: async (id) => {

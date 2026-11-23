@@ -5,6 +5,8 @@ import { persisted } from '../lib/persisted';
 import * as items from '../scenes/sceneItems';
 import { SceneItemSchema, type SceneItem } from '../scenes/sceneItems';
 import * as scenes from '../scenes/sceneModel';
+import * as bgs from '../backgrounds/sceneBackground';
+import { SceneBackgroundSchema, type SceneBackground } from '../backgrounds/sceneBackground';
 import { ANCHORS, type LogoPlacement } from '../overlay/logoPlacement';
 import { PLATFORM_IDS } from '../platforms/platforms';
 
@@ -52,8 +54,10 @@ const StudioSchema = z.object({
     .object({ kind: z.enum(['cut', 'fade']), ms: z.number().int().min(100).max(3000) })
     .prefault({ kind: 'fade', ms: 300 }),
   logo: LogoSchema,
-  /** What each scene shows (media and text), by scene id. */
+  /** What each scene shows (cameras, media and text), by scene id. */
   items: z.record(z.string().max(64), z.array(SceneItemSchema).max(100)).prefault({}),
+  /** What fills each scene behind its items, by scene id (none if absent). */
+  backgrounds: z.record(z.string().max(64), SceneBackgroundSchema).prefault({}),
 });
 type Studio = z.infer<typeof StudioSchema>;
 
@@ -70,6 +74,8 @@ interface StudioState extends Studio {
   raiseItem: (sceneId: string, id: string) => void;
   /** A file left the media library. */
   removeMedia: (mediaId: string) => void;
+  /** Set the background of these scenes. */
+  setBackground: (sceneIds: readonly string[], bg: SceneBackground) => void;
   /** Add a destination (on); its id, for saving its stream key. */
   addDestination: (d: Omit<Destination, 'id' | 'enabled'>) => string;
   updateDestination: (id: string, patch: Partial<Omit<Destination, 'id'>>) => void;
@@ -106,6 +112,7 @@ export const useStudioStore = create<StudioState>()(
       studioMode: true,
       transition: { kind: 'fade', ms: 300 },
       items: {},
+      backgrounds: {},
       logo: {
         src: null,
         name: '',
@@ -139,7 +146,13 @@ export const useStudioStore = create<StudioState>()(
       removeScene: (id) =>
         set((s) => {
           const next = scenes.removeScene(s, id);
-          return next === s ? s : { ...next, items: items.dropScene(s.items, id) };
+          return next === s
+            ? s
+            : {
+                ...next,
+                items: items.dropScene(s.items, id),
+                backgrounds: bgs.withoutScene(s.backgrounds, id),
+              };
         }),
       addItem: (to, item) => {
         const s = get();
@@ -151,7 +164,13 @@ export const useStudioStore = create<StudioState>()(
         set((s) => ({ items: items.updateItem(s.items, sceneId, id, patch) })),
       removeItem: (sceneId, id) => set((s) => ({ items: items.removeItem(s.items, sceneId, id) })),
       raiseItem: (sceneId, id) => set((s) => ({ items: items.raiseItem(s.items, sceneId, id) })),
-      removeMedia: (mediaId) => set((s) => ({ items: items.removeMedia(s.items, mediaId) })),
+      removeMedia: (mediaId) =>
+        set((s) => ({
+          items: items.removeMedia(s.items, mediaId),
+          backgrounds: bgs.withoutMedia(s.backgrounds, mediaId),
+        })),
+      setBackground: (sceneIds, bg) =>
+        set((s) => ({ backgrounds: bgs.setBackground(s.backgrounds, sceneIds, bg) })),
       selectScene: (id) => set((s) => scenes.selectScene(s, id)),
       setStudioMode: (on) => set((s) => scenes.setStudioMode(s, on)),
       takeLive: () => set((s) => scenes.takeLive(s)),
@@ -171,6 +190,7 @@ export const useStudioStore = create<StudioState>()(
         transition: s.transition,
         logo: s.logo,
         items: s.items,
+        backgrounds: s.backgrounds,
       }),
       // Edit starts on what's live.
       (saved) => ({

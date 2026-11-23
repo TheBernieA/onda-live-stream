@@ -1,6 +1,6 @@
 /**
  * Only Onda's own page may call main: the Vite dev server in development, the packaged bundle
- * (a file: URL inside the app) otherwise. Embedded web content never qualifies.
+ * (onda://app/, appProtocol.ts) otherwise. Embedded web content never qualifies.
  */
 export function isTrustedPageUrl(
   url: string | undefined,

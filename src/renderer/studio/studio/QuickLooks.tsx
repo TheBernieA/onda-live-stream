@@ -3,14 +3,23 @@ import { ArrowRight, Image, Sparkles } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Popover } from '../components/Popover';
 import { cn } from '../lib/cn';
-import { BackgroundOptions } from '../overlay/BackgroundOptions';
+import { BackgroundOptions } from '../backgrounds/BackgroundOptions';
 import { LogoControls } from '../overlay/LogoControls';
+import { sceneFor } from '../scenes/sceneModel';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 
 /** Logo and background, changed right over the picture (the same controls as in Settings). */
 export function QuickLooks() {
   const logo = useStudioStore((s) => s.logo);
+  // Lit when the scene being edited has a background or a camera with an effect.
+  const background = useStudioStore((s) => {
+    const id = sceneFor(s, 'edit');
+    return (
+      s.backgrounds[id] !== undefined ||
+      (s.items[id] ?? []).some((i) => i.type === 'camera' && i.effect.mode !== 'none')
+    );
+  });
   return (
     <>
       <Quick
@@ -25,7 +34,7 @@ export function QuickLooks() {
       >
         <LogoControls />
       </Quick>
-      <Quick icon={Sparkles} label="Background" on={false}>
+      <Quick icon={Sparkles} label="Background" on={background}>
         <BackgroundOptions />
       </Quick>
     </>

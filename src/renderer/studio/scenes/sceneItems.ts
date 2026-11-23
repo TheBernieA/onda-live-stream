@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CameraEffectSchema, DEFAULT_EFFECT } from '../effects/effect';
 import { CAMERA_QUALITIES } from '../lib/cameraPool';
 import { ANCHORS } from '../overlay/logoPlacement';
 import { TEXT_TEMPLATES } from '../text/templates';
@@ -57,6 +58,8 @@ export const CameraSceneItemSchema = z.object({
   mirror: z.boolean(),
   /** Height / width (updated once the camera's picture arrives). */
   aspect: z.number().positive().max(20),
+  /** Background effect: blur, remove, green screen (effects/effect.ts). */
+  effect: CameraEffectSchema.prefault(DEFAULT_EFFECT),
 });
 
 export const SceneItemSchema = z.discriminatedUnion('type', [

@@ -1,4 +1,4 @@
-import { BackgroundOptions } from '../overlay/BackgroundOptions';
+import { BackgroundOptions } from '../backgrounds/BackgroundOptions';
 import { LogoControls } from '../overlay/LogoControls';
 import { Card, PageHeader } from './parts';
 

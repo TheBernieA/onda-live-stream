@@ -163,6 +163,17 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   microphones and cameras. Scene items of type `camera`; `scenes/itemInfo.ts` holds each item
   kind's label, icon and aspect; `scenes/usePlaceItem.ts` + `PlaceButtons` add any item to Edit
   or Live; `sceneFor(s, 'edit' | 'live')` picks the scene. Side panels: `drawers/drawers.ts`.
+- **Backgrounds** (`backgrounds/`, Background button and Settings › Logo & background): each scene
+  has a background (`sceneBackground.ts`: none, a preset from `presets.ts` = SVGs in
+  `assets/backgrounds/`, or a media-library picture/video), drawn by `SceneBackdrop`. Camera items
+  carry an `effect` (`effects/effect.ts`: none, blur, remove, chroma). `effects/processor.ts` runs
+  one `EffectProcessor` per camera item (RefPool, `useEffectProcessor`): per camera frame
+  (requestVideoFrameCallback) it segments (MediaPipe, `effects/segmenter.ts`, lazy) and draws
+  with `EffectRenderer` (WebGL2, premultiplied alpha) into a canvas that every `EffectCanvas`
+  copies. The model is in `assets/models/` (see its README). `lib/refPool.ts` is the shared
+  counted-resource pool (cameras and processors).
+- **The packaged page** loads from `onda://app/` (`src/electron/appProtocol.ts`), not file://, so
+  fetch() works (MediaPipe fetches its wasm and model); CSP allows `'wasm-unsafe-eval'` only.
 - **Chat** (`chat/`): `chatFeed.ts` applies main's ChatEvents (dedupe, time order, 400 kept,
   deletions, per-platform status); `state/chat.ts` `follow()` watches only while mounted;
   `ChatDock.tsx` (status chips, feed that sticks to the newest unless scrolled up, composer).

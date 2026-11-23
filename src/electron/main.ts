@@ -1,6 +1,5 @@
 import { app, BrowserWindow, shell } from 'electron';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { configureFfmpeg } from '../engine/ffmpeg';
 import { consoleLogger } from '../engine/logger';
 import { Accounts } from './accounts/accounts';
@@ -10,7 +9,8 @@ import { ChatHub } from './chat/chatHub';
 import { registerIpc } from './ipc';
 import { Channels, type ChatEvent } from './ipcContract';
 import { MediaLibrary } from './media/mediaLibrary';
-import { handleMediaScheme, registerMediaScheme } from './media/mediaProtocol';
+import { APP_ORIGIN, handleAppScheme, registerSchemes } from './appProtocol';
+import { handleMediaScheme } from './media/mediaProtocol';
 import { SecretStore } from './secretStore';
 import { installDevCsp, installGuards, secureWebPreferences } from './security/hardening';
 import { isTrustedPageUrl } from './security/trust';
@@ -24,7 +24,7 @@ const here = import.meta.dirname;
 const rendererDir = join(here, '../renderer');
 
 const isOurPage = (url: string | undefined): boolean =>
-  isTrustedPageUrl(url, process.env.ELECTRON_RENDERER_URL, pathToFileURL(rendererDir).href + '/');
+  isTrustedPageUrl(url, process.env.ELECTRON_RENDERER_URL, `${APP_ORIGIN}/`);
 
 function createStudioWindow(): BrowserWindow {
   const mac = process.platform === 'darwin';
@@ -49,7 +49,7 @@ function createStudioWindow(): BrowserWindow {
 
   const dev = process.env.ELECTRON_RENDERER_URL;
   if (dev) void win.loadURL(`${dev}/studio/index.html`);
-  else void win.loadFile(join(rendererDir, 'studio/index.html'));
+  else void win.loadURL(`${APP_ORIGIN}/studio/index.html`);
   return win;
 }
 
@@ -70,8 +70,9 @@ function focusApp(): void {
 }
 
 app.setName('Onda');
-registerMediaScheme();
+registerSchemes();
 void app.whenReady().then(() => {
+  handleAppScheme(rendererDir);
   installGuards(log, isOurPage);
   installDevCsp();
   // The packaged app carries its ffmpeg in Resources/resources/ffmpeg (electron-builder's

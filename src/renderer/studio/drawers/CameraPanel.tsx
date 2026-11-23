@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, CameraOff, Smartphone, Webcam } from 'lucide-react';
 import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
+import { DEFAULT_EFFECT } from '../effects/effect';
 import { Segmented } from '../components/Segmented';
 import { StreamVideo } from '../components/StreamVideo';
 import { Switch } from '../components/Switch';
@@ -82,6 +83,7 @@ function Chooser({ cameras }: { cameras: MediaDeviceInfo[] }) {
         quality: prefs.quality,
         mirror: prefs.mirror,
         aspect,
+        effect: DEFAULT_EFFECT,
         visible: true,
         placement: first
           ? { anchor: 'center', x: 0, y: 0, size: 1, margin: 0 }

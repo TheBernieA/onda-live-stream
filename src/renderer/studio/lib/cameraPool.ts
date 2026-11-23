@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RefPool, realSchedule, type Schedule } from './refPool';
 
 /**
  * Open cameras, shared. A camera shown in Edit, in Live and in the Cameras panel is opened once
@@ -46,86 +47,54 @@ export function cameraProblem(err: unknown): CameraProblem {
 /** How long a camera stays open after its last view closes. */
 export const LINGER_MS = 1500;
 
-interface Entry {
-  stream: Promise<MediaStream>;
-  users: number;
-  cancelClose: (() => void) | null;
-}
-
-export interface Lease {
+export interface CameraLease {
   stream: Promise<MediaStream>;
   release: () => void;
 }
 
+const stopAll = (stream: Promise<MediaStream>): void => {
+  stream.then(
+    (s) => {
+      for (const t of s.getTracks()) t.stop();
+    },
+    () => undefined,
+  );
+};
+
 export class CameraPool {
-  private open = new Map<string, Entry>();
+  private pool: RefPool<Promise<MediaStream>>;
 
   constructor(
     private readonly getUserMedia: (c: MediaStreamConstraints) => Promise<MediaStream>,
-    private readonly schedule: (fn: () => void, ms: number) => () => void,
-  ) {}
+    schedule: Schedule,
+  ) {
+    this.pool = new RefPool(stopAll, schedule, LINGER_MS);
+  }
 
-  acquire(deviceId: string, quality: CameraQuality): Lease {
+  acquire(deviceId: string, quality: CameraQuality): CameraLease {
     const key = `${deviceId}|${quality}`;
-    let entry = this.open.get(key);
-    if (!entry) {
-      const fresh: Entry = {
-        stream: this.getUserMedia(cameraConstraints(deviceId, quality)),
-        users: 0,
-        cancelClose: null,
-      };
-      entry = fresh;
-      this.open.set(key, fresh);
+    const lease = this.pool.acquire(key, () => {
+      const stream = this.getUserMedia(cameraConstraints(deviceId, quality));
       // A camera that failed to open, or was unplugged, is asked again next time.
-      fresh.stream.then(
+      stream.then(
         (s) => {
           for (const t of s.getVideoTracks())
-            t.addEventListener('ended', () => this.forget(key, fresh));
+            t.addEventListener('ended', () => this.pool.evict(key, stream));
         },
-        () => this.forget(key, fresh),
+        () => this.pool.evict(key, stream),
       );
-    }
-    const e = entry;
-    e.users++;
-    e.cancelClose?.();
-    e.cancelClose = null;
-    let released = false;
-    return {
-      stream: e.stream,
-      release: () => {
-        if (released) return;
-        released = true;
-        if (--e.users > 0) return;
-        e.cancelClose = this.schedule(() => {
-          this.forget(key, e);
-          void e.stream.then(
-            (s) => {
-              for (const t of s.getTracks()) t.stop();
-            },
-            () => undefined,
-          );
-        }, LINGER_MS);
-      },
-    };
+      return stream;
+    });
+    return { stream: lease.value, release: lease.release };
   }
 
   /** How many cameras are open (for tests). */
   get size(): number {
-    return this.open.size;
-  }
-
-  private forget(key: string, entry: Entry): void {
-    if (this.open.get(key) === entry) this.open.delete(key);
+    return this.pool.size;
   }
 }
 
-const pool = new CameraPool(
-  (c) => navigator.mediaDevices.getUserMedia(c),
-  (fn, ms) => {
-    const t = setTimeout(fn, ms);
-    return () => clearTimeout(t);
-  },
-);
+const pool = new CameraPool((c) => navigator.mediaDevices.getUserMedia(c), realSchedule);
 
 /** A camera's live picture for as long as the component shows it. */
 export function useCamera(
