@@ -11,6 +11,18 @@ const api = {
   /** Which encoders work on this computer (null if main refused: not Onda's own page). */
   detectEncoders: (): Promise<EncoderSupport | null> =>
     ipcRenderer.invoke(Channels.detectEncoders) as Promise<EncoderSupport | null>,
+  /**
+   * Stream keys: saved encrypted by main (OS keychain). The page can save one, ask which
+   * destinations have one, or forget one; it can never read a key back.
+   */
+  streamKeys: {
+    save: (id: string, key: string): Promise<boolean | null> =>
+      ipcRenderer.invoke(Channels.saveStreamKey, { id, key }) as Promise<boolean | null>,
+    saved: (ids: string[]): Promise<Record<string, boolean> | null> =>
+      ipcRenderer.invoke(Channels.savedStreamKeys, ids) as Promise<Record<string, boolean> | null>,
+    forget: (id: string): Promise<boolean | null> =>
+      ipcRenderer.invoke(Channels.forgetStreamKey, id) as Promise<boolean | null>,
+  },
 } as const;
 
 export type OndaApi = typeof api;

@@ -83,7 +83,9 @@ src/engine/ndi/        NDI sender: runtime discovery + worker (koffi, NDI Tools'
 src/electron/          main-process helpers that need Electron: textureRelay, secretStore
                        (safeStorage), atomic (crash-safe JSON writes)
 src/electron/preload/  preload helpers: gpuFrames (shared texture → VideoFrame), listen
-src/electron/main.ts   the app's entry: hardening, configureFfmpeg, IPC handlers, the studio window
+src/electron/main.ts   the app's entry: hardening, configureFfmpeg, the studio window
+src/electron/ipc.ts    every IPC handler (sender must be Onda's page; arguments Zod-parsed): encoder
+                       detection, stream keys (save / which are saved / forget, never read back)
 src/electron/ipcContract.ts  IPC channel names and payload types (shared by main and preload)
 src/electron/security/ CSP (prod meta tag / dev header), hardened webPreferences, permission policy
                        (permissions.ts: Onda's own page only, microphone + output choice only), trust check
@@ -132,6 +134,12 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
 - **Scenes and studio mode** (`scenes/sceneModel.ts`): `activeSceneId` is Live (what the stream
   shows); in studio mode selecting a scene sets `previewSceneId` (Edit) and `takeLive` sends it
   live with the store's `transition` (cut or fade).
+- **Destinations** are not a dock: the top bar's channels menu and Settings › Destinations open
+  one popup (`platforms/DestinationDialog.tsx`) per platform's needs (`PLATFORMS[p].server`:
+  fixed, prefilled, required, or a direct link's address), checked by `destinationForm.ts` with
+  the engine's own rules (`src/engine/addresses.ts`). The key goes straight to main
+  (`window.onda.streamKeys.save`); the page only ever knows whether one is saved
+  (`state/streamKeys.ts`).
 - **Docks**: `docks/registry.tsx` maps each `DockId` to its title, icon, body, header actions and
   feature. A new dock = an id in `DOCK_IDS` + `HOME_ZONE`, and a registry entry.
 - **Reusable UI** in `components/` (Button, IconButton, Badge/StatusBadge/FeatureBadge, Switch,

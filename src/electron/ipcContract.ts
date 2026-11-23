@@ -7,6 +7,11 @@ import type { StreamEncoderId } from '../engine/types';
 export const Channels = {
   /** Which encoders work on this computer (asked by Settings › Output). */
   detectEncoders: 'onda:detect-encoders',
+  /** Save a destination's stream key in the OS keychain. Keys only ever go this way. */
+  saveStreamKey: 'onda:stream-key:save',
+  /** Which destinations have a key saved (never the keys). */
+  savedStreamKeys: 'onda:stream-key:saved',
+  forgetStreamKey: 'onda:stream-key:forget',
 } as const;
 
 export interface EncoderSupport {

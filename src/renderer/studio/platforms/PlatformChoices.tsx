@@ -1,22 +1,16 @@
-import type { ReactNode } from 'react';
-import { MenuItem, MenuLabel, Popover } from '../components/Popover';
+import { MenuItem, MenuLabel } from '../components/Popover';
 import { PlatformMark } from '../components/PlatformMark';
 import { useStudioStore } from '../state/studio';
+import { useUiStore } from '../state/ui';
 import { PLATFORM_IDS, PLATFORMS } from './platforms';
 
 /** Up to this many destinations stream at once (StreamSettingsSchema). */
 export const MAX_DESTINATIONS = 8;
 
-/** Every platform Onda streams to, as menu items; picking one adds it as a destination. */
-export function PlatformChoices({
-  onPicked,
-  label = 'Stream to',
-}: {
-  onPicked: () => void;
-  label?: string;
-}) {
-  const add = useStudioStore((s) => s.addDestination);
+/** Every platform, as menu items; picking one opens the popup to add it. */
+export function PlatformChoices({ onPicked, label }: { onPicked: () => void; label: string }) {
   const full = useStudioStore((s) => s.destinations.length >= MAX_DESTINATIONS);
+  const open = useUiStore((s) => s.openDestinationDialog);
   return (
     <>
       <MenuLabel>{full ? `${label} · up to ${MAX_DESTINATIONS}` : label}</MenuLabel>
@@ -28,26 +22,11 @@ export function PlatformChoices({
           disabled={full}
           trailing={<PlatformMark platform={p} size={22} />}
           onSelect={() => {
-            add(p);
             onPicked();
+            open({ platform: p });
           }}
         />
       ))}
     </>
-  );
-}
-
-/** "Add destination": a menu of every platform. */
-export function AddDestinationMenu({
-  trigger,
-  align = 'end',
-}: {
-  trigger: (toggle: () => void) => ReactNode;
-  align?: 'start' | 'end';
-}) {
-  return (
-    <Popover align={align} className="w-64" trigger={({ toggle }) => trigger(toggle)}>
-      {(close) => <PlatformChoices onPicked={close} />}
-    </Popover>
   );
 }

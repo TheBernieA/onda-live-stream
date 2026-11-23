@@ -20,8 +20,8 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Scene window + encoding page | Planned | `reference/lampstand/main/pictureWindow.ts`, `renderer/streamPage.ts`. |
 | Advanced encoding reaches ffmpeg | UI ready | Pass `tuning: settings.encoding` to `buildArgs`; resolve `audioEncoder: 'auto'` with `probeAacEncoder`; a chosen encoder means the ffmpeg pipeline. |
 | Stream settings move to main's settings store | Planned | Today they're per-computer prefs in localStorage (`state/prefs.ts`). |
-| Stream keys entered and saved | Planned | `SecretStore` exists; the Destinations page shows the field as "soon". Keys never reach a renderer. |
-| Zod-validated IPC router | Planned | Port `reference/lampstand/main/ipc/router.ts` when there's more than `detectEncoders`. |
+| Destinations reach the engine | Planned | Map studio destinations to `StreamDestination`: YouTube/Facebook as themselves, Twitch/Kick/custom as `custom` with their `url`, SRT/UDP as `direct`; keys from `SecretStore` under `streamKeyName(id)`. |
+| Check a stream key works before going live | Investigate | A test connection to the ingest (reachability exists; a key test means a short publish). |
 | Stream health dock fed by `StreamStatus` | UI ready | Bitrate, fps, dropped, delay, CPU, connection. |
 | Live timer / status bar | Planned | |
 | End-to-end tests | Planned | Record, stream to a local RTMP server, reconnect (port `reference/lampstand/e2e/`). |

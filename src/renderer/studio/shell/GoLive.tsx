@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Check, Circle, Radio, X } from 'lucide-react';
 import { Button } from '../components/Button';
 import { FeatureBadge } from '../components/Badge';
@@ -7,6 +8,7 @@ import { Switch } from '../components/Switch';
 import { cn } from '../lib/cn';
 import { PLATFORMS, titleFits } from '../platforms/platforms';
 import { usePrefsStore } from '../state/prefs';
+import { useStreamKeysStore } from '../state/streamKeys';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 
@@ -23,6 +25,13 @@ export function GoLive() {
   const record = usePrefsStore((s) => s.recordWhileStreaming);
   const setRecord = usePrefsStore((s) => s.setRecordWhileStreaming);
   const notify = useUiStore((s) => s.notify);
+  const saved = useStreamKeysStore((s) => s.saved);
+  const refreshKeys = useStreamKeysStore((s) => s.refresh);
+  const ids = enabled.map((d) => d.id).join(',');
+  useEffect(() => {
+    void refreshKeys(ids ? ids.split(',') : []);
+  }, [ids, refreshKeys]);
+  const keyless = enabled.filter((d) => PLATFORMS[d.platform].server !== 'address' && !saved[d.id]);
 
   const titled = enabled.filter((d) => d.syncTitle).map((d) => d.platform);
   const checks: PreflightCheck[] = [
@@ -31,6 +40,12 @@ export function GoLive() {
       label: enabled.length
         ? `${enabled.length} destination${enabled.length > 1 ? 's' : ''} on`
         : 'Turn on at least one destination',
+    },
+    {
+      ok: keyless.length === 0,
+      label: keyless.length
+        ? `Add a stream key for ${keyless.map((d) => d.name).join(', ')}`
+        : 'Stream keys saved',
     },
     { ok: title.trim().length > 0, label: title.trim() ? 'Title set' : 'Add a live title' },
     { ok: !titleFits(title, titled).some((f) => f.over), label: 'Title fits every platform' },

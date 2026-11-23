@@ -7,14 +7,12 @@ import {
   Layers,
   MessagesSquare,
   PhoneCall,
-  Radio,
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import type { FeatureId } from '../features';
 import type { DockId } from '../layout/dockLayout';
 import { BrandActions, BrandDock } from './BrandDock';
-import { DestinationsActions, DestinationsDock } from './DestinationsDock';
 import { MixerActions, MixerDock } from './MixerDock';
 import { ScenesActions, ScenesDock } from './ScenesDock';
 import { CameraFxDock, ChatDock, GuestsDock, SourcesDock } from './SoonDocks';
@@ -54,13 +52,6 @@ export const DOCKS: Record<DockId, DockDef> = {
   },
   chat: { title: 'Chat', icon: MessagesSquare, feature: 'chat', grow: 1, Body: ChatDock },
   guests: { title: 'Guests', icon: PhoneCall, feature: 'guests', grow: 1, Body: GuestsDock },
-  destinations: {
-    title: 'Destinations',
-    icon: Radio,
-    grow: 1,
-    Body: DestinationsDock,
-    Actions: DestinationsActions,
-  },
   mixer: {
     title: 'Audio mixer',
     icon: AudioLines,

@@ -11,6 +11,7 @@
     "src/electron/preload",
     "src/engine/types.ts",
     "src/engine/frameClock.ts",
-    "src/engine/performance.ts"
+    "src/engine/performance.ts",
+    "src/engine/addresses.ts"
   ]
 }

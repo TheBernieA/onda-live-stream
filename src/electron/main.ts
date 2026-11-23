@@ -1,10 +1,10 @@
-import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { configureFfmpeg, findFfmpeg, probeAacEncoder, probeEncoders } from '../engine/ffmpeg';
+import { configureFfmpeg } from '../engine/ffmpeg';
 import { consoleLogger } from '../engine/logger';
-import { STREAM_ENCODERS, type StreamEncoderId } from '../engine/types';
-import { Channels, type EncoderSupport } from './ipcContract';
+import { registerIpc } from './ipc';
+import { SecretStore } from './secretStore';
 import { installDevCsp, installGuards, secureWebPreferences } from './security/hardening';
 import { isTrustedPageUrl } from './security/trust';
 
@@ -18,18 +18,6 @@ const rendererDir = join(here, '../renderer');
 
 const isOurPage = (url: string | undefined): boolean =>
   isTrustedPageUrl(url, process.env.ELECTRON_RENDERER_URL, pathToFileURL(rendererDir).href + '/');
-const trusted = (e: IpcMainInvokeEvent): boolean => isOurPage(e.senderFrame?.url);
-
-const isEncoder = (n: string): n is StreamEncoderId =>
-  (STREAM_ENCODERS as readonly string[]).includes(n);
-
-/** Encoders that really work here: ffmpeg encodes a few test frames with each (once per run). */
-async function detectEncoders(): Promise<EncoderSupport> {
-  const ffmpeg = findFfmpeg();
-  if (!ffmpeg) return { ffmpeg: false, video: [], appleAac: false };
-  const [video, aac] = await Promise.all([probeEncoders(ffmpeg), probeAacEncoder(ffmpeg)]);
-  return { ffmpeg: true, video: video.filter(isEncoder), appleAac: aac === 'aac_at' };
-}
 
 function createStudioWindow(): BrowserWindow {
   const mac = process.platform === 'darwin';
@@ -68,7 +56,11 @@ void app.whenReady().then(() => {
     dataDir: app.getPath('userData'),
     shippedDir: app.isPackaged ? join(process.resourcesPath, 'resources', 'ffmpeg') : null,
   });
-  ipcMain.handle(Channels.detectEncoders, (e) => (trusted(e) ? detectEncoders() : null));
+  registerIpc({
+    isOurPage,
+    secrets: new SecretStore(join(app.getPath('userData'), 'secrets.json')),
+    log: log.child('ipc'),
+  });
   createStudioWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createStudioWindow();

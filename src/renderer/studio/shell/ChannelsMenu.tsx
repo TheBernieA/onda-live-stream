@@ -3,7 +3,7 @@ import { MenuItem, MenuLabel, Popover } from '../components/Popover';
 import { PlatformMark } from '../components/PlatformMark';
 import { Switch } from '../components/Switch';
 import { cn } from '../lib/cn';
-import { PlatformChoices } from '../platforms/AddDestinationMenu';
+import { PlatformChoices } from '../platforms/PlatformChoices';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 
@@ -15,6 +15,7 @@ export function ChannelsMenu() {
   const destinations = useStudioStore((s) => s.destinations);
   const update = useStudioStore((s) => s.updateDestination);
   const openSettings = useUiStore((s) => s.openSettings);
+  const openDialog = useUiStore((s) => s.openDestinationDialog);
   const on = destinations.filter((d) => d.enabled);
 
   return (
@@ -70,7 +71,16 @@ export function ChannelsMenu() {
               {destinations.map((d) => (
                 <div key={d.id} className="flex items-center gap-2.5 rounded-[10px] px-2.5 py-1.5">
                   <PlatformMark platform={d.platform} size={22} />
-                  <span className="min-w-0 flex-1 truncate text-[13px]">{d.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close();
+                      openDialog({ id: d.id });
+                    }}
+                    className="min-w-0 flex-1 truncate text-left text-[13px] hover:text-accent"
+                  >
+                    {d.name}
+                  </button>
                   <Switch
                     size="sm"
                     checked={d.enabled}

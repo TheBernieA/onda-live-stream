@@ -1,73 +1,94 @@
-import { KeyRound, Plus, Trash } from 'lucide-react';
+import { useEffect } from 'react';
+import { KeyRound, Pencil, Plus, Trash } from 'lucide-react';
 import { Badge } from '../components/Badge';
 import { Button, IconButton } from '../components/Button';
-import { TextInput } from '../components/Field';
 import { PlatformMark } from '../components/PlatformMark';
 import { Switch } from '../components/Switch';
-import { AddDestinationMenu, MAX_DESTINATIONS } from '../platforms/AddDestinationMenu';
+import { MAX_DESTINATIONS } from '../platforms/PlatformChoices';
 import { PLATFORMS } from '../platforms/platforms';
+import { useStreamKeysStore } from '../state/streamKeys';
 import { useStudioStore } from '../state/studio';
+import { useUiStore } from '../state/ui';
 import { PageHeader } from './parts';
 
 export function DestinationsSection() {
   const destinations = useStudioStore((s) => s.destinations);
   const update = useStudioStore((s) => s.updateDestination);
   const remove = useStudioStore((s) => s.removeDestination);
+  const saved = useStreamKeysStore((s) => s.saved);
+  const refresh = useStreamKeysStore((s) => s.refresh);
+  const forget = useStreamKeysStore((s) => s.forget);
+  const open = useUiStore((s) => s.openDestinationDialog);
+  const ids = destinations.map((d) => d.id).join(',');
+
+  useEffect(() => {
+    void refresh(ids ? ids.split(',') : []);
+  }, [ids, refresh]);
+
   return (
     <>
-      <PageHeader title="Destinations">
-        Where your stream goes. Every destination that’s on gets the same stream at the same time,
-        and if one drops the others carry on. Up to eight.
-      </PageHeader>
-      <div className="mb-4 flex justify-end">
-        <AddDestinationMenu
-          trigger={(toggle) => (
-            <Button
-              variant="primary"
-              icon={Plus}
-              onClick={toggle}
-              disabled={destinations.length >= MAX_DESTINATIONS}
-            >
-              Add destination
-            </Button>
-          )}
-        />
+      <div className="flex items-start justify-between gap-6">
+        <PageHeader title="Destinations">
+          Where your stream goes. Every destination that’s on gets the same stream at the same time,
+          and if one drops the others carry on. Up to {MAX_DESTINATIONS}.
+        </PageHeader>
+        <Button
+          variant="primary"
+          icon={Plus}
+          onClick={() => open({})}
+          disabled={destinations.length >= MAX_DESTINATIONS}
+        >
+          Add destination
+        </Button>
       </div>
       <ul className="flex flex-col gap-3">
-        {destinations.map((d) => (
-          <li key={d.id} className="rounded-2xl border border-line bg-panel p-4">
-            <div className="flex items-center gap-3">
-              <PlatformMark platform={d.platform} size={34} />
-              <TextInput
-                value={d.name}
-                maxLength={60}
-                aria-label="Destination name"
-                onChange={(e) => e.target.value && update(d.id, { name: e.target.value })}
-                className="max-w-64 flex-1 font-medium"
-              />
-              <span className="text-xs text-ink-3">{PLATFORMS[d.platform].blurb}</span>
-              <div className="ml-auto flex items-center gap-3">
-                <Switch
-                  checked={d.enabled}
-                  label={`Stream to ${d.name}`}
-                  onChange={(enabled) => update(d.id, { enabled })}
-                />
-                <IconButton icon={Trash} label="Remove destination" onClick={() => remove(d.id)} />
+        {destinations.map((d) => {
+          const info = PLATFORMS[d.platform];
+          const needsKey = info.server !== 'address';
+          return (
+            <li
+              key={d.id}
+              className="flex items-center gap-4 rounded-2xl border border-line bg-panel p-4"
+            >
+              <PlatformMark platform={d.platform} size={36} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[14px] font-semibold">{d.name}</div>
+                <div className="mt-0.5 flex items-center gap-2 truncate text-xs text-ink-3">
+                  {info.name}
+                  {d.url && <span className="truncate font-mono text-[11px]">{d.url}</span>}
+                </div>
               </div>
-            </div>
-            <div className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-bg/50 px-3 py-2.5">
-              <KeyRound size={15} className="text-ink-3" />
-              <span className="flex-1 text-[12.5px] text-ink-3">
-                {d.platform === 'srt' ? 'Receiver address' : 'Stream key'}: saved encrypted in your
-                system keychain, never in a file.
-              </span>
-              <Badge>Soon</Badge>
-            </div>
-          </li>
-        ))}
+              {needsKey &&
+                (saved[d.id] ? (
+                  <Badge tone="ok">
+                    <KeyRound size={10} /> Key saved
+                  </Badge>
+                ) : (
+                  <Badge tone="warn">No key</Badge>
+                ))}
+              <Switch
+                checked={d.enabled}
+                label={`Stream to ${d.name}`}
+                onChange={(enabled) => update(d.id, { enabled })}
+              />
+              <IconButton icon={Pencil} label="Edit" onClick={() => open({ id: d.id })} />
+              <IconButton
+                icon={Trash}
+                label="Remove destination"
+                onClick={() => {
+                  void forget(d.id);
+                  remove(d.id);
+                }}
+              />
+            </li>
+          );
+        })}
         {destinations.length === 0 && (
-          <li className="rounded-2xl border border-dashed border-line-strong p-8 text-center text-[13px] text-ink-3">
-            No destinations yet. Add one to get started.
+          <li className="rounded-2xl border border-dashed border-line-strong p-10 text-center">
+            <div className="text-[13px] text-ink-3">No destinations yet.</div>
+            <Button variant="primary" icon={Plus} className="mt-4" onClick={() => open({})}>
+              Add destination
+            </Button>
           </li>
         )}
       </ul>

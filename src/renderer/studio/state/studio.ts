@@ -4,12 +4,14 @@ import { persist } from 'zustand/middleware';
 import { persisted } from '../lib/persisted';
 import * as scenes from '../scenes/sceneModel';
 import { ANCHORS, type LogoPlacement } from '../overlay/logoPlacement';
-import { PLATFORM_IDS, PLATFORMS, type PlatformId } from '../platforms/platforms';
+import { PLATFORM_IDS } from '../platforms/platforms';
 
 const DestinationSchema = z.object({
   id: z.string().min(1).max(64),
   platform: z.enum(PLATFORM_IDS),
   name: z.string().min(1).max(60),
+  /** Server address (Twitch, Kick, custom) or receiver (SRT/UDP); '' where Onda knows it. */
+  url: z.string().max(500).prefault(''),
   enabled: z.boolean(),
   /** Use the studio's live title on this platform. */
   syncTitle: z.boolean(),
@@ -55,7 +57,8 @@ type Studio = z.infer<typeof StudioSchema>;
 
 interface StudioState extends Studio {
   setTitle: (title: string) => void;
-  addDestination: (platform: PlatformId) => void;
+  /** Add a destination (on); its id, for saving its stream key. */
+  addDestination: (d: Omit<Destination, 'id' | 'enabled'>) => string;
   updateDestination: (id: string, patch: Partial<Omit<Destination, 'id'>>) => void;
   removeDestination: (id: string) => void;
   addScene: () => void;
@@ -101,24 +104,11 @@ export const useStudioStore = create<StudioState>()(
         margin: 0.025,
       },
       setTitle: (title) => set({ title }),
-      addDestination: (platform) =>
-        set((s) => {
-          const same = s.destinations.filter((d) => d.platform === platform).length;
-          const base = PLATFORMS[platform].name;
-          const name = same ? `${base} ${same + 1}` : base;
-          return {
-            destinations: [
-              ...s.destinations,
-              {
-                id: newId(),
-                platform,
-                name,
-                enabled: true,
-                syncTitle: PLATFORMS[platform].hasTitle,
-              },
-            ],
-          };
-        }),
+      addDestination: (d) => {
+        const id = newId();
+        set((s) => ({ destinations: [...s.destinations, { ...d, id, enabled: true }] }));
+        return id;
+      },
       updateDestination: (id, patch) =>
         set((s) => ({
           destinations: s.destinations.map((d) => (d.id === id ? { ...d, ...patch } : d)),

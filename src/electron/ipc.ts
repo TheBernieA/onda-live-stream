@@ -1,0 +1,77 @@
+import { ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { z } from 'zod';
+import { cleanStreamKey, isStreamKey } from '../engine/addresses';
+import { findFfmpeg, probeAacEncoder, probeEncoders } from '../engine/ffmpeg';
+import type { Logger } from '../engine/logger';
+import { STREAM_ENCODERS, type StreamEncoderId } from '../engine/types';
+import { Channels, type EncoderSupport } from './ipcContract';
+import type { SecretStore } from './secretStore';
+
+const DestinationId = z.string().min(1).max(64);
+const SaveKey = z.object({ id: DestinationId, key: z.string().min(1).max(2000) });
+const Ids = z.array(DestinationId).max(16);
+
+/** Stream keys are saved under this name in the secret store. */
+export const streamKeyName = (destinationId: string): string => `stream-key:${destinationId}`;
+
+const isEncoder = (n: string): n is StreamEncoderId =>
+  (STREAM_ENCODERS as readonly string[]).includes(n);
+
+/** Encoders that really work here: ffmpeg encodes a few test frames with each (once per run). */
+async function detectEncoders(): Promise<EncoderSupport> {
+  const ffmpeg = findFfmpeg();
+  if (!ffmpeg) return { ffmpeg: false, video: [], appleAac: false };
+  const [video, aac] = await Promise.all([probeEncoders(ffmpeg), probeAacEncoder(ffmpeg)]);
+  return { ffmpeg: true, video: video.filter(isEncoder), appleAac: aac === 'aac_at' };
+}
+
+interface IpcDeps {
+  /** Only Onda's own page may call main (security/trust.ts). */
+  isOurPage: (url: string | undefined) => boolean;
+  secrets: SecretStore;
+  log: Logger;
+}
+
+/**
+ * Every IPC handler. Each checks the sender is Onda's page and parses its arguments with Zod;
+ * a refused or malformed call gets null. Stream keys go in and are never sent back out.
+ */
+export function registerIpc({ isOurPage, secrets, log }: IpcDeps): void {
+  const handle = <S extends z.ZodType, R>(
+    channel: string,
+    schema: S,
+    fn: (args: z.infer<S>) => Promise<R>,
+  ): void => {
+    ipcMain.handle(channel, async (e: IpcMainInvokeEvent, raw: unknown) => {
+      if (!isOurPage(e.senderFrame?.url)) return null;
+      const args = schema.safeParse(raw);
+      if (!args.success) return null;
+      return fn(args.data);
+    });
+  };
+
+  handle(Channels.detectEncoders, z.undefined(), detectEncoders);
+
+  handle(Channels.saveStreamKey, SaveKey, async ({ id, key }) => {
+    const clean = cleanStreamKey(key);
+    if (!isStreamKey(clean)) return false;
+    try {
+      await secrets.set(streamKeyName(id), clean);
+      return true;
+    } catch (err) {
+      // Never the key: only that saving failed (secure storage unavailable, disk).
+      log.warn('stream key not saved', { reason: err instanceof Error ? err.message : 'unknown' });
+      return false;
+    }
+  });
+
+  handle(Channels.savedStreamKeys, Ids, async (ids) => {
+    const names = await secrets.names();
+    return Object.fromEntries(ids.map((id) => [id, names.has(streamKeyName(id))]));
+  });
+
+  handle(Channels.forgetStreamKey, DestinationId, async (id) => {
+    await secrets.delete(streamKeyName(id));
+    return true;
+  });
+}

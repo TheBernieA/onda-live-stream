@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { DestinationDialog } from './platforms/DestinationDialog';
 import { SettingsPage } from './settings/SettingsPage';
 import { usePrefsStore } from './state/prefs';
 import { useUiStore } from './state/ui';
@@ -18,6 +19,7 @@ export function App() {
     <div className="flex h-full flex-col">
       <TopBar />
       {view === 'studio' ? <Workspace /> : <SettingsPage />}
+      <DestinationDialog />
       <Toasts />
     </div>
   );

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { PlatformId } from '../platforms/platforms';
 
 export type View = 'studio' | 'settings';
 export const SETTINGS_SECTIONS = [
@@ -22,8 +23,14 @@ export interface Toast {
   tone: 'info' | 'soon' | 'error';
 }
 
+/** The destination popup: a new one (its platform chosen, or still to choose) or one to edit. */
+export type DestinationDialog = { platform?: PlatformId } | { id: string };
+
 interface UiState {
   view: View;
+  destinationDialog: DestinationDialog | null;
+  openDestinationDialog: (d: DestinationDialog) => void;
+  closeDestinationDialog: () => void;
   section: SettingsSection;
   toasts: Toast[];
   openStudio: () => void;
@@ -38,6 +45,9 @@ let nextToast = 1;
 export const useUiStore = create<UiState>()((set, get) => ({
   view: 'studio',
   section: 'guide',
+  destinationDialog: null,
+  openDestinationDialog: (destinationDialog) => set({ destinationDialog }),
+  closeDestinationDialog: () => set({ destinationDialog: null }),
   toasts: [],
   openStudio: () => set({ view: 'studio' }),
   openSettings: (section) => set((s) => ({ view: 'settings', section: section ?? s.section })),

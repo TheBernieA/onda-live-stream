@@ -16,6 +16,15 @@ export interface PlatformInfo {
   hasTitle: boolean;
   /** One line for the "add destination" list. */
   blurb: string;
+  /**
+   * The server address: 'fixed' (Onda knows the platform's secure ingest), 'prefilled' (a
+   * usual one, editable), 'required' (each account has its own: paste it), or 'address' (a
+   * direct link's srt:// or udp:// receiver; no key).
+   */
+  server: 'fixed' | 'prefilled' | 'required' | 'address';
+  defaultServer?: string;
+  /** Where the stream key (and server) are found, for the "Find your key" link. */
+  keyPage?: { label: string; url: string };
 }
 
 export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
@@ -25,6 +34,8 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
     titleLimit: 100,
     hasTitle: true,
     blurb: 'YouTube Live over RTMPS',
+    server: 'fixed',
+    keyPage: { label: 'YouTube Studio › Go live › Stream', url: 'https://studio.youtube.com' },
   },
   twitch: {
     name: 'Twitch',
@@ -32,25 +43,48 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
     titleLimit: 140,
     hasTitle: true,
     blurb: 'Nearest Twitch ingest',
+    server: 'prefilled',
+    defaultServer: 'rtmp://live.twitch.tv/app',
+    keyPage: {
+      label: 'Twitch Creator Dashboard › Settings › Stream',
+      url: 'https://dashboard.twitch.tv/settings/stream',
+    },
   },
   facebook: {
     name: 'Facebook',
     color: '#0866ff',
     hasTitle: true,
     blurb: 'Pages, profiles and groups',
+    server: 'fixed',
+    keyPage: {
+      label: 'Facebook Live Producer › Streaming software',
+      url: 'https://www.facebook.com/live/producer',
+    },
   },
-  kick: { name: 'Kick', color: '#53fc18', hasTitle: true, blurb: 'Kick over RTMPS' },
+  kick: {
+    name: 'Kick',
+    color: '#53fc18',
+    hasTitle: true,
+    blurb: 'Kick over RTMPS',
+    server: 'required',
+    keyPage: {
+      label: 'Kick Creator Dashboard › Settings › Stream URL & Key',
+      url: 'https://dashboard.kick.com',
+    },
+  },
   custom: {
     name: 'Custom RTMP',
     color: '#a1a1aa',
     hasTitle: false,
     blurb: 'Any RTMP(S) server',
+    server: 'required',
   },
   srt: {
     name: 'SRT / UDP',
     color: '#38bdf8',
     hasTitle: false,
     blurb: 'Direct link to a receiver you run',
+    server: 'address',
   },
 };
 
