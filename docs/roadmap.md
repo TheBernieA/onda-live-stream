@@ -4,8 +4,15 @@ Onda = Lampstand's streaming engine + a studio built for creators. Order is a su
 each step should end with `pnpm verify` green and, from step 2, an end-to-end test.
 
 ## 1. The app shell
-- Electron 45 + electron-vite + React 19 + Zustand + Tailwind v4 (Lampstand's stack, so its
-  patterns port directly). Hardened windows, preload API, Zod-validated IPC.
+- ✅ Electron 45 + electron-vite + React 19 + Zustand + Tailwind v4. Hardened window, strict CSP,
+  sandboxed preload (verbs only).
+- ✅ Studio UI: dockable workspace (drag, reorder, collapse, hide, resize, persisted), top bar
+  with the live title (per-platform limits), Go live pre-flight, preview with a draggable logo
+  overlay (9 anchors + free placement), vMix-style mixer (faders, mute/solo, M/A/B buses, trim,
+  pan, sync delay, gate, noise suppression, EQ, compressor, master limiter), Settings with a
+  guide and a feature list driven by `features.ts`.
+- Zod-validated IPC router (port `reference/lampstand/main/ipc/router.ts`) once there is
+  something to call.
 - Settings store (Zod schema, atomic writes), secret store for keys (`safeStorage`).
 - `configureFfmpeg({ dataDir: app.getPath('userData'), shippedDir })` at start-up.
 
@@ -31,7 +38,15 @@ each step should end with `pnpm verify` green and, from step 2, an end-to-end te
 
 ## 5. Creator features
 - Multistream to several platforms at once (the tee already does it), per-destination status.
-- Platform sign-in (YouTube, Twitch) to set title/category and read chat; chat overlay.
+- Platform sign-in (YouTube, Twitch, Facebook, Kick) to set the studio's live title on each
+  (the UI and limits exist: `platforms/platforms.ts`) and read chat into the Chat dock; chat
+  overlay. OAuth in the system browser; tokens in `SecretStore`.
+- Guests ("calls"): a link the guest opens in a browser (WebRTC), their video as a source and
+  their sound as a mixer input, with bus B as their mix-minus return. WhatsApp has no API for
+  other apps to answer its calls; the fallback is capturing the WhatsApp window and its sound.
+- Backgrounds: chroma key (a shader in the compositor) and background removal without a green
+  screen (a segmentation model on the GPU, e.g. MediaPipe selfie segmentation in the scene page).
+- Logo: draw `studio.logo` in the compositor at `logoBox()` (already in picture fractions).
 - Alerts/overlays (follows, subs, donations) as browser sources.
 - Vertical output (9:16) for Shorts/TikTok/Reels alongside 16:9 — a second scene window and
   encode, or a crop of the main scene.
@@ -43,6 +58,22 @@ each step should end with `pnpm verify` green and, from step 2, an end-to-end te
 - electron-builder (mac dmg/zip with hardened runtime and notarisation; Windows nsis),
   `prepareFfmpeg.mjs` before packaging, licence files beside ffmpeg.
 - Auto-update.
+
+## Quality experiments (measure before changing)
+
+The encode settings are sound (CBR, 1 s buffer, 2 s GOP, low-latency presets). These may improve
+picture or sound but change timing or load, so each needs a measurement (`e2e/perf`, glass, a
+slow-uplink run through `scripts/throttle.py`) before it goes in:
+
+- VideoToolbox: `-constant_bit_rate 1` (true CBR on Apple Silicon, macOS 13+) for a steadier
+  upload than the average-bitrate mode.
+- NVENC: `-spatial-aq 1` (detail where the eye looks, same bitrate); `-multipass qres` for better
+  CBR at a small latency cost.
+- x264: `-x264-params nal-hrd=cbr` (strict CBR, what Twitch asks for).
+- Balanced at 720p30 uses 3.5 Mb/s; 4–4.5 Mb/s may look clearly better where uploads allow.
+  Adaptive bitrate already protects weak uploads.
+- Sound: a voice chain on the mic by default (high-pass, gentle compressor, limiter on the stream
+  bus) once the mixer engine is in; the mixer's defaults already describe it.
 
 ## Known gaps carried over from Lampstand
 - NDI input (Lampstand sends NDI; receiving was never built).

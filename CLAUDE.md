@@ -7,10 +7,12 @@ stably on Windows and macOS: GPU-first encoding, ~0.2 s added delay, and it stay
 weak uploads and network drops. Onda reuses that engine and builds a creator-focused app
 around it.
 
-**Status (2026-11-22):** project set up. The engine's modules are ported with their tests
-(`src/engine/`, 82 tests passing); the Electron helpers and the hardware encoder are ported
-(`src/electron/`, `src/renderer/encoder/`); ffmpeg build scripts and binaries are in place. **Not
-built yet:** the Electron app, the session controller, scenes/sources, the UI. Next steps are in
+**Status (2026-11-23):** the engine's modules are ported with their tests (`src/engine/`); the
+Electron helpers and the hardware encoder are ported (`src/electron/`, `src/renderer/encoder/`);
+ffmpeg build scripts and binaries are in place. The **app shell and studio UI** exist (hardened
+window, dockable workspace, live title, logo overlay, mixer, settings with guide and feature list;
+see "The studio" below). **Not built yet:** the session controller (going live), scenes'
+compositor and sources, the sound engine behind the mixer, platform sign-in. Next steps are in
 `docs/roadmap.md`.
 
 Read `docs/engine.md` before touching streaming: it explains every behaviour below and why.
@@ -21,6 +23,8 @@ Read `docs/engine.md` before touching streaming: it explains every behaviour bel
 export PATH="$HOME/.nvm/versions/node/v22.21.0/bin:/opt/homebrew/bin:$PATH"   # Node 22 (.nvmrc)
 pnpm install
 pnpm verify          # typecheck (node + web configs) + lint + unit tests — run before every commit
+env -u ELECTRON_RUN_AS_NODE pnpm dev    # the app with hot reload (electron-vite)
+pnpm build && env -u ELECTRON_RUN_AS_NODE npx electron .   # the built app (out/)
 pnpm test            # vitest, src/**/*.test.ts
 pnpm ffmpeg:prepare  # put the platform's ffmpeg in resources/ffmpeg/<platform>-<arch>/
 pnpm ffmpeg:build:mac  # Onda's own Mac ffmpeg (mbedTLS); needs Xcode CLT + brew nasm pkgconf
@@ -79,7 +83,11 @@ src/engine/ndi/        NDI sender: runtime discovery + worker (koffi, NDI Tools'
 src/electron/          main-process helpers that need Electron: textureRelay, secretStore
                        (safeStorage), atomic (crash-safe JSON writes)
 src/electron/preload/  preload helpers: gpuFrames (shared texture → VideoFrame), listen
+src/electron/main.ts   the app's entry: hardening, the studio window
+src/electron/security/ CSP (prod meta tag / dev header), hardened webPreferences, permission guards
 src/renderer/encoder/  the GPU pipeline's encoder (WebCodecs, in a worker) + the PCM audio tap
+src/renderer/studio/   the studio UI (React 19, Zustand, Tailwind v4, lucide icons) — see "The studio"
+electron.vite.config.ts  builds main, the sandboxed (CommonJS) preload and the studio page
 scripts/               buildFfmpegMac.sh, prepareFfmpeg.mjs, throttle.py (slow-uplink relay for tests)
 resources/ffmpeg/      platform ffmpeg binaries (gitignored) + README
 docs/engine.md         how the engine works, measurements, and why
@@ -88,6 +96,31 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
                        Live console UI, mixer, switcher, NDI controller, hardening, packaging,
                        e2e harnesses) — NOT compiled/linted; see its README.md
 ```
+
+## The studio (`src/renderer/studio/`)
+
+- **Feature status lives in one place**: `features.ts` (`available` / `preview` / `soon`). The
+  Settings › Features page, the guide's legend and every "Soon"/"Preview" badge read from it.
+  When a feature lands, change its status there.
+- **Pure logic in plain modules with tests**, components stay thin: `layout/dockLayout.ts` (move,
+  hide, show, collapse, resize, repair a saved layout), `audio/levels.ts` (fader law, dB),
+  `platforms/platforms.ts` (platforms, title limits, grapheme counting),
+  `overlay/logoPlacement.ts` (anchors, snapping; positions are fractions of the picture).
+- **Stores** (`state/`): one Zustand store per domain (`layout`, `studio`, `mixer`, `prefs`, `ui`).
+  Always select (`useXStore((s) => s.part)`; lint enforces it). Persisted ones go through
+  `lib/persisted.ts`, which Zod-checks what comes back and falls back to defaults. These are
+  per-computer UI preferences in localStorage; stream settings move to main's settings store with
+  the session. Stream keys never go here.
+- **Docks**: `docks/registry.tsx` maps each `DockId` to its title, icon, body, header actions and
+  feature. A new dock = an id in `DOCK_IDS` + `HOME_ZONE`, and a registry entry.
+- **Reusable UI** in `components/` (Button, IconButton, Badge/StatusBadge/FeatureBadge, Switch,
+  Slider, Segmented, Row/TextInput/Select, Popover/MenuItem, EmptyState, PlatformMark,
+  SoonPanel). Tooltips are CSS (`data-tip`). Design tokens are in `styles.css` (`@theme`); the
+  accent is `data-accent` on `<html>`.
+- **Seeing it**: the window throttles animations when it's behind other windows. To screenshot or
+  drive it, launch with `--remote-debugging-port=<port>` and use CDP (`Page.bringToFront`,
+  `Runtime.evaluate`, `Page.captureScreenshot`); this Mac gives no accessibility access for
+  synthetic clicks.
 
 ## Engine modules (`src/engine/`)
 

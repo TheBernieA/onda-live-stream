@@ -1,0 +1,121 @@
+import { ArrowRight, AudioLines, Captions, GripVertical, Image, Radio, Tv } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { Button } from '../components/Button';
+import { StatusBadge } from '../components/Badge';
+import { STATUS_LABEL, type FeatureStatus } from '../features';
+import { useUiStore, type SettingsSection } from '../state/ui';
+import { PageHeader } from './parts';
+
+interface Step {
+  icon: LucideIcon;
+  title: string;
+  body: string;
+  action?: { label: string; to: SettingsSection | 'studio' };
+}
+
+const STEPS: Step[] = [
+  {
+    icon: Radio,
+    title: 'Add where you stream',
+    body: 'YouTube, Twitch, Facebook, Kick, any RTMP server or a direct SRT link. Turn each on or off before you go live; Onda streams to all of them at once.',
+    action: { label: 'Destinations', to: 'destinations' },
+  },
+  {
+    icon: Captions,
+    title: 'Write your live title once',
+    body: 'Type it in the bar at the top of the studio. Onda shows if it’s too long for any platform and sends it to every one you choose.',
+    action: { label: 'Open studio', to: 'studio' },
+  },
+  {
+    icon: Image,
+    title: 'Put your logo on the picture',
+    body: 'In the Logo panel, add a PNG or SVG. Pick a corner, or drag it anywhere on the preview: it snaps to corners and edges.',
+  },
+  {
+    icon: AudioLines,
+    title: 'Set up your sound',
+    body: 'Each input has a fader, mute (M), solo (headphones) and buses: M is the stream, A your headphones, B the guests’ return. The sliders button opens EQ, compressor, gate and noise suppression.',
+  },
+  {
+    icon: Tv,
+    title: 'Pick your quality',
+    body: 'Auto suits most computers. Light keeps older laptops smooth; Quality sends 1080p when your computer and upload can take it.',
+    action: { label: 'Video', to: 'video' },
+  },
+  {
+    icon: GripVertical,
+    title: 'Make the studio yours',
+    body: 'Drag any panel by its header to the left, right or bottom. Drag the edges to resize, double-click a header to collapse it, and use the Panels menu to hide, show or reset.',
+  },
+];
+
+const LEGEND: Record<FeatureStatus, string> = {
+  available: 'Works now.',
+  preview: 'Designed and usable in the studio; it reaches your stream when the engine connects.',
+  soon: 'On the way.',
+};
+
+export function GuideSection() {
+  const openSettings = useUiStore((s) => s.openSettings);
+  const openStudio = useUiStore((s) => s.openStudio);
+  return (
+    <>
+      <div className="relative mb-8 overflow-hidden rounded-3xl border border-line-strong bg-panel p-8">
+        <div className="accent-gradient absolute -top-24 -right-16 size-72 rounded-full opacity-25 blur-3xl" />
+        <div className="relative">
+          <div className="accent-text text-xs font-semibold tracking-widest uppercase">
+            Welcome to Onda
+          </div>
+          <h1 className="mt-2 max-w-lg text-3xl font-semibold tracking-tight">
+            Go live everywhere, look great, stay live.
+          </h1>
+          <p className="mt-3 max-w-lg text-[13px] leading-relaxed text-ink-2">
+            Onda streams from your graphics card with about a fifth of a second of added delay, and
+            keeps going through weak uploads and dropped connections. Here’s how to get set up.
+          </p>
+        </div>
+      </div>
+      <PageHeader title="Getting started" />
+      <ol className="mb-10 grid gap-3 md:grid-cols-2">
+        {STEPS.map((s, i) => (
+          <li key={s.title} className="flex flex-col rounded-2xl border border-line bg-panel p-5">
+            <div className="flex items-center gap-3">
+              <span className="grid size-9 place-items-center rounded-xl bg-raised">
+                <s.icon size={17} />
+              </span>
+              <span className="font-mono text-xs text-ink-3">0{i + 1}</span>
+            </div>
+            <h3 className="mt-3 text-[14px] font-semibold">{s.title}</h3>
+            <p className="mt-1 flex-1 text-[12.5px] leading-relaxed text-ink-3">{s.body}</p>
+            {s.action && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mt-3 self-start"
+                onClick={() => {
+                  const to = s.action?.to;
+                  if (to === 'studio') openStudio();
+                  else if (to) openSettings(to);
+                }}
+              >
+                {s.action.label} <ArrowRight size={13} />
+              </Button>
+            )}
+          </li>
+        ))}
+      </ol>
+      <PageHeader title="What the badges mean" />
+      <ul className="flex flex-col gap-2">
+        {(Object.keys(LEGEND) as FeatureStatus[]).map((st) => (
+          <li key={st} className="flex items-center gap-3 text-[13px] text-ink-2">
+            <span className="w-24">
+              <StatusBadge status={st} />
+            </span>
+            <span className="sr-only">{STATUS_LABEL[st]}:</span>
+            {LEGEND[st]}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

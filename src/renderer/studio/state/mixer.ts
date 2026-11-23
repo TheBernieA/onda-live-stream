@@ -1,0 +1,44 @@
+import { z } from 'zod';
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import {
+  ChannelSchema,
+  MasterSchema,
+  newChannel,
+  type Channel,
+  type Master,
+} from '../audio/mixerModel';
+import { persisted } from '../lib/persisted';
+
+const MixerSchema = z.object({ channels: z.array(ChannelSchema).max(32), master: MasterSchema });
+
+interface MixerState {
+  channels: Channel[];
+  master: Master;
+  /** The channel whose processing panel is open. */
+  editing: string | null;
+  update: (id: string, patch: Partial<Omit<Channel, 'id'>>) => void;
+  updateMaster: (patch: Partial<Master>) => void;
+  edit: (id: string | null) => void;
+}
+
+export const useMixerStore = create<MixerState>()(
+  persist(
+    (set) => ({
+      channels: [
+        newChannel('mic', 'Microphone', 'mic'),
+        newChannel('desktop', 'Desktop audio', 'desktop'),
+      ],
+      master: { volumeDb: 0, muted: false, limiter: { on: true, ceilingDb: -1 } },
+      editing: null,
+      update: (id, patch) =>
+        set((s) => ({ channels: s.channels.map((c) => (c.id === id ? { ...c, ...patch } : c)) })),
+      updateMaster: (patch) => set((s) => ({ master: { ...s.master, ...patch } })),
+      edit: (editing) => set({ editing }),
+    }),
+    persisted<MixerState, typeof MixerSchema>('mixer', MixerSchema, (s) => ({
+      channels: s.channels,
+      master: s.master,
+    })),
+  ),
+);

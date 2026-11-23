@@ -1,11 +1,16 @@
 {
-  "//": "Renderer code (the encoding page and its worker): browser APIs, no Node.",
+  "//": "Renderer code (the studio UI, the encoding page and its worker): browser APIs, no Node.",
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"] },
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "jsx": "react-jsx"
+  },
   "include": [
     "src/renderer",
     "src/electron/preload",
     "src/engine/types.ts",
-    "src/engine/frameClock.ts"
+    "src/engine/frameClock.ts",
+    "src/engine/performance.ts"
   ]
 }

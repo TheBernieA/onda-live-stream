@@ -1,0 +1,143 @@
+import { z } from 'zod';
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { persisted } from '../lib/persisted';
+import { ANCHORS, type LogoPlacement } from '../overlay/logoPlacement';
+import { PLATFORM_IDS, PLATFORMS, type PlatformId } from '../platforms/platforms';
+
+const DestinationSchema = z.object({
+  id: z.string().min(1).max(64),
+  platform: z.enum(PLATFORM_IDS),
+  name: z.string().min(1).max(60),
+  enabled: z.boolean(),
+  /** Use the studio's live title on this platform. */
+  syncTitle: z.boolean(),
+});
+export type Destination = z.infer<typeof DestinationSchema>;
+
+const SceneSchema = z.object({ id: z.string().min(1).max(64), name: z.string().min(1).max(40) });
+export type Scene = z.infer<typeof SceneSchema>;
+
+/** Logo files are kept small: they're saved with the studio and drawn on every frame. */
+export const LOGO_MAX_BYTES = 1_500_000;
+
+const LogoSchema = z.object({
+  /** The image as a data: URL, or null for none yet. */
+  src: z.string().max(2_100_000).startsWith('data:image/').nullable(),
+  name: z.string().max(200),
+  /** Height / width of the image. */
+  aspect: z.number().positive().max(20),
+  visible: z.boolean(),
+  opacity: z.number().min(0.1).max(1),
+  anchor: z.enum(ANCHORS).nullable(),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  size: z.number().min(0.03).max(0.5),
+  margin: z.number().min(0).max(0.1),
+});
+export type Logo = z.infer<typeof LogoSchema>;
+
+const StudioSchema = z.object({
+  title: z.string().max(500),
+  destinations: z.array(DestinationSchema).max(8),
+  scenes: z.array(SceneSchema).min(1).max(50),
+  activeSceneId: z.string(),
+  logo: LogoSchema,
+});
+type Studio = z.infer<typeof StudioSchema>;
+
+interface StudioState extends Studio {
+  setTitle: (title: string) => void;
+  addDestination: (platform: PlatformId) => void;
+  updateDestination: (id: string, patch: Partial<Omit<Destination, 'id'>>) => void;
+  removeDestination: (id: string) => void;
+  addScene: () => void;
+  renameScene: (id: string, name: string) => void;
+  removeScene: (id: string) => void;
+  selectScene: (id: string) => void;
+  setLogo: (patch: Partial<Logo>) => void;
+  placeLogo: (p: LogoPlacement) => void;
+}
+
+const newId = (): string => crypto.randomUUID();
+
+const firstScenes: Scene[] = [
+  { id: newId(), name: 'Main' },
+  { id: newId(), name: 'Starting soon' },
+  { id: newId(), name: 'Be right back' },
+];
+
+export const useStudioStore = create<StudioState>()(
+  persist(
+    (set) => ({
+      title: '',
+      destinations: [],
+      scenes: firstScenes,
+      activeSceneId: firstScenes[0]?.id ?? '',
+      logo: {
+        src: null,
+        name: '',
+        aspect: 1,
+        visible: true,
+        opacity: 1,
+        anchor: 'top-right',
+        x: 0,
+        y: 0,
+        size: 0.1,
+        margin: 0.025,
+      },
+      setTitle: (title) => set({ title }),
+      addDestination: (platform) =>
+        set((s) => {
+          const same = s.destinations.filter((d) => d.platform === platform).length;
+          const base = PLATFORMS[platform].name;
+          const name = same ? `${base} ${same + 1}` : base;
+          return {
+            destinations: [
+              ...s.destinations,
+              {
+                id: newId(),
+                platform,
+                name,
+                enabled: true,
+                syncTitle: PLATFORMS[platform].hasTitle,
+              },
+            ],
+          };
+        }),
+      updateDestination: (id, patch) =>
+        set((s) => ({
+          destinations: s.destinations.map((d) => (d.id === id ? { ...d, ...patch } : d)),
+        })),
+      removeDestination: (id) =>
+        set((s) => ({ destinations: s.destinations.filter((d) => d.id !== id) })),
+      addScene: () =>
+        set((s) => {
+          const scene = { id: newId(), name: `Scene ${s.scenes.length + 1}` };
+          return { scenes: [...s.scenes, scene], activeSceneId: scene.id };
+        }),
+      renameScene: (id, name) =>
+        set((s) => ({
+          scenes: s.scenes.map((x) => (x.id === id ? { ...x, name: name.trim() || x.name } : x)),
+        })),
+      removeScene: (id) =>
+        set((s) => {
+          if (s.scenes.length <= 1) return s;
+          const scenes = s.scenes.filter((x) => x.id !== id);
+          const activeSceneId = s.activeSceneId === id ? (scenes[0]?.id ?? '') : s.activeSceneId;
+          return { scenes, activeSceneId };
+        }),
+      selectScene: (activeSceneId) => set({ activeSceneId }),
+      setLogo: (patch) => set((s) => ({ logo: { ...s.logo, ...patch } })),
+      placeLogo: ({ anchor, x, y, size, margin }) =>
+        set((s) => ({ logo: { ...s.logo, anchor, x, y, size, margin } })),
+    }),
+    persisted<StudioState, typeof StudioSchema>('studio', StudioSchema, (s) => ({
+      title: s.title,
+      destinations: s.destinations,
+      scenes: s.scenes,
+      activeSceneId: s.activeSceneId,
+      logo: s.logo,
+    })),
+  ),
+);

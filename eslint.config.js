@@ -3,9 +3,9 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import security from 'eslint-plugin-security';
 import globals from 'globals';
+import reactHooks from 'eslint-plugin-react-hooks';
 
-// Lampstand's rules (strict type-checked + security), minus its React-specific ones. Add
-// eslint-plugin-react-hooks and the zustand selector rule when the UI arrives.
+// Lampstand's rules (strict type-checked + security), plus React hooks rules for the studio UI.
 export default tseslint.config(
   {
     ignores: [
@@ -49,6 +49,26 @@ export default tseslint.config(
         { selector: "CallExpression[callee.name='eval']", message: 'No eval.' },
       ],
       'no-new-func': 'error',
+    },
+  },
+  {
+    files: ['src/renderer/**/*.tsx', 'src/renderer/**/*.ts'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      // A store hook called without a selector re-renders on every change: always select.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'CallExpression[callee.name=/^use[A-Z].*Store$/][arguments.length=0]',
+          message: 'Select from the store: useXStore((s) => s.part).',
+        },
+        {
+          selector: "MemberExpression[property.name='innerHTML']",
+          message: 'Never use innerHTML.',
+        },
+        { selector: "CallExpression[callee.name='eval']", message: 'No eval.' },
+      ],
     },
   },
   {

@@ -1,0 +1,64 @@
+import { z } from 'zod';
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import {
+  DEFAULT_LAYOUT,
+  hideDock,
+  moveDock,
+  normalizeLayout,
+  resizeZone,
+  showDock,
+  toggleCollapsed,
+  type DockId,
+  type DockLayout,
+  type Zone,
+} from '../layout/dockLayout';
+import { persisted } from '../lib/persisted';
+
+const ids = z.array(z.string().max(40)).max(40);
+const StoredLayoutSchema = z.object({
+  zones: z.object({ left: ids, right: ids, bottom: ids }),
+  hidden: ids,
+  collapsed: ids,
+  sizes: z.object({ left: z.number(), right: z.number(), bottom: z.number() }),
+});
+
+interface LayoutState {
+  layout: DockLayout;
+  /** The dock being dragged (drop targets light up while it is set). */
+  dragging: DockId | null;
+  setDragging: (id: DockId | null) => void;
+  move: (id: DockId, zone: Zone, index: number) => void;
+  hide: (id: DockId) => void;
+  show: (id: DockId) => void;
+  toggleCollapsed: (id: DockId) => void;
+  resize: (zone: Zone, px: number) => void;
+  reset: () => void;
+}
+
+export const useLayoutStore = create<LayoutState>()(
+  persist(
+    (set) => {
+      const apply = (f: (l: DockLayout) => DockLayout): void => {
+        set((s) => ({ layout: f(s.layout) }));
+      };
+      return {
+        layout: DEFAULT_LAYOUT,
+        dragging: null,
+        setDragging: (dragging) => set({ dragging }),
+        move: (id, zone, index) => apply((l) => moveDock(l, id, zone, index)),
+        hide: (id) => apply((l) => hideDock(l, id)),
+        show: (id) => apply((l) => showDock(l, id)),
+        toggleCollapsed: (id) => apply((l) => toggleCollapsed(l, id)),
+        resize: (zone, px) => apply((l) => resizeZone(l, zone, px)),
+        reset: () => set({ layout: DEFAULT_LAYOUT }),
+      };
+    },
+    persisted<LayoutState, typeof StoredLayoutSchema>(
+      'layout',
+      StoredLayoutSchema,
+      (s) => s.layout,
+      (saved) => ({ layout: normalizeLayout(saved) }),
+    ),
+  ),
+);

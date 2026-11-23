@@ -1,0 +1,151 @@
+import {
+  AudioLines,
+  Captions,
+  Clapperboard,
+  Gauge,
+  Image,
+  Keyboard,
+  LayoutDashboard,
+  MessagesSquare,
+  Palette,
+  PhoneCall,
+  Radio,
+  Repeat,
+  ScreenShare,
+  Smartphone,
+  Sparkles,
+  Tv,
+  type LucideIcon,
+} from 'lucide-react';
+
+/**
+ * Every feature Onda has or is building, and how far along it is. The Features page, the guide
+ * and "Soon" badges all read from here, so a feature's status is changed in one place.
+ *
+ * - available: works now.
+ * - preview: designed and usable in the studio; it reaches the stream when the engine connects.
+ * - soon: on the way.
+ */
+export type FeatureStatus = 'available' | 'preview' | 'soon';
+
+export interface Feature {
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  status: FeatureStatus;
+}
+
+export const FEATURES = {
+  workspace: {
+    title: 'Dockable workspace',
+    description:
+      'Drag any panel by its header to the left, right or bottom; reorder, collapse, hide and resize. Your layout is remembered.',
+    icon: LayoutDashboard,
+    status: 'available',
+  },
+  appearance: {
+    title: 'Accent themes',
+    description: 'Pick the colour that runs through the studio.',
+    icon: Palette,
+    status: 'available',
+  },
+  title: {
+    title: 'One live title, every platform',
+    description:
+      'Write your title once in the top bar; Onda checks it against each platform’s limit and applies it everywhere you stream.',
+    icon: Captions,
+    status: 'preview',
+  },
+  logo: {
+    title: 'Logo and watermark',
+    description:
+      'Upload your logo, pin it to any corner or drag it anywhere on the picture, and set its size and opacity.',
+    icon: Image,
+    status: 'preview',
+  },
+  mixer: {
+    title: 'Pro audio mixer',
+    description:
+      'Faders in dB, mute and solo, buses (stream, monitor, guests), trim, pan, sync delay, EQ, compressor, gate, noise suppression and a master limiter.',
+    icon: AudioLines,
+    status: 'preview',
+  },
+  scenes: {
+    title: 'Scenes',
+    description: 'Build scenes for each moment of your show and switch between them.',
+    icon: Clapperboard,
+    status: 'preview',
+  },
+  multistream: {
+    title: 'Multistream',
+    description:
+      'YouTube, Twitch, Facebook, Kick, any RTMP(S) server and direct SRT links at once, each with its own status.',
+    icon: Radio,
+    status: 'preview',
+  },
+  golive: {
+    title: 'Go live and record',
+    description:
+      'GPU-first encoding, about 0.2 s of added delay, adaptive bitrate and automatic reconnects on weak connections.',
+    icon: Tv,
+    status: 'soon',
+  },
+  sources: {
+    title: 'Cameras, screens and media',
+    description: 'Camera, screen and window capture, images, video files, web pages and text.',
+    icon: ScreenShare,
+    status: 'soon',
+  },
+  chat: {
+    title: 'Unified chat',
+    description: 'Comments from every platform in one feed, with replies and a chat overlay.',
+    icon: MessagesSquare,
+    status: 'soon',
+  },
+  guests: {
+    title: 'Guests and calls',
+    description:
+      'Invite a guest with a link: they join from their browser or phone, video and audio, with a clean mix-minus return.',
+    icon: PhoneCall,
+    status: 'soon',
+  },
+  background: {
+    title: 'Green screen and backgrounds',
+    description:
+      'Chroma key for a real green screen, or remove and replace your background without one.',
+    icon: Sparkles,
+    status: 'soon',
+  },
+  health: {
+    title: 'Stream health',
+    description: 'Live bitrate, dropped frames, delay, CPU and connection quality at a glance.',
+    icon: Gauge,
+    status: 'soon',
+  },
+  vertical: {
+    title: 'Vertical output',
+    description: 'A 9:16 stream for Shorts, TikTok and Reels alongside your 16:9 one.',
+    icon: Smartphone,
+    status: 'soon',
+  },
+  replay: {
+    title: 'Replay buffer',
+    description: 'Save the last 30 seconds with one key.',
+    icon: Repeat,
+    status: 'soon',
+  },
+  hotkeys: {
+    title: 'Hotkeys and Stream Deck',
+    description: 'Shortcuts for every action, plus Stream Deck and MIDI controllers.',
+    icon: Keyboard,
+    status: 'soon',
+  },
+} as const satisfies Record<string, Feature>;
+
+export type FeatureId = keyof typeof FEATURES;
+
+export const STATUS_LABEL: Record<FeatureStatus, string> = {
+  available: 'Available',
+  preview: 'Preview',
+  soon: 'Soon',
+};

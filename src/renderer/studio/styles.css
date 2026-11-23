@@ -1,0 +1,158 @@
+@import 'tailwindcss';
+
+/* Design tokens. Dark by design: a studio sits beside the picture, so the chrome stays quiet. */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
+
+  --color-bg: #07070a;
+  --color-panel: #0d0d12;
+  --color-raised: #14141b;
+  --color-hover: #1b1b24;
+  --color-press: #22222d;
+  --color-line: rgb(255 255 255 / 0.065);
+  --color-line-strong: rgb(255 255 255 / 0.12);
+  --color-ink: #f4f4f7;
+  --color-ink-2: #a6a6b4;
+  --color-ink-3: #6c6c7c;
+  --color-live: #ff2d55;
+  --color-ok: #2bd47d;
+  --color-warn: #f6b93b;
+  --color-solo: #facc15;
+
+  --radius-panel: 14px;
+  --shadow-float: 0 18px 50px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
+
+  --animate-pop: pop 140ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  --animate-live: live 1.6s ease-in-out infinite;
+}
+
+/* The accent is chosen in Settings › Appearance (data-accent on <html>). */
+@theme inline {
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+}
+:root {
+  --accent: #7c6cff;
+  --accent-2: #22d3ee;
+}
+:root[data-accent='aurora'] {
+  --accent: #e879f9;
+  --accent-2: #8b5cf6;
+}
+:root[data-accent='ember'] {
+  --accent: #fb923c;
+  --accent-2: #f43f5e;
+}
+:root[data-accent='mint'] {
+  --accent: #34d399;
+  --accent-2: #06b6d4;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@keyframes live {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@utility drag-region {
+  -webkit-app-region: drag;
+}
+@utility no-drag {
+  -webkit-app-region: no-drag;
+}
+@utility accent-gradient {
+  background-image: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+@utility accent-text {
+  background-image: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background-clip: text;
+  color: transparent;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-bg text-ink font-sans text-[13px] antialiased select-none overflow-hidden;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  input,
+  textarea {
+    @apply select-text;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 40%, transparent);
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    border-radius: 99px;
+    background-color: rgb(255 255 255 / 0.1);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(255 255 255 / 0.18);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      transition-duration: 1ms !important;
+    }
+  }
+}
+
+/* Tooltips without JavaScript: any element with data-tip shows it on hover or keyboard focus. */
+[data-tip] {
+  position: relative;
+}
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 8px);
+  z-index: 60;
+  translate: -50% 0;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: #1f1f29;
+  box-shadow: var(--shadow-float);
+  color: var(--color-ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  /* display: none (not just transparent) so hidden tips never make a panel scroll. */
+  display: none;
+}
+[data-tip][data-tip-side='top']::after {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  display: block;
+  animation: tip 120ms 400ms both;
+}
+@keyframes tip {
+  from {
+    opacity: 0;
+  }
+}
