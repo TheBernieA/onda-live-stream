@@ -11,7 +11,9 @@ export function AppearanceSection() {
   const setAccent = usePrefsStore((s) => s.setAccent);
   return (
     <>
-      <PageHeader title="Appearance">The colour that runs through the studio.</PageHeader>
+      <PageHeader title="Appearance">
+        The colour for focus and selection. Live is always red, Preview green, warnings amber.
+      </PageHeader>
       <div role="radiogroup" aria-label="Accent" className="grid grid-cols-4 gap-3">
         {(Object.keys(ACCENTS) as AccentId[]).map((id) => {
           const a = ACCENTS[id];
@@ -23,16 +25,17 @@ export function AppearanceSection() {
               aria-checked={accent === id}
               onClick={() => setAccent(id)}
               className={cn(
-                'overflow-hidden rounded-2xl border text-left transition',
+                'overflow-hidden rounded-xl border text-left transition',
                 accent === id ? 'border-white/40' : 'border-line hover:border-line-strong',
               )}
             >
-              <div
-                className="relative h-20"
-                style={{ background: `linear-gradient(135deg, ${a.from}, ${a.to})` }}
-              >
+              <div className="relative h-20 bg-raised">
+                <span
+                  className="absolute bottom-3 left-3 size-6 rounded-full"
+                  style={{ background: a.color }}
+                />
                 {accent === id && (
-                  <span className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-black/40 backdrop-blur">
+                  <span className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-black/40">
                     <Check size={14} />
                   </span>
                 )}

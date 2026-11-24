@@ -101,15 +101,7 @@ function Slot({ row, active, children }: { row: boolean; active: boolean; childr
 }
 
 function DropBar({ row }: { row: boolean }) {
-  return (
-    <div
-      aria-hidden
-      className={cn(
-        'accent-gradient shrink-0 rounded-full shadow-[0_0_14px_var(--accent)]',
-        row ? 'w-1' : 'h-1',
-      )}
-    />
-  );
+  return <div aria-hidden className={cn('bg-accent shrink-0 rounded-full', row ? 'w-1' : 'h-1')} />;
 }
 
 const EDGE: Record<Zone, string> = {

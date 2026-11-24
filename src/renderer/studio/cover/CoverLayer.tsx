@@ -64,7 +64,7 @@ function Countdown() {
   }, [endsAt]);
   if (endsAt === null) return null;
   return (
-    <div className="mt-[1cqh] rounded-full bg-black/35 px-[2.5cqh] py-[0.8cqh] font-mono text-[4cqh] tabular-nums backdrop-blur-sm">
+    <div className="mt-[1cqh] rounded-full bg-black/35 px-[2.5cqh] py-[0.8cqh] font-mono text-[4cqh] tabular-nums">
       Back in {countdownText(endsAt, now)}
     </div>
   );

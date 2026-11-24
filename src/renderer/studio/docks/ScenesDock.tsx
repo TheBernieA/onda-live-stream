@@ -5,9 +5,7 @@ import { cn } from '../lib/cn';
 import { MAX_SCENES } from '../scenes/sceneModel';
 import { deleteScene } from '../state/deletions';
 import { useStudioStore, type Scene } from '../state/studio';
-
-/** Hues for scene thumbnails until the compositor draws real ones. */
-const TINTS = ['#7c6cff', '#22d3ee', '#f472b6', '#fb923c', '#34d399', '#facc15'];
+import { SceneBackdrop } from '../backgrounds/SceneBackdrop';
 
 export function ScenesDock() {
   const scenes = useStudioStore((s) => s.scenes);
@@ -39,7 +37,6 @@ function SceneCard({ scene, index }: { scene: Scene; index: number }) {
   const select = useStudioStore((s) => s.selectScene);
   const rename = useStudioStore((s) => s.renameScene);
   const [renaming, setRenaming] = useState(false);
-  const tint = TINTS[index % TINTS.length] ?? '#7c6cff';
 
   return (
     <div className="group relative">
@@ -51,23 +48,23 @@ function SceneCard({ scene, index }: { scene: Scene; index: number }) {
         aria-label={scene.name}
         title="Click to select · double-click to rename"
         className={cn(
-          'relative block aspect-video w-full overflow-hidden rounded-xl text-left ring-1 transition duration-150',
-          inEdit
-            ? 'ring-2 ring-accent shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_18%,transparent)]'
-            : live
-              ? 'ring-2 ring-live/85 shadow-[0_0_0_4px_rgb(255_51_88_/_0.14)]'
+          'relative block aspect-video w-full overflow-hidden rounded-lg bg-raised text-left ring-1 transition duration-150',
+          // Tally: red on air, green in Preview (red wins when both).
+          live
+            ? 'ring-2 ring-live'
+            : inEdit
+              ? 'ring-2 ring-preview'
               : 'ring-line hover:ring-line-strong',
         )}
-        style={{
-          background: `radial-gradient(120% 90% at 0% 0%, ${tint}50, transparent 62%), radial-gradient(90% 90% at 100% 100%, ${tint}1f, transparent 60%), #111218`,
-        }}
       >
+        {/* The scene's own background, so scenes are told apart by what they look like. */}
+        <SceneBackdrop sceneId={scene.id} still />
         <span className="absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-black/75 to-transparent" />
-        <span className="absolute top-1.5 left-1.5 grid size-[18px] place-items-center rounded-md bg-black/45 font-mono text-[10px] text-ink-2 backdrop-blur">
+        <span className="absolute top-1.5 left-1.5 grid size-[18px] place-items-center rounded-md bg-black/45 font-mono text-[10px] text-ink-2">
           {index + 1}
         </span>
         <span className="absolute top-1.5 right-1.5 flex gap-1">
-          {inEdit && <Tag className="bg-accent">PREVIEW</Tag>}
+          {inEdit && <Tag className="bg-preview">PREVIEW</Tag>}
           {live && <Tag className="bg-live">LIVE</Tag>}
         </span>
         {!renaming && (
@@ -99,7 +96,7 @@ function SceneCard({ scene, index }: { scene: Scene; index: number }) {
           label="Delete scene"
           size="sm"
           onClick={() => void deleteScene(scene.id)}
-          className="absolute top-1.5 left-7 bg-black/55 text-ink-2 opacity-0 backdrop-blur group-hover:opacity-100 hover:text-live"
+          className="absolute top-1.5 left-7 bg-black/55 text-ink-2 opacity-0 group-hover:opacity-100 hover:text-live"
         />
       )}
     </div>

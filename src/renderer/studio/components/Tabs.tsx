@@ -27,7 +27,7 @@ export function Tabs<T extends string>({ label, value, tabs, onChange }: TabsPro
           {t.label}
           {t.trailing}
           {t.value === value && (
-            <span className="accent-gradient absolute inset-x-2 -bottom-px h-0.5 rounded-full" />
+            <span className="bg-accent absolute inset-x-2 -bottom-px h-0.5 rounded-full" />
           )}
         </button>
       ))}

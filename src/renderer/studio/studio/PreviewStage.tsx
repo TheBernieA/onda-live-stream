@@ -92,7 +92,7 @@ function EditLive({ guides }: { guides: boolean }) {
     <div className="flex min-h-0 flex-1 flex-col px-3 pb-3">
       <div className="grid h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3">
         <div className="truncate text-center text-[12px] font-semibold">
-          <span className="mr-1.5 text-accent">PREVIEW</span>
+          <span className="mr-1.5 text-preview">PREVIEW</span>
           <span className="text-ink-2">{edit?.name}</span>
         </div>
         <div className="flex items-center gap-1">
@@ -259,7 +259,15 @@ function Stage({
     <div
       ref={stage}
       onPointerDown={() => select(null)}
-      className="relative aspect-video overflow-hidden rounded-lg bg-black shadow-[0_30px_80px_-30px_rgb(0_0_0_/_0.9)] ring-1 ring-white/[0.06]"
+      // Tally, as on a multiview: green around Preview, red around Live (studio mode).
+      className={cn(
+        'relative aspect-video overflow-hidden rounded-md bg-black shadow-[0_24px_60px_-28px_rgb(0_0_0/0.9)]',
+        stageKey === 'edit'
+          ? 'ring-2 ring-preview/70'
+          : stageKey === 'live'
+            ? 'ring-2 ring-live/70'
+            : 'ring-1 ring-white/[0.08]',
+      )}
       style={{ width: 'min(100cqw, calc(100cqh * 16 / 9))' }}
     >
       <Picture

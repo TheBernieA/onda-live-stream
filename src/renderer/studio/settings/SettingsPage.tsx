@@ -6,7 +6,7 @@ import {
   Palette,
   Puzzle,
   Radio,
-  Sparkles,
+  ListChecks,
   Tv,
   Volume2,
   Webcam,
@@ -29,7 +29,7 @@ import { SectionLabel } from '../components/SectionLabel';
 const SECTIONS: Record<SettingsSection, { label: string; icon: LucideIcon; Page: ComponentType }> =
   {
     guide: { label: 'Guide', icon: BookOpen, Page: GuideSection },
-    features: { label: 'Features', icon: Sparkles, Page: FeaturesSection },
+    features: { label: 'Features', icon: ListChecks, Page: FeaturesSection },
     destinations: { label: 'Destinations', icon: Radio, Page: DestinationsSection },
     output: { label: 'Output', icon: Tv, Page: OutputSection },
     audio: { label: 'Audio', icon: Volume2, Page: AudioSection },

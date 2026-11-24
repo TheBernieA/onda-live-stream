@@ -65,7 +65,7 @@ export function StatusBar() {
         </Item>
       )}
       {studioMode && (
-        <span className="ml-2 rounded-md bg-accent/12 px-2 py-0.5 text-[11px] font-medium text-accent">
+        <span className="ml-2 rounded-md bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-ink-2">
           Studio mode
         </span>
       )}

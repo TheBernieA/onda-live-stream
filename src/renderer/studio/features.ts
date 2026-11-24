@@ -20,7 +20,7 @@ import {
   ScreenShare,
   SlidersHorizontal,
   Smartphone,
-  Sparkles,
+  Wallpaper,
   Sticker,
   Tv,
   Type,
@@ -194,7 +194,7 @@ export const FEATURES = {
     title: 'Green screen and backgrounds',
     description:
       'Scene backgrounds (six of Onda’s, or your own pictures and videos), and for each camera: blur, remove (only you, over the scene background) or a green or blue screen keyed out, with similarity, smoothness and spill controls. Person detection runs on this computer’s GPU.',
-    icon: Sparkles,
+    icon: Wallpaper,
     status: 'available',
   },
   health: {

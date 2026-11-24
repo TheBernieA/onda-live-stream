@@ -160,7 +160,7 @@ function Fields({ fields, set }: { fields: Fields; set: (patch: Partial<Fields>)
                 fields.accent === c
                   ? 'ring-2 ring-white'
                   : 'ring-1 ring-white/15 hover:ring-white/40',
-                !c && 'accent-gradient',
+                !c && 'bg-accent',
               )}
               style={c ? { background: c } : undefined}
             />

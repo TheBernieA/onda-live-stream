@@ -5,19 +5,22 @@ import { cn } from '../lib/cn';
 type Variant = 'primary' | 'secondary' | 'ghost' | 'live' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
 
+/**
+ * Solid, quiet buttons. Primary is off-white (the one main action on a surface); live is the
+ * on-air red (going live, sending live), flat with a fine top highlight; no glows or gradients.
+ */
 const VARIANTS: Record<Variant, string> = {
-  primary:
-    'accent-gradient text-white shadow-[inset_0_1px_0_rgb(255_255_255_/_0.28),0_8px_22px_-10px_var(--accent)] hover:brightness-110 active:brightness-95',
+  primary: 'bg-ink text-bg hover:bg-white active:bg-ink-2',
   secondary:
-    'bg-white/[0.04] text-ink border border-line shadow-(--edge) hover:bg-white/[0.075] hover:border-line-strong',
+    'bg-white/[0.05] text-ink border border-line hover:bg-white/[0.08] hover:border-line-strong',
   ghost: 'text-ink-2 hover:text-ink hover:bg-hover',
-  live: 'bg-linear-to-b from-[#ff5470] to-[#e3214a] text-white shadow-[inset_0_1px_0_rgb(255_255_255_/_0.3),0_8px_24px_-10px_var(--color-live)] hover:brightness-110 active:brightness-95',
+  live: 'bg-live text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.16)] hover:bg-[#ec5a5f] active:bg-[#d23f44]',
   danger: 'text-live hover:bg-live/10',
 };
 const SIZES: Record<Size, string> = {
-  sm: 'h-7 px-2.5 gap-1.5 text-xs rounded-lg',
-  md: 'h-8 px-3 gap-2 text-[13px] rounded-[10px]',
-  lg: 'h-10 px-4 gap-2 text-sm rounded-xl',
+  sm: 'h-7 px-2.5 gap-1.5 text-xs rounded-md',
+  md: 'h-8 px-3 gap-2 text-[13px] rounded-lg',
+  lg: 'h-10 px-4 gap-2 text-sm rounded-lg',
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

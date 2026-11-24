@@ -9,7 +9,16 @@ import type { SceneBackground } from './sceneBackground';
  * (videos loop, silent). `fallback` shows for none, or while a file isn't known yet. Scenes and
  * the cover both draw their pictures with it.
  */
-export function BackgroundView({ bg, fallback }: { bg: SceneBackground; fallback: ReactNode }) {
+export function BackgroundView({
+  bg,
+  fallback,
+  still = false,
+}: {
+  bg: SceneBackground;
+  fallback: ReactNode;
+  /** A thumbnail: a video shows one frame instead of playing. */
+  still?: boolean;
+}) {
   const items = useMediaItems();
   const item = bg.kind === 'media' ? items.find((m) => m.id === bg.mediaId) : undefined;
 
@@ -21,7 +30,11 @@ export function BackgroundView({ bg, fallback }: { bg: SceneBackground; fallback
   if (bg.kind === 'media' && item) {
     const src = mediaUrl(item.id);
     return item.kind === 'video' ? (
-      <video src={src} autoPlay loop muted playsInline className={cover} />
+      still ? (
+        <video src={`${src}#t=1`} preload="metadata" muted className={cover} />
+      ) : (
+        <video src={src} autoPlay loop muted playsInline className={cover} />
+      )
     ) : (
       <img src={src} alt="" draggable={false} className={cover} />
     );

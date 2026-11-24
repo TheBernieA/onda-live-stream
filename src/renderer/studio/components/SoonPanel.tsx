@@ -13,7 +13,6 @@ export function SoonPanel({ feature, children }: { feature: FeatureId; children?
     <div className="flex h-full flex-col gap-3 p-3">
       <div className="flex shrink-0 items-start gap-3 px-0.5">
         <span className="relative grid size-8 shrink-0 place-items-center rounded-[10px] border border-line-strong bg-raised shadow-(--edge)">
-          <span className="accent-gradient absolute inset-0 rounded-[10px] opacity-[0.14]" />
           <Icon size={15} className="relative text-ink" />
         </span>
         <p className="line-clamp-3 text-[11.5px] leading-relaxed text-ink-3">{f.description}</p>

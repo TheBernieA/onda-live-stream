@@ -1,9 +1,9 @@
-import { CircleExclamationPoint, Info, Sparkles, X } from 'lucide-react';
+import { CircleExclamationPoint, Clock, Info, X } from 'lucide-react';
 import { useUiStore, type Toast } from '../state/ui';
 
 const ICON: Record<Toast['tone'], typeof Info> = {
   info: Info,
-  soon: Sparkles,
+  soon: Clock,
   error: CircleExclamationPoint,
 };
 
@@ -20,7 +20,7 @@ export function Toasts() {
         return (
           <div
             key={t.id}
-            className="animate-pop pointer-events-auto flex items-start gap-3 rounded-2xl border border-line-strong bg-[#15151d]/95 p-3.5 shadow-(--shadow-float) backdrop-blur-xl"
+            className="animate-pop pointer-events-auto flex items-start gap-3 rounded-2xl border border-line-strong bg-overlay p-3.5 shadow-(--shadow-float)"
           >
             <Icon
               size={17}

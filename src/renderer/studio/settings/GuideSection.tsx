@@ -87,11 +87,9 @@ export function GuideSection() {
   return (
     <>
       <div className="relative mb-8 overflow-hidden rounded-3xl border border-line-strong bg-panel p-8">
-        <div className="accent-gradient absolute -top-24 -right-16 size-72 rounded-full opacity-25 blur-3xl" />
+        <div className="bg-accent absolute -top-24 -right-16 size-72 rounded-full opacity-25 blur-3xl" />
         <div className="relative">
-          <div className="accent-text text-xs font-semibold tracking-widest uppercase">
-            Welcome to Onda
-          </div>
+          <div className="text-xs font-medium text-ink-3">Welcome to Onda</div>
           <h1 className="mt-2 max-w-lg text-3xl font-semibold tracking-tight">
             Go live everywhere, look great, stay live.
           </h1>

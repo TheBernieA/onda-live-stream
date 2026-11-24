@@ -142,9 +142,7 @@ function StageItem({
         <span
           className={cn(
             'pointer-events-none absolute -inset-px rounded-[3px] border transition',
-            selected
-              ? 'border-accent shadow-[0_0_0_1px_var(--accent)]'
-              : 'border-transparent hover:border-white/40',
+            selected ? 'border-accent' : 'border-transparent hover:border-white/40',
           )}
         />
       )}
@@ -294,7 +292,7 @@ function ItemToolbar({
       ref={bar}
       popover="manual"
       onPointerDown={(e) => e.stopPropagation()}
-      className={`${TOP_LAYER} flex cursor-default items-center gap-0.5 overflow-visible rounded-lg border border-line-strong bg-[#15161c]/95 p-0.5 text-ink shadow-(--shadow-float) backdrop-blur`}
+      className={`${TOP_LAYER} flex cursor-default items-center gap-0.5 overflow-visible rounded-lg border border-line-strong bg-overlay p-0.5 text-ink shadow-(--shadow-float)`}
     >
       <div
         className="grid grid-cols-3 gap-px rounded-md p-0.5"

@@ -76,7 +76,7 @@ export function usePlacementDrag<P extends LogoPlacement>(
 export function AnchorBadge({ placement }: { placement: LogoPlacement | null }) {
   if (!placement?.anchor) return null;
   return (
-    <span className="accent-gradient pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-white">
+    <span className="bg-accent pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-(--accent-ink)">
       {placement.anchor.replace('-', ' ')}
     </span>
   );

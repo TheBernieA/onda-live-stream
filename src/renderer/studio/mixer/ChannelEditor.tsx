@@ -23,7 +23,7 @@ function Section({
   return (
     <section className="surface-raised rounded-xl px-3.5 py-3">
       <div className="mb-2.5 flex items-center justify-between">
-        <h3 className="text-[11px] font-semibold tracking-wider text-ink-2 uppercase">{title}</h3>
+        <h3 className="text-[12px] font-medium text-ink-2">{title}</h3>
         {onToggle && <Switch size="sm" checked={on ?? false} label={title} onChange={onToggle} />}
       </div>
       {children && (

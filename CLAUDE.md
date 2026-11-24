@@ -201,10 +201,14 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   over a stereo meter, mute, solo, buses); processing opens in a popup (`ChannelEditor`).
 - **Docks registry**: `docks/registry.tsx` maps each `DockId` to its title, icon, body, header actions and
   feature. A new dock = an id in `DOCK_IDS` + `HOME_ZONE`, and a registry entry.
-- **Look**: four surface levels (`bg` canvas, `panel`, `raised`, `overlay`), hairline borders and a
-  light top edge (`--edge`) instead of shadows; `surface` (panels) and `surface-raised` (cards)
-  utilities in `styles.css`; off-white text; a faint accent glow and grain on the canvas. No
-  continuous animations (they repaint every frame on machines that are also encoding).
+- **Look ("studio-grade")**: neutral graphite surfaces (`bg`, `panel`, `raised`, `overlay`), hairline
+  borders, the faint `--edge`; colour means state, like broadcast gear: `live` red (on air, Go
+  live, recording), `preview` green (Preview tally), `warn` amber (Covered), one solid `accent`
+  for focus/selection (Appearance: blue, graphite, violet, amber; `--accent-ink` for text on it).
+  Tally outlines on the Preview (green) and Live (red) pictures and scene cards. No gradients,
+  glows, glass/blur or sparkles; primary buttons are off-white, `live` buttons flat red; corners
+  are tight (theme radii 4–12 px); the system font (SF Pro / Segoe UI) with SF Mono for numbers;
+  uppercase only on tallies. No continuous animations except the LIVE dot.
 - **Shell**: `shell/TopBar` (brand; `ChannelsStrip` from `shell/ChannelsBar.tsx`: a summary
   button whose channels slide out to the right, each with on/off, viewers and likes, open state in
   the layout store; the live title as a compact chip whose popover holds the input; OFFLINE/LIVE

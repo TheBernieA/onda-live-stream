@@ -10,11 +10,12 @@ import {
 import { CAMERA_QUALITIES } from '../lib/cameraPool';
 import { persisted } from '../lib/persisted';
 
+/** Solid accents for focus and selection (state colours stay fixed: red, green, amber). */
 export const ACCENTS = {
-  wave: { name: 'Wave', from: '#7c6cff', to: '#22d3ee' },
-  aurora: { name: 'Aurora', from: '#e879f9', to: '#8b5cf6' },
-  ember: { name: 'Ember', from: '#fb923c', to: '#f43f5e' },
-  mint: { name: 'Mint', from: '#34d399', to: '#06b6d4' },
+  blue: { name: 'Signal blue', color: '#4c8dff' },
+  graphite: { name: 'Graphite', color: '#c9c9cf' },
+  violet: { name: 'Violet', color: '#8e7cf0' },
+  amber: { name: 'Amber', color: '#e8a23a' },
 } as const;
 export type AccentId = keyof typeof ACCENTS;
 const ACCENT_IDS = Object.keys(ACCENTS) as [AccentId, ...AccentId[]];
@@ -68,7 +69,7 @@ const defaults = StreamSettingsSchema.parse({});
 export const usePrefsStore = create<PrefsState>()(
   persist(
     (set) => ({
-      accent: 'wave',
+      accent: 'blue',
       performance: defaults.performance,
       outputMode: defaults.outputMode,
       quality: defaults.quality,

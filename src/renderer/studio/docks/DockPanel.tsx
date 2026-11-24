@@ -1,8 +1,6 @@
 import type { DragEvent } from 'react';
 import { ChevronDown, GripVertical, X } from 'lucide-react';
 import { IconButton } from '../components/Button';
-import { FeatureBadge } from '../components/Badge';
-import { FEATURES } from '../features';
 import type { DockId } from '../layout/dockLayout';
 import { cn } from '../lib/cn';
 import { useLayoutStore } from '../state/layout';
@@ -85,10 +83,6 @@ export function DockPanel({ id, row, strip = false, onDragOver }: DockPanelProps
         />
         <Icon size={15} className="-ml-1 text-ink-2" />
         <h2 className="truncate text-[12.5px] font-semibold tracking-tight">{dock.title}</h2>
-        {/* Only a panel that can't be used yet says so; "preview" panels work in the studio. */}
-        {dock.feature && FEATURES[dock.feature].status === 'soon' && (
-          <FeatureBadge id={dock.feature} />
-        )}
         <div className="ml-auto flex items-center gap-0.5">
           {Actions && !collapsed && <Actions />}
           {/* Collapse and hide appear on hover, leaving the title room in narrow panels. */}

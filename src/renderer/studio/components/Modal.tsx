@@ -45,7 +45,7 @@ export function Modal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`animate-pop m-auto max-h-[86vh] max-w-[calc(100vw-48px)] ${width} overflow-hidden rounded-3xl border outline-none border-line-strong bg-[#111118] p-0 text-ink shadow-(--shadow-float) backdrop:bg-black/60 backdrop:backdrop-blur-sm`}
+      className={`animate-pop m-auto max-h-[86vh] max-w-[calc(100vw-48px)] ${width} overflow-hidden rounded-3xl border outline-none border-line-strong bg-panel p-0 text-ink shadow-(--shadow-float) backdrop:bg-black/70`}
     >
       <div className="flex max-h-[86vh] flex-col">
         <header className="flex items-start gap-3 px-6 pt-5 pb-4">

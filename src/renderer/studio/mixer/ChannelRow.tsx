@@ -63,7 +63,7 @@ export function ChannelRow({ ch }: { ch: Channel }) {
               className={cn(
                 'h-[18px] rounded-[5px] px-1.5 font-mono text-[9px] font-bold transition',
                 ch[f.key].on
-                  ? 'bg-accent/20 text-accent'
+                  ? 'bg-white/[0.14] text-ink'
                   : 'bg-white/[0.04] text-ink-3 hover:text-ink-2',
               )}
             >
@@ -130,7 +130,7 @@ export function MasterRow() {
   return (
     <div className="@container relative flex flex-col gap-1.5 overflow-hidden rounded-xl border border-line-strong bg-linear-to-r from-accent/[0.09] to-transparent px-2.5 py-2 shadow-(--edge)">
       <div className="flex items-center gap-2">
-        <span className="text-[11px] font-bold tracking-[0.12em]">MASTER</span>
+        <span className="text-[12.5px] font-semibold">Master</span>
         <span
           className={cn(
             'shrink-0 font-mono text-[11px] whitespace-nowrap tabular-nums',
@@ -151,7 +151,7 @@ export function MasterRow() {
           onClick={() => updateMaster({ limiter: { ...master.limiter, on: !master.limiter.on } })}
           className={cn(
             'h-[18px] rounded-[5px] px-1.5 font-mono text-[9px] font-bold transition',
-            master.limiter.on ? 'bg-accent/20 text-accent' : 'bg-white/[0.04] text-ink-3',
+            master.limiter.on ? 'bg-white/[0.14] text-ink' : 'bg-white/[0.04] text-ink-3',
           )}
         >
           LIMIT {master.limiter.ceilingDb} dB
@@ -192,9 +192,10 @@ function Toggle({
   children: ReactNode;
 }) {
   const active = {
-    live: 'bg-live text-white shadow-[0_0_12px_-3px_var(--color-live)]',
-    solo: 'bg-solo text-black shadow-[0_0_12px_-3px_var(--color-solo)]',
-    accent: 'bg-accent/90 text-white',
+    live: 'bg-live text-white',
+    solo: 'bg-solo text-black',
+    // A lit key, like hardware: white when on, dark when off.
+    accent: 'bg-ink/90 text-bg',
   }[tone];
   return (
     <button

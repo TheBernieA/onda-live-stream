@@ -21,7 +21,7 @@ export function Switch({ checked, onChange, label, disabled, size = 'md' }: Swit
       className={cn(
         'no-drag relative inline-flex shrink-0 items-center rounded-full transition duration-200 disabled:opacity-40',
         sm ? 'h-4 w-7' : 'h-5 w-9',
-        checked ? 'accent-gradient' : 'bg-white/10 hover:bg-white/15',
+        checked ? 'bg-accent' : 'bg-white/10 hover:bg-white/15',
       )}
     >
       <span

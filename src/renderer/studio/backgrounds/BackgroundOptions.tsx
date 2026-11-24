@@ -50,7 +50,7 @@ function SendLive() {
   const { studioMode, ahead, send: takeLive } = useSendLive();
   if (!studioMode) return null;
   return (
-    <div className="sticky bottom-0 flex items-center gap-2 border-t border-line bg-[#121219] px-3 py-2.5">
+    <div className="sticky bottom-0 flex items-center gap-2 border-t border-line bg-overlay px-3 py-2.5">
       <span className="flex-1 text-[11.5px] text-ink-3">
         {ahead ? 'Changes are in Preview, not live yet.' : 'Live shows what’s in Preview.'}
       </span>

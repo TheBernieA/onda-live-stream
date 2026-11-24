@@ -138,7 +138,6 @@ function Details({ kind, onClose }: { kind: SourceKind | undefined; onClose: () 
     return (
       <div className="surface-raised flex flex-col items-center justify-center rounded-2xl p-6 text-center">
         <span className="relative mb-4 grid size-14 place-items-center rounded-2xl border border-line-strong bg-raised">
-          <span className="accent-gradient absolute inset-0 rounded-2xl opacity-20 blur-md" />
           <Layers size={24} className="relative" />
         </span>
         <div className="text-[15px] font-semibold">Build your scenes from sources</div>
@@ -152,7 +151,6 @@ function Details({ kind, onClose }: { kind: SourceKind | undefined; onClose: () 
     <div className="surface-raised flex flex-col rounded-2xl p-5">
       <div className="flex items-start justify-between">
         <span className="relative grid size-12 place-items-center rounded-2xl border border-line-strong bg-raised">
-          <span className="accent-gradient absolute inset-0 rounded-2xl opacity-20" />
           <kind.icon size={22} className="relative" />
         </span>
         {kind.opens ? <Badge tone="ok">Available</Badge> : <Badge>Soon</Badge>}

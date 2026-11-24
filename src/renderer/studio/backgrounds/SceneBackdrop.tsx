@@ -4,17 +4,21 @@ import { BackgroundView } from './BackgroundView';
 import { NO_BACKGROUND } from './sceneBackground';
 
 /** What fills a scene behind its items: the chosen background, or Onda's canvas. */
-export function SceneBackdrop({ sceneId, live = false }: { sceneId: string; live?: boolean }) {
+export function SceneBackdrop({
+  sceneId,
+  live = false,
+  still = false,
+}: {
+  sceneId: string;
+  live?: boolean;
+  /** A thumbnail (scene cards): videos show a still. */
+  still?: boolean;
+}) {
   const bg = useStudioStore((s) => stageContent(s, sceneId, live).background ?? NO_BACKGROUND);
-  return <BackgroundView bg={bg} fallback={<OndaCanvas />} />;
+  return <BackgroundView bg={bg} fallback={<OndaCanvas />} still={still} />;
 }
 
-/** No background chosen: a faint accent glow and a guide grid. */
+/** No background chosen: plain dark graphite (the stream shows it as it is). */
 function OndaCanvas() {
-  return (
-    <>
-      <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_20%_10%,color-mix(in_oklab,var(--accent)_22%,transparent),transparent_60%),radial-gradient(70%_60%_at_90%_100%,color-mix(in_oklab,var(--accent-2)_16%,transparent),transparent_60%)]" />
-      <div className="absolute inset-0 bg-[linear-gradient(rgb(255_255_255_/_0.025)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255_/_0.025)_1px,transparent_1px)] bg-size-[6.25%_11.11%]" />
-    </>
-  );
+  return <div className="absolute inset-0 bg-[#141416]" />;
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowRight, Image, Sparkles } from 'lucide-react';
+import { ArrowRight, Image, Wallpaper } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Popover } from '../components/Popover';
 import { cn } from '../lib/cn';
@@ -34,7 +34,7 @@ export function QuickLooks() {
       >
         <LogoControls />
       </Quick>
-      <Quick icon={Sparkles} label="Background" on={background}>
+      <Quick icon={Wallpaper} label="Background" on={background}>
         <BackgroundOptions />
       </Quick>
     </>

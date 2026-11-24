@@ -16,9 +16,7 @@ export function FeaturesSection() {
       </PageHeader>
       {ORDER.map((status) => (
         <section key={status} className="mb-8">
-          <h2 className="mb-3 text-[11px] font-semibold tracking-wider text-ink-3 uppercase">
-            {STATUS_LABEL[status]}
-          </h2>
+          <h2 className="mb-3 text-[12px] font-medium text-ink-3">{STATUS_LABEL[status]}</h2>
           <ul className="grid gap-3 md:grid-cols-2">
             {ALL.filter((f) => f.status === status).map((f) => (
               <li key={f.title} className="flex gap-3.5 rounded-2xl surface p-4">

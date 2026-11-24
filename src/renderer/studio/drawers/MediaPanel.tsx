@@ -125,7 +125,7 @@ function MediaCard({ m }: { m: MediaItem }) {
     <li className="group surface-raised overflow-hidden rounded-xl">
       <div className="relative aspect-video bg-black/40">
         <MediaThumb m={m} />
-        <span className="absolute top-1 left-1 rounded-[5px] bg-black/60 px-1 py-px text-[9.5px] font-semibold tracking-wide text-ink-2 uppercase backdrop-blur">
+        <span className="absolute top-1 left-1 rounded-[5px] bg-black/60 px-1 py-px text-[9.5px] font-semibold tracking-wide text-ink-2 uppercase">
           {m.kind === 'image' ? 'picture' : m.kind}
         </span>
         <div className="absolute inset-0 flex items-center justify-center gap-1.5 bg-black/55 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
@@ -155,13 +155,11 @@ function MediaCard({ m }: { m: MediaItem }) {
           aria-label={`Remove ${m.name}`}
           data-tip="Remove from media"
           onClick={() => void removeMediaFile(m.id)}
-          className="absolute top-1 right-1 grid size-6 place-items-center rounded-md bg-black/60 text-ink-2 opacity-0 backdrop-blur transition group-hover:opacity-100 hover:text-live"
+          className="absolute top-1 right-1 grid size-6 place-items-center rounded-md bg-black/60 text-ink-2 opacity-0 transition group-hover:opacity-100 hover:text-live"
         >
           <Trash size={12} />
         </button>
-        {playing && (
-          <span className="absolute right-1 bottom-1 size-2 rounded-full bg-ok shadow-[0_0_8px_var(--color-ok)]" />
-        )}
+        {playing && <span className="absolute right-1 bottom-1 size-2 rounded-full bg-ok" />}
       </div>
       <div className="px-2 py-1.5">
         <div className="truncate text-[11.5px] font-medium" title={m.name}>

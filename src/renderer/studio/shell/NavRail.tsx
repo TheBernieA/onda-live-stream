@@ -118,7 +118,7 @@ export function RailItem({
       )}
     >
       {active && !subtle && (
-        <span className="accent-gradient absolute top-2.5 -left-2 h-5 w-[3px] rounded-full" />
+        <span className="bg-accent absolute top-2.5 -left-2 h-5 w-[3px] rounded-full" />
       )}
       <Icon size={18} strokeWidth={1.9} />
       {children}

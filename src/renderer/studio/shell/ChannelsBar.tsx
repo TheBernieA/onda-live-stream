@@ -95,7 +95,7 @@ const DOT = {
   off: 'bg-ink-3',
   on: 'bg-ok/60',
   connecting: 'bg-warn',
-  ok: 'bg-ok shadow-[0_0_6px_var(--color-ok)]',
+  ok: 'bg-ok',
   failed: 'bg-live',
 } as const;
 

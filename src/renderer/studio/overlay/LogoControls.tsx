@@ -137,7 +137,7 @@ export function LogoControls() {
                   className={cn(
                     'size-2 rounded-[3px] transition',
                     logo.anchor === a
-                      ? 'accent-gradient scale-125'
+                      ? 'bg-accent scale-125'
                       : 'bg-white/15 group-hover:bg-white/35',
                   )}
                 />

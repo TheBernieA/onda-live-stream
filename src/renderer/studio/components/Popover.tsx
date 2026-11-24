@@ -46,7 +46,7 @@ export function Popover({
           popover="manual"
           role="dialog"
           className={cn(
-            `animate-pop ${TOP_LAYER} overflow-auto rounded-2xl border border-line-strong bg-[#121219]/95 p-1.5 text-ink shadow-(--shadow-float) backdrop-blur-xl`,
+            `animate-pop ${TOP_LAYER} overflow-auto rounded-2xl border border-line-strong bg-overlay p-1.5 text-ink shadow-(--shadow-float)`,
             className,
           )}
         >
@@ -97,9 +97,5 @@ export function MenuItem({
 }
 
 export function MenuLabel({ children }: { children: ReactNode }) {
-  return (
-    <div className="px-2.5 pt-2 pb-1 text-[10.5px] font-semibold tracking-wider text-ink-3 uppercase">
-      {children}
-    </div>
-  );
+  return <div className="px-2.5 pt-2 pb-1 text-[11.5px] font-medium text-ink-3">{children}</div>;
 }

@@ -96,7 +96,7 @@ function Tile({
       >
         {children}
         {on && (
-          <span className="accent-gradient absolute top-1 right-1 grid size-4 place-items-center rounded-full text-white">
+          <span className="bg-accent absolute top-1 right-1 grid size-4 place-items-center rounded-full text-(--accent-ink)">
             <Check size={10} strokeWidth={3} />
           </span>
         )}

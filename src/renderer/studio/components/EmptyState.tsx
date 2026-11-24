@@ -16,7 +16,6 @@ export function EmptyState({
   return (
     <div className="flex h-full min-h-32 flex-col items-center justify-center px-6 py-6 text-center">
       <div className="relative mb-3">
-        <div className="accent-gradient absolute inset-0 rounded-2xl opacity-30 blur-xl" />
         <div className="relative grid size-11 place-items-center rounded-2xl border border-line-strong bg-raised">
           <Icon size={20} className="text-ink" />
         </div>
