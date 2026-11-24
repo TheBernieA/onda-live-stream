@@ -109,8 +109,8 @@ export function ChannelRow({ ch }: { ch: Channel }) {
             <Toggle
               key={b}
               on={ch.buses[b]}
-              tone="accent"
-              label={`${BUS_INFO[b].name}: ${BUS_INFO[b].hint}`}
+              tone="bus"
+              label={`${BUS_INFO[b].name} (${ch.buses[b] ? 'on' : 'off'}): ${BUS_INFO[b].hint}`}
               onClick={() => update(ch.id, { buses: { ...ch.buses, [b]: !ch.buses[b] } })}
               small
             >
@@ -185,7 +185,8 @@ function Toggle({
   children,
 }: {
   on: boolean;
-  tone: 'live' | 'solo' | 'accent';
+  /** 'bus': a routing key with an LED, green when sending, red when not. */
+  tone: 'live' | 'solo' | 'bus';
   label: string;
   onClick: () => void;
   small?: boolean;
@@ -194,8 +195,7 @@ function Toggle({
   const active = {
     live: 'bg-live text-white',
     solo: 'bg-solo text-black',
-    // A lit key, like hardware: white when on, dark when off.
-    accent: 'bg-ink/90 text-bg',
+    bus: 'bg-ok/20 text-ok ring-1 ring-ok/45 ring-inset',
   }[tone];
   return (
     <button
@@ -206,11 +206,21 @@ function Toggle({
       data-tip-side="top"
       onClick={onClick}
       className={cn(
-        'grid shrink-0 place-items-center rounded-md font-bold transition',
-        small ? 'h-6 w-5 text-[9.5px]' : 'size-6',
+        'relative grid shrink-0 place-items-center rounded-md font-bold transition',
+        small ? 'h-6 w-6 pt-0.5 text-[9.5px]' : 'size-6',
         on ? active : 'bg-white/[0.05] text-ink-3 hover:bg-white/10 hover:text-ink',
       )}
     >
+      {tone === 'bus' && (
+        // The LED: green while this input goes to the bus, red while it doesn't.
+        <span
+          aria-hidden
+          className={cn(
+            'absolute top-[3px] left-1/2 size-[3px] -translate-x-1/2 rounded-full',
+            on ? 'bg-ok' : 'bg-live',
+          )}
+        />
+      )}
       {children}
     </button>
   );

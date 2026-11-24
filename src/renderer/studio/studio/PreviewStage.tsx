@@ -110,13 +110,15 @@ function EditLive({ guides }: { guides: boolean }) {
             )}
           >
             <ArrowRight size={17} />
-            {ahead && (
-              <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-[9.5px] font-medium whitespace-nowrap text-live">
-                Changes not live yet
-              </span>
-            )}
           </button>
           <TransitionMenu />
+          {/* In the header row, beside the controls: never over the pictures. */}
+          {ahead && (
+            <span className="flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap text-live">
+              <span className="size-1.5 rounded-full bg-live" />
+              Not live yet
+            </span>
+          )}
         </div>
         <div className="truncate text-center text-[12px] font-semibold">
           <span className="mr-1.5 text-live">LIVE</span>
