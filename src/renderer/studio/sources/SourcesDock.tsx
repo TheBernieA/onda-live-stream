@@ -1,7 +1,7 @@
-import { Eye, EyeOff, Image, Plus, Trash, Type, Webcam } from 'lucide-react';
+import { Image, Plus, Trash, Type, Webcam } from 'lucide-react';
 import { Button, IconButton } from '../components/Button';
 import { cn } from '../lib/cn';
-import { itemIcon, itemLabel } from '../scenes/itemInfo';
+import { itemIcon, itemLabel, visibilityAction } from '../scenes/itemInfo';
 import type { SceneItem } from '../scenes/sceneItems';
 import { sceneFor } from '../scenes/sceneModel';
 import { removeSceneItem } from '../state/deletions';
@@ -92,8 +92,8 @@ export function SourcesDock() {
                   </span>
                 </button>
                 <IconButton
-                  icon={it.visible ? Eye : EyeOff}
-                  label={it.visible ? 'Hide' : 'Show'}
+                  icon={visibilityAction(it).icon}
+                  label={visibilityAction(it).label}
                   size="sm"
                   onClick={() => update(sceneId, it.id, { visible: !it.visible })}
                 />

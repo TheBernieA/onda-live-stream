@@ -10,14 +10,9 @@ import { placePopover } from './placePopover';
 export function useTopLayer<T extends HTMLElement>(
   anchor: RefObject<HTMLElement | null>,
   open: boolean,
-  o: {
-    side: 'bottom' | 'top';
-    align: 'start' | 'end';
-    /** Changes when the anchor moves without resizing (an item sent to another corner). */
-    track?: string;
-  },
+  o: { side: 'bottom' | 'top'; align: 'start' | 'end' },
 ): RefObject<T | null> {
-  const { side, align, track } = o;
+  const { side, align } = o;
   const panel = useRef<T>(null);
   useLayoutEffect(() => {
     const el = panel.current;
@@ -48,7 +43,7 @@ export function useTopLayer<T extends HTMLElement>(
       window.removeEventListener('scroll', place, true);
       if (el.isConnected && el.matches(':popover-open')) el.hidePopover();
     };
-  }, [anchor, open, side, align, track]);
+  }, [anchor, open, side, align]);
   return panel;
 }
 

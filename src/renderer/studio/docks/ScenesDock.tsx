@@ -63,7 +63,7 @@ function SceneCard({ scene, index }: { scene: Scene; index: number }) {
           {index + 1}
         </span>
         <span className="absolute top-1.5 right-1.5 flex gap-1">
-          {inEdit && <Tag className="bg-accent">EDIT</Tag>}
+          {inEdit && <Tag className="bg-accent">PREVIEW</Tag>}
           {live && <Tag className="bg-live">LIVE</Tag>}
         </span>
         {!renaming && (

@@ -37,7 +37,7 @@ function Picker({ initial, onClose }: { initial: string | undefined; onClose: ()
       title="Add source"
       subtitle={
         <>
-          To {studioMode ? 'the Edit scene' : 'the scene'}{' '}
+          To {studioMode ? 'the Preview scene' : 'the scene'}{' '}
           <span className="text-ink-2">{scene?.name}</span>
         </>
       }

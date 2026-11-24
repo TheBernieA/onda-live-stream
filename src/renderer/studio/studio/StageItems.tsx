@@ -3,7 +3,6 @@ import {
   ArrowUpToLine,
   Check,
   CameraOff,
-  EyeOff,
   FlipHorizontal2,
   Minus,
   Pencil,
@@ -22,7 +21,7 @@ import { cn } from '../lib/cn';
 import { TOP_LAYER, useTopLayer } from '../lib/useTopLayer';
 import { useDrag } from '../lib/useDrag';
 import { ANCHORS, dropLogo, logoBox } from '../overlay/logoPlacement';
-import { itemAspect } from '../scenes/itemInfo';
+import { itemAspect, visibilityAction } from '../scenes/itemInfo';
 import { stageContent } from '../scenes/liveView';
 import type { CameraSceneItem, MediaSceneItem, Placement, SceneItem } from '../scenes/sceneItems';
 import { removeSceneItem } from '../state/deletions';
@@ -192,7 +191,7 @@ function StageItem({
         </>
       )}
       {editable && selected && !live && (
-        <ItemToolbar item={item} sceneId={sceneId} anchor={boxRef} />
+        <ItemToolbar item={item} sceneId={sceneId} anchor={stage} />
       )}
     </div>
   );
@@ -327,8 +326,8 @@ function MediaView({
 }
 
 /**
- * The selected item's controls, just above it (below when there's no room). In the top layer,
- * so an item at the stage's edge keeps its whole toolbar (the stage clips what's inside it).
+ * The selected item's controls, in one place under the picture (above it when there's no room)
+ * so they stay put while the item moves or resizes. In the top layer, so nothing clips them.
  */
 function ItemToolbar({
   item,
@@ -337,13 +336,11 @@ function ItemToolbar({
 }: {
   item: SceneItem;
   sceneId: string;
+  /** The stage: the toolbar sits against the picture, not the item. */
   anchor: RefObject<HTMLDivElement | null>;
 }) {
-  const bar = useTopLayer<HTMLDivElement>(anchor, true, {
-    side: 'top',
-    align: 'start',
-    track: JSON.stringify(item.placement),
-  });
+  const bar = useTopLayer<HTMLDivElement>(anchor, true, { side: 'bottom', align: 'start' });
+  const hide = visibilityAction(item);
   const update = useStudioStore((s) => s.updateItem);
   const raise = useStudioStore((s) => s.raiseItem);
   const openDrawer = useUiStore((s) => s.openDrawer);
@@ -439,8 +436,8 @@ function ItemToolbar({
       <Tool label="Bring to front" onClick={() => raise(sceneId, item.id)}>
         <ArrowUpToLine size={13} />
       </Tool>
-      <Tool label="Hide" onClick={() => update(sceneId, item.id, { visible: false })}>
-        <EyeOff size={13} />
+      <Tool label={hide.label} onClick={() => update(sceneId, item.id, { visible: false })}>
+        <hide.icon size={13} />
       </Tool>
       <Tool label="Remove" danger onClick={() => void removeSceneItem(sceneId, item.id)}>
         <Trash size={13} />

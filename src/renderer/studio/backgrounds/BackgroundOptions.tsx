@@ -54,7 +54,7 @@ function SendLive() {
   return (
     <div className="sticky bottom-0 flex items-center gap-2 border-t border-line bg-[#121219] px-3 py-2.5">
       <span className="flex-1 text-[11.5px] text-ink-3">
-        {ahead ? 'Changes are in Edit, not live yet.' : 'Live shows what’s in Edit.'}
+        {ahead ? 'Changes are in Preview, not live yet.' : 'Live shows what’s in Preview.'}
       </span>
       <Button size="sm" variant="live" icon={ArrowRight} disabled={!ahead} onClick={takeLive}>
         Send live
@@ -80,7 +80,7 @@ function SceneBackgroundPicker({ sceneId, sceneName }: { sceneId: string; sceneN
           allScenes.length > 1 && (
             <button
               type="button"
-              data-tip="Give every scene this background (in Edit until sent live)"
+              data-tip="Give every scene this background (in Preview until sent live)"
               onClick={() => {
                 setBackground(
                   allScenes.map((s) => s.id),

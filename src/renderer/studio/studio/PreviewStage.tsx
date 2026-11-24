@@ -35,7 +35,7 @@ export function PreviewStage() {
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3">
         <MonitorPlay size={15} className="text-ink-2" />
         <span className="text-[12.5px] font-semibold">
-          {studioMode ? 'Edit / Live' : (live?.name ?? 'Scene')}
+          {studioMode ? 'Preview / Live' : (live?.name ?? 'Scene')}
         </span>
         <QualityChip />
         <div className="ml-auto flex items-center gap-1">
@@ -94,7 +94,7 @@ function EditLive({ guides }: { guides: boolean }) {
     <div className="flex min-h-0 flex-1 flex-col px-3 pb-3">
       <div className="grid h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3">
         <div className="truncate text-center text-[12px] font-semibold">
-          <span className="mr-1.5 text-accent">EDIT</span>
+          <span className="mr-1.5 text-accent">PREVIEW</span>
           <span className="text-ink-2">{edit?.name}</span>
         </div>
         <div className="flex items-center gap-1">
@@ -102,8 +102,8 @@ function EditLive({ guides }: { guides: boolean }) {
             type="button"
             onClick={takeLive}
             disabled={!ahead}
-            aria-label="Send Edit live"
-            data-tip={ahead ? 'Send Edit live' : 'Live already shows what’s in Edit'}
+            aria-label="Send Preview live"
+            data-tip={ahead ? 'Send Preview live' : 'Live already shows what’s in Preview'}
             className={cn(
               'relative grid h-8 w-11 place-items-center rounded-lg border text-ink shadow-(--edge) transition disabled:opacity-35',
               ahead
@@ -242,7 +242,12 @@ function Stage({
   audible = false,
 }: StageProps) {
   const isLive = stageKey === 'live';
-  const hasItems = useStudioStore((s) => (stageContent(s, sceneId, isLive).items?.length ?? 0) > 0);
+  // The placeholder shows only on a truly empty picture: no background and nothing showing
+  // (a hidden, i.e. switched-off, camera leaves its scene's background in view).
+  const empty = useStudioStore((s) => {
+    const c = stageContent(s, sceneId, isLive);
+    return !c.background && !c.items?.some((i) => i.visible);
+  });
   // Each send to Live plays the transition, even of the scene already live.
   const take = useStudioStore((s) => (isLive && s.live?.sceneId === sceneId ? s.live.take : 0));
   const select = useUiStore((s) => s.select);
@@ -293,7 +298,7 @@ function Stage({
         style={fadeMs ? { animation: `stage-in ${fadeMs}ms ease-out both` } : undefined}
       >
         <SceneBackdrop sceneId={sceneId} live={isLive} />
-        <div className={cn('absolute inset-0 grid place-items-center', hasItems && 'hidden')}>
+        <div className={cn('absolute inset-0 grid place-items-center', !empty && 'hidden')}>
           <div className="flex flex-col items-center text-center">
             <span className="mb-[3cqw] grid size-[clamp(28px,7cqw,52px)] place-items-center rounded-[28%] border border-white/10 bg-white/[0.04] shadow-[inset_0_1px_0_rgb(255_255_255_/_0.08)]">
               <svg viewBox="0 0 24 24" className="size-1/2 text-white/70" aria-hidden>
@@ -311,7 +316,7 @@ function Stage({
               {caption ?? 'Your picture appears here'}
             </div>
             <div className="mt-1 text-[clamp(10px,1.7cqw,12.5px)] text-white/40">
-              Cameras, screens and media arrive with sources
+              Add a camera, media or text from the rail on the left
             </div>
           </div>
         </div>

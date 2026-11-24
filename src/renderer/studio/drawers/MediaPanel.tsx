@@ -176,7 +176,7 @@ function MediaCard({ m }: { m: MediaItem }) {
           ) : (
             <>
               {studioMode && (
-                <CardButton label="Preview in Edit" onClick={() => place('edit')}>
+                <CardButton label="Preview" onClick={() => place('edit')}>
                   <Eye size={14} />
                 </CardButton>
               )}

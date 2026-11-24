@@ -116,7 +116,7 @@ export const FEATURES = {
   cover: {
     title: 'Cover',
     description:
-      'One press (or ⌘⇧B) hides Live behind a picture of yours or Onda’s, with a title, an optional “Back in” countdown and music that fades in and out; microphones can go quiet while covered. Edit keeps working underneath. Reaches the stream with the compositor.',
+      'One press (or ⌘⇧B) hides Live behind a picture of yours or Onda’s, with a title, an optional “Back in” countdown and music that fades in and out; microphones can go quiet while covered. Preview keeps working underneath. Reaches the stream with the compositor.',
     icon: EyeOff,
     status: 'preview',
   },
@@ -128,9 +128,9 @@ export const FEATURES = {
     status: 'soon',
   },
   studioMode: {
-    title: 'Edit / Live (studio mode)',
+    title: 'Preview / Live (studio mode)',
     description:
-      'Onda opens in studio mode: prepare the next scene in Edit while Live keeps showing, then send it live with the arrow, as a cut or a fade. Scenes show EDIT and LIVE badges; turn it off from the preview header.',
+      'Onda opens in studio mode: prepare the next scene in Preview while Live keeps showing, then send it live with the arrow, as a cut or a fade. Changes stay in Preview until sent. Scenes show PREVIEW and LIVE badges; turn it off from the preview header.',
     icon: Columns2,
     status: 'preview',
   },
@@ -158,7 +158,7 @@ export const FEATURES = {
   media: {
     title: 'Media library',
     description:
-      'Keep your videos, music and pictures in Media (rail). Preview a clip or picture in Edit or send it straight live, in a box you can drag anywhere, pin to a corner and resize; music plays in the background with loop and volume. Reaches the stream with the compositor and sound engine.',
+      'Keep your videos, music and pictures in Media (rail). Preview a clip or picture or send it straight live, in a box you can drag anywhere, pin to a corner and resize; music plays in the background with loop and volume. Reaches the stream with the compositor and sound engine.',
     icon: Images,
     status: 'preview',
   },

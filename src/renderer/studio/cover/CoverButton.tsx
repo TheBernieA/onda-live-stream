@@ -115,7 +115,7 @@ function CoverSettingsPanel() {
       <div>
         <h3 className="text-[12.5px] font-semibold">Cover</h3>
         <p className="mt-0.5 text-[11.5px] text-ink-3">
-          Hides Live at once, whatever it shows, until you uncover it. Edit keeps working
+          Hides Live at once, whatever it shows, until you uncover it. Preview keeps working
           underneath. Shortcut:{' '}
           <kbd className="font-mono whitespace-nowrap text-ink-2">{COVER_SHORTCUT}</kbd>
         </p>

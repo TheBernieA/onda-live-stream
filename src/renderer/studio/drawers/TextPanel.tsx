@@ -266,7 +266,7 @@ function InScene() {
   return (
     <section>
       <h3 className="mb-2 px-0.5 text-[10.5px] font-semibold tracking-[0.1em] text-ink-3 uppercase">
-        In this scene{studioMode ? ' (Edit)' : ''}
+        In this scene{studioMode ? ' (Preview)' : ''}
       </h3>
       <ul className="flex flex-col gap-1">
         {texts.map((t) => (

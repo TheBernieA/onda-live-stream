@@ -61,12 +61,12 @@ const STEPS: Step[] = [
   {
     icon: Images,
     title: 'Bring your media and text',
-    body: 'Media on the rail keeps your videos, music and pictures: preview one in Edit or send it live, then drag it, pin it to a corner and resize it. Music plays in the background. Text has lower thirds, tickers and titles you can edit as you go.',
+    body: 'Media on the rail keeps your videos, music and pictures: preview one or send it live, then drag it, pin it to a corner and resize it. Music plays in the background. Text has lower thirds, tickers and titles you can edit as you go.',
   },
   {
     icon: Columns2,
-    title: 'Prepare in Edit, send to Live',
-    body: 'Onda opens in studio mode. Click a scene to prepare it in Edit while Live keeps showing, then press the arrow above the pictures to send it live, as a cut or a fade.',
+    title: 'Prepare in Preview, send to Live',
+    body: 'Onda opens in studio mode. Click a scene to prepare it in Preview while Live keeps showing, then press the arrow above the pictures to send it live, as a cut or a fade. Changes stay in Preview until you send them.',
   },
   {
     icon: GripVertical,
