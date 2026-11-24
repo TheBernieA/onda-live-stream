@@ -56,12 +56,15 @@ export const ChannelSchema = z.object({
   }),
   gate: z.object({ on: z.boolean(), thresholdDb: db(-80, 0) }),
   denoise: z.boolean(),
+  /** Locked: its controls ignore clicks, drags, the wheel and keys (no accidental changes). */
+  locked: z.boolean().prefault(false),
 });
 export type Channel = z.infer<typeof ChannelSchema>;
 
 export const MasterSchema = z.object({
   volumeDb: db(-60, 10).nullable(),
   muted: z.boolean(),
+  locked: z.boolean().prefault(false),
   /** Brick-wall limiter on the stream bus: nothing goes over the ceiling. */
   limiter: z.object({ on: z.boolean(), ceilingDb: db(-12, 0) }),
 });
@@ -85,6 +88,7 @@ export function newChannel(id: string, name: string, kind: InputKind): Channel {
     comp: { on: voice, thresholdDb: -18, ratio: 3, attackMs: 5, releaseMs: 120, makeupDb: 2 },
     gate: { on: false, thresholdDb: -50 },
     denoise: voice,
+    locked: false,
   };
 }
 

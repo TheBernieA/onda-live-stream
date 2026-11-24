@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ChannelSchema, newChannel, setSlotDevice, slotDevice } from './mixerModel';
+import { ChannelSchema, MasterSchema, newChannel, setSlotDevice, slotDevice } from './mixerModel';
 
 const start = [
   newChannel('mic', 'Microphone', 'mic'),
@@ -38,5 +38,17 @@ describe('mic/aux slots', () => {
     const old: Record<string, unknown> = { ...newChannel('mic', 'Microphone', 'mic') };
     delete old.deviceId;
     expect(ChannelSchema.parse(old).deviceId).toBe('default');
+  });
+});
+
+describe('locking', () => {
+  it('channels and the master saved before locks existed load unlocked', () => {
+    const oldChannel: Record<string, unknown> = { ...newChannel('mic', 'Microphone', 'mic') };
+    delete oldChannel.locked;
+    expect(ChannelSchema.parse(oldChannel).locked).toBe(false);
+    expect(
+      MasterSchema.parse({ volumeDb: 0, muted: false, limiter: { on: true, ceilingDb: -1 } })
+        .locked,
+    ).toBe(false);
   });
 });

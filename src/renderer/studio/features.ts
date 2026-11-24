@@ -75,7 +75,7 @@ export const FEATURES = {
   mixer: {
     title: 'Pro audio mixer',
     description:
-      'Every microphone and the Media channel with trim, sync delay, noise gate, noise suppression, low cut, 3-band EQ and compressor, then fader and pan, into the master with its limiter: what you set is what viewers hear. Live meters on every strip; Listen puts bus A (or the soloed channels) in your headphones. Coming: desktop audio and the guest bus.',
+      'Every microphone and the Media channel with trim, sync delay, noise gate, noise suppression, low cut, 3-band EQ and compressor, then fader and pan, into the master with its limiter: what you set is what viewers hear. Live meters on every strip; lock a strip, or the whole mixer, against accidental changes; Listen puts bus A (or the soloed channels) in your headphones. Coming: desktop audio and the guest bus.',
     icon: AudioLines,
     status: 'available',
   },

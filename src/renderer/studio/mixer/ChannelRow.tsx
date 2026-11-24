@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import {
   Disc3,
   Headphones,
+  Lock,
+  LockOpen,
   Mic,
   Monitor,
   SlidersHorizontal,
@@ -59,9 +61,10 @@ export function ChannelRow({ ch }: { ch: Channel }) {
               aria-label={f.name}
               data-tip={f.name}
               data-tip-side="top"
+              disabled={ch.locked}
               onClick={() => update(ch.id, { [f.key]: { ...ch[f.key], on: !ch[f.key].on } })}
               className={cn(
-                'h-[18px] rounded-[5px] px-1.5 font-mono text-[9px] font-bold transition',
+                'h-[18px] rounded-[5px] px-1.5 font-mono text-[9px] font-bold transition disabled:cursor-not-allowed disabled:opacity-60',
                 ch[f.key].on
                   ? 'bg-white/[0.14] text-ink'
                   : 'bg-white/[0.04] text-ink-3 hover:text-ink-2',
@@ -74,19 +77,26 @@ export function ChannelRow({ ch }: { ch: Channel }) {
         <button
           type="button"
           aria-label={`Processing for ${ch.name}`}
-          data-tip="Processing"
+          data-tip={ch.locked ? 'Unlock to change the processing' : 'Processing'}
           data-tip-side="top"
+          disabled={ch.locked}
           onClick={() => edit(ch.id)}
-          className="grid size-6 shrink-0 place-items-center rounded-md text-ink-3 transition hover:bg-white/10 hover:text-ink"
+          className="grid size-6 shrink-0 place-items-center rounded-md text-ink-3 transition hover:bg-white/10 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
         >
           <SlidersHorizontal size={13} />
         </button>
+        <LockButton
+          locked={ch.locked}
+          name={ch.name}
+          onChange={(locked) => update(ch.id, { locked })}
+        />
       </div>
       <div className="flex items-center gap-1.5">
         <Toggle
           on={ch.muted}
           tone="live"
           label={ch.muted ? 'Unmute' : 'Mute'}
+          disabled={ch.locked}
           onClick={() => update(ch.id, { muted: !ch.muted })}
         >
           {ch.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
@@ -95,6 +105,7 @@ export function ChannelRow({ ch }: { ch: Channel }) {
           on={ch.solo}
           tone="solo"
           label="Solo: only soloed channels in your headphones (the stream is unchanged)"
+          disabled={ch.locked}
           onClick={() => update(ch.id, { solo: !ch.solo })}
         >
           <Headphones size={13} />
@@ -103,6 +114,7 @@ export function ChannelRow({ ch }: { ch: Channel }) {
           label={`${ch.name} level`}
           db={ch.volumeDb}
           meter={ch.id}
+          disabled={ch.locked}
           onChange={(volumeDb) => update(ch.id, { volumeDb })}
         />
         <div className="flex shrink-0 gap-0.5">
@@ -112,6 +124,7 @@ export function ChannelRow({ ch }: { ch: Channel }) {
               on={ch.buses[b]}
               tone="bus"
               label={`${BUS_INFO[b].name} (${ch.buses[b] ? 'on' : 'off'}): ${BUS_INFO[b].hint}`}
+              disabled={ch.locked}
               onClick={() => update(ch.id, { buses: { ...ch.buses, [b]: !ch.buses[b] } })}
               small
             >
@@ -151,20 +164,27 @@ export function MasterRow() {
           aria-pressed={master.limiter.on}
           data-tip={`Nothing louder than ${master.limiter.ceilingDb} dB`}
           data-tip-side="top"
+          disabled={master.locked}
           onClick={() => updateMaster({ limiter: { ...master.limiter, on: !master.limiter.on } })}
           className={cn(
-            'h-[18px] rounded-[5px] px-1.5 font-mono text-[9px] font-bold transition',
+            'h-[18px] rounded-[5px] px-1.5 font-mono text-[9px] font-bold transition disabled:cursor-not-allowed disabled:opacity-60',
             master.limiter.on ? 'bg-white/[0.14] text-ink' : 'bg-white/[0.04] text-ink-3',
           )}
         >
           LIMIT {master.limiter.ceilingDb} dB
         </button>
+        <LockButton
+          locked={master.locked}
+          name="Master"
+          onChange={(locked) => updateMaster({ locked })}
+        />
       </div>
       <div className="flex items-center gap-1.5">
         <Toggle
           on={master.muted}
           tone="live"
           label={master.muted ? 'Unmute the stream' : 'Mute the stream'}
+          disabled={master.locked}
           onClick={() => updateMaster({ muted: !master.muted })}
         >
           {master.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
@@ -185,6 +205,7 @@ export function MasterRow() {
           label="Master level"
           db={master.volumeDb}
           meter="master"
+          disabled={master.locked}
           onChange={(volumeDb) => updateMaster({ volumeDb })}
         />
       </div>
@@ -198,6 +219,7 @@ function Toggle({
   label,
   onClick,
   small,
+  disabled = false,
   children,
 }: {
   on: boolean;
@@ -206,6 +228,8 @@ function Toggle({
   label: string;
   onClick: () => void;
   small?: boolean;
+  /** Locked strip: shows its state, takes no clicks. */
+  disabled?: boolean;
   children: ReactNode;
 }) {
   const active = {
@@ -218,13 +242,16 @@ function Toggle({
       type="button"
       aria-pressed={on}
       aria-label={label}
-      data-tip={label}
+      data-tip={disabled ? `${label} (locked)` : label}
       data-tip-side="top"
+      disabled={disabled}
       onClick={onClick}
       className={cn(
-        'relative grid shrink-0 place-items-center rounded-md font-bold transition',
+        'relative grid shrink-0 place-items-center rounded-md font-bold transition disabled:cursor-not-allowed',
         small ? 'h-6 w-6 pt-0.5 text-[9.5px]' : 'size-6',
-        on ? active : 'bg-white/[0.05] text-ink-3 hover:bg-white/10 hover:text-ink',
+        on ? active : 'bg-white/[0.05] text-ink-3',
+        !on && !disabled && 'hover:bg-white/10 hover:text-ink',
+        disabled && 'opacity-60',
       )}
     >
       {tone === 'bus' && (
@@ -238,6 +265,35 @@ function Toggle({
         />
       )}
       {children}
+    </button>
+  );
+}
+
+/** Locks a strip: its controls stop taking clicks, drags, the wheel and keys. */
+function LockButton({
+  locked,
+  name,
+  onChange,
+}: {
+  locked: boolean;
+  name: string;
+  onChange: (locked: boolean) => void;
+}) {
+  const Icon = locked ? Lock : LockOpen;
+  return (
+    <button
+      type="button"
+      aria-pressed={locked}
+      aria-label={locked ? `Unlock ${name}` : `Lock ${name}`}
+      data-tip={locked ? `Unlock ${name}` : `Lock ${name} against accidental changes`}
+      data-tip-side="top"
+      onClick={() => onChange(!locked)}
+      className={cn(
+        'grid size-6 shrink-0 place-items-center rounded-md transition',
+        locked ? 'bg-warn/15 text-warn' : 'text-ink-3 hover:bg-white/10 hover:text-ink',
+      )}
+    >
+      <Icon size={13} />
     </button>
   );
 }
