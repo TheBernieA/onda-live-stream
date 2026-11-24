@@ -67,6 +67,8 @@ _Updated 2026-11-24._
   Thumbnails need a verified channel.
 - [ ] Twitch sign-in: title + category (Helix), chat.
 - [ ] Facebook sign-in (Meta App Review + business verification): title + description, chat.
+  One sign-in manages several Pages: pick the Page per destination; Onda creates the live video
+  and gets its stream address, so no key to paste (design in docs/backlog.md).
 - [ ] Kick sign-in: title, chat.
 - [ ] Category/game picker, tags, privacy (public/unlisted), scheduling a broadcast from Onda.
 - [ ] Viewers and likes per channel (slots exist in the channels bar).
