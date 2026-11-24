@@ -72,7 +72,7 @@ describe('H.264 level for the stream size', async () => {
   });
 });
 
-describe('a lighter stream for a computer that can\'t keep up', () => {
+describe("a lighter stream for a computer that can't keep up", () => {
   it('steps Quality → Balanced → Light, then stops', () => {
     const balanced = lighterProfile(performanceProfile('quality'));
     expect(balanced?.mode).toBe('balanced');

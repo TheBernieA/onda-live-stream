@@ -17,6 +17,8 @@ interface SessionState {
   stop: (what: { stream: boolean; record: boolean }) => Promise<void>;
   /** Restart the stream one mode lighter for this session (the settings stay as they are). */
   lighten: () => Promise<boolean>;
+  /** Go back up one mode, towards the settings. */
+  restore: () => Promise<boolean>;
 }
 
 /** What main needs to go live: the channels and the stream settings, as the studio has them. */
@@ -60,6 +62,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
     await window.onda.session.stop(what);
   },
   lighten: async () => (await window.onda.session.lighten()) ?? false,
+  restore: async () => (await window.onda.session.restore()) ?? false,
 }));
 
 /** Listen for the session's status (App does, for the page's life). */

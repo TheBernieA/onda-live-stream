@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { StreamStatus } from '../contract';
 import { useSessionStore } from '../state/session';
 import { useUiStore } from '../state/ui';
+import { recoveryNotices } from './recoveryNotices';
 
 /** The session's problems, in words (status.error keys from src/electron/session.ts). */
 const ERRORS: Record<string, { title: string; body: string }> = {
@@ -32,6 +33,7 @@ export function useSessionProblems(): void {
   const status = useSessionStore((s) => s.status);
   const notify = useUiStore((s) => s.notify);
   const lighten = useSessionStore((s) => s.lighten);
+  const restore = useSessionStore((s) => s.restore);
   const seen = useRef<StreamStatus | null>(null);
   useEffect(() => {
     const before = seen.current;
@@ -72,28 +74,18 @@ export function useSessionProblems(): void {
         body: 'Even at the lowest bitrate the stream falls behind. Choose Light (720p) in Settings › Output, or use a wired connection.',
       });
     }
-    if (status.advice === 'computer' && before?.advice !== 'computer') {
+    for (const n of recoveryNotices(before, status)) {
+      const { action, ...rest } = n;
       notify({
-        tone: 'error',
-        title: 'This computer can’t keep up with the stream',
-        body: status.canLighten
-          ? 'Onda paused the Edit preview to free it up. If viewers still see stutter, lighten the stream (a 2–3 second pause), or close other busy apps.'
-          : 'Onda paused the Edit preview to free it up. The stream is already as light as it goes: close other busy apps.',
-        ...(status.canLighten
-          ? { action: { label: 'Lighten stream', run: () => void lighten() } }
+        ...rest,
+        ...(action
+          ? {
+              action: {
+                label: action.label,
+                run: () => void (action.does === 'lighten' ? lighten() : restore()),
+              },
+            }
           : {}),
-      });
-    } else if (before?.advice === 'computer' && !status.advice && status.state === 'live') {
-      notify({ tone: 'info', title: 'This computer is keeping up again' });
-    }
-    if (status.lightened && status.height && status.height !== before?.height && before?.height) {
-      notify({
-        tone: 'info',
-        title: `Stream lightened to ${status.height}p ${status.frameRate ?? 30} fps`,
-        body:
-          status.lightened === 'auto'
-            ? 'This computer still couldn’t keep up, so Onda switched to a lighter mode. Your settings are unchanged; the next stream starts with them.'
-            : 'For the rest of this stream. Your settings are unchanged; the next stream starts with them.',
       });
     }
     for (const d of status.destinations) {
@@ -106,5 +98,5 @@ export function useSessionProblems(): void {
         });
       }
     }
-  }, [status, notify, lighten]);
+  }, [status, notify, lighten, restore]);
 }

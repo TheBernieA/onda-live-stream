@@ -79,7 +79,7 @@ export function AutoLightenRow() {
   return (
     <Row
       label="Lighten the stream when this computer can’t keep up"
-      hint="If the stream still stutters 30 seconds after the warning, Onda switches to the next lighter mode by itself (a 2–3 second pause for viewers, at most once a minute). Your settings stay as they are. Off: Onda only warns, and you choose."
+      hint="If the stream still stutters 30 seconds after the warning, Onda switches to the next lighter mode by itself, and back up once the computer has kept up for 2 minutes (each change is a 2–3 second pause for viewers, at most one a minute). Your settings stay as they are. Off: Onda warns and offers, and you choose."
     >
       <Switch checked={on} label="Lighten the stream by itself" onChange={set} />
     </Row>

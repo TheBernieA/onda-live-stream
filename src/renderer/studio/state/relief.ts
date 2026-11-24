@@ -6,7 +6,9 @@ export interface Relief {
   /**
    * This computer couldn't keep up with the stream this session: the studio eases off its own
    * work (the Edit preview pauses, camera effects on the studio's pictures run at half rate) so
-   * the stream gets the computer. Viewers see no change. Lasts until the session ends.
+   * the stream gets the computer. Viewers see no change. Main decides (status.easeOff,
+   * engine/recovery.ts): on at the warning, off after 30 s of keeping up, for good after a
+   * second struggle in the session.
    */
   active: boolean;
   /** The creator asked for the Edit preview back anyway. */
@@ -15,11 +17,11 @@ export interface Relief {
 
 const OFF: Relief = { active: false, showPreview: false };
 
-/** Relief after a status: on at the first "can't keep up", off when the session ends. */
+/** Relief after a status: as main says; "Show preview" is forgotten when relief ends. */
 export function reliefAfter(prev: Relief, status: StreamStatus | null): Relief {
-  if (!status || status.state === 'idle') return prev.active || prev.showPreview ? OFF : prev;
-  if (status.advice === 'computer' && !prev.active) return { ...prev, active: true };
-  return prev;
+  const on = Boolean(status && status.state !== 'idle' && status.easeOff);
+  if (on) return prev.active ? prev : { ...prev, active: true };
+  return prev.active || prev.showPreview ? OFF : prev;
 }
 
 interface ReliefState extends Relief {

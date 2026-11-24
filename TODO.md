@@ -36,7 +36,8 @@ _Updated 2026-11-24._
 - [ ] Switch to a fallback ingest when the first start is stuck.
 - [x] Health sampling (CPU and memory of ffmpeg + app); advise Light when struggling.
 - [x] Can't keep up: the studio eases off (Edit paused, studio effects at half rate), "Lighten
-  stream" (one mode lighter for the session), optional auto-lighten (Settings › Output, off).
+  stream" (one mode lighter), optional auto-lighten (Settings › Output, off); all of it comes
+  back once the computer keeps up (preview after 30 s, mode after 2 min; latched if it fails).
 - [ ] Check the relief path on a computer that really struggles (not reproducible on this Mac).
 - [ ] Stream preview frames for a preview window.
 - [ ] End-to-end tests: record, stream to a local RTMP server, reconnect through a freezing proxy

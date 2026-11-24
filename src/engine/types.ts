@@ -273,6 +273,12 @@ export interface StreamStatus {
   lightened?: 'user' | 'auto' | null;
   /** A lighter mode exists (Lighten stream can be offered). */
   canLighten?: boolean;
+  /** The studio eases off its own work for the stream (Edit paused, effects at half rate). */
+  easeOff?: boolean;
+  /** Lightened and steady for 2 minutes: going back up is offered (auto-lighten off). */
+  canRestore?: boolean;
+  /** The mode going back up returns to (null: not lightened). */
+  restoreTo?: { height: number; fps: number } | null;
 }
 
 /** A picture on the GPU as a page receives it (a WebCodecs VideoFrame; close it when done). */

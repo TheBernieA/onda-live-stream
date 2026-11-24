@@ -108,6 +108,9 @@ const api = {
     /** Restart the stream one mode lighter for this session (false: it can't). */
     lighten: (): Promise<boolean | null> =>
       ipcRenderer.invoke(Channels.sessionLighten) as Promise<boolean | null>,
+    /** Go back up one mode, towards the settings (false: it can't). */
+    restore: (): Promise<boolean | null> =>
+      ipcRenderer.invoke(Channels.sessionRestore) as Promise<boolean | null>,
     onStatus: (cb: (s: StreamStatus) => void): (() => void) => listen(Channels.sessionStatus, cb),
   },
   /** The stream's title, description and thumbnail onto every connected channel. */

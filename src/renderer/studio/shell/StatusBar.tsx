@@ -196,6 +196,7 @@ const ADVICE = {
 function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: StreamHistory }) {
   const status = useSessionStore((s) => s.status);
   const lighten = useSessionStore((s) => s.lighten);
+  const restore = useSessionStore((s) => s.restore);
   const cpu = last(metrics.cpu);
   const mem = last(metrics.memoryMB);
   const running = status !== null && status.state !== 'idle';
@@ -239,10 +240,15 @@ function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: S
         </div>
       )}
       {live?.lightened && live.height && (
-        <p className="mb-3 text-[11.5px] text-ink-3">
-          Lightened to {live.height}p {live.frameRate ?? 30} fps for this stream
+        <div className="mb-3 text-[11.5px] text-ink-3">
+          Lightened to {live.height}p {live.frameRate ?? 30} fps for now
           {live.lightened === 'auto' ? ' (by Onda)' : ''}. Your settings are unchanged.
-        </p>
+          {live.canRestore && live.restoreTo && (
+            <Button size="sm" className="mt-2" onClick={() => void restore()}>
+              Back to {live.restoreTo.height}p {live.restoreTo.fps} fps
+            </Button>
+          )}
+        </div>
       )}
       <Group
         title={status?.streaming === false && running ? 'Recording' : 'Stream'}

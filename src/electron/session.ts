@@ -24,7 +24,8 @@ import {
   redactKeys,
 } from '../engine/ffmpegArgs';
 import { FramePump } from '../engine/framePump';
-import { isKeepingUp, isStruggling, type HealthSample } from '../engine/health';
+import type { HealthSample } from '../engine/health';
+import { Recovery, RESTORE_SAMPLES } from '../engine/recovery';
 import { anyReachable, endpointOf, type Endpoint } from '../engine/reachability';
 import { UploadGuard } from '../engine/uploadGuard';
 import type { Logger } from '../engine/logger';
@@ -59,10 +60,6 @@ const RECONNECT_CHECK_MS = [1_000, 2_000, 3_000, 5_000];
 const RECONNECT_TRY_MS = [5_000, 10_000, 20_000, 30_000];
 /** Health samples (speed, late frames) this often while live. */
 const HEALTH_SAMPLE_MS = 2000;
-/** Lighten by itself (setting on): still struggling this long after the warning… */
-const AUTO_LIGHTEN_AFTER_MS = 30_000;
-/** …and never twice within this (each step is a short pause for viewers). */
-const LIGHTEN_GAP_MS = 60_000;
 /** One "stream health" line in the log this often while encoding. */
 const HEALTH_LOG_MS = 10_000;
 /** Wait at most this long for the stream window's first frame. */
@@ -132,9 +129,10 @@ export class Session {
   private profile: StreamProfile | null = null;
   private lighter: StreamProfile | null = null;
   private lightenedBy: 'user' | 'auto' | null = null;
-  private lastLighten = 0;
-  /** When the "can't keep up" advice was given (null: not now). */
-  private adviceAt: number | null = null;
+  /** The modes stepped down from, newest last (going back up pops them). */
+  private heavier: StreamProfile[] = [];
+  /** Can't keep up: when to warn, ease off, lighten, and come back (engine/recovery.ts). */
+  private recovery = new Recovery(false);
   /** What the encoder was asked to send (video + sound, kb/s), and the recording's real rate. */
   private targetKbps = 0;
   private fileKbps = 0;
@@ -202,7 +200,8 @@ export class Session {
       this.down.clear();
       this.lighter = null;
       this.lightenedBy = null;
-      this.lastLighten = 0;
+      this.heavier = [];
+      this.recovery = new Recovery(req.settings.autoLighten);
     }
     this.want = next;
     this.part = 1;
@@ -212,8 +211,8 @@ export class Session {
   }
 
   /**
-   * This computer can't keep up: restart the encoder one mode lighter for the rest of this
-   * session (viewers see a 2–3 s pause; a recording continues as a new part). The settings
+   * This computer can't keep up: restart the encoder one mode lighter (viewers see a 2–3 s
+   * pause; a recording continues as a new part) until it goes back up (restore). The settings
    * stay as they are. False when it can't (not live, reconnecting, already as light as it goes).
    */
   lighten(by: 'user' | 'auto' = 'user'): boolean {
@@ -227,15 +226,42 @@ export class Session {
       from: `${from.height}p${from.fps}`,
       to: `${next.height}p${next.fps}`,
     });
+    this.heavier.push(from);
     this.lighter = next;
     this.lightenedBy = by;
-    this.lastLighten = Date.now();
-    // The upload guard starts again from the lighter mode's own bitrate.
+    this.recovery.changed(Date.now(), 'lighter');
+    this.changeMode();
+    return true;
+  }
+
+  /**
+   * Back up one mode, towards the settings (the computer has kept up for a while). Same pause
+   * and new recording part as lightening. False when it can't (not lightened, not live).
+   */
+  restore(by: 'user' | 'auto' = 'user'): boolean {
+    if (!this.child || this.status.state !== 'live' || this.status.error === 'reconnecting')
+      return false;
+    const to = this.heavier.pop();
+    if (!to) return false;
+    this.d.log.info('stream back up', {
+      by,
+      from: this.profile ? `${this.profile.height}p${this.profile.fps}` : null,
+      to: `${to.height}p${to.fps}`,
+    });
+    // Back at the settings' own mode: resolve it from them again (as if never lightened).
+    this.lighter = this.heavier.length ? to : null;
+    if (!this.lighter) this.lightenedBy = null;
+    this.recovery.changed(Date.now(), 'heavier');
+    this.changeMode();
+    return true;
+  }
+
+  /** Restart the encoder at the newly chosen mode (the upload guard starts from its bitrate). */
+  private changeMode(): void {
     this.guard = null;
     this.restarts = 0;
     if (this.want.record) this.part += 1;
     void this.spawnEncoder();
-    return true;
   }
 
   /** Stop streaming and/or recording; with nothing left, the session ends. */
@@ -425,7 +451,8 @@ export class Session {
 
     const started = Date.now();
     this.guard?.restarted(started);
-    this.adviceAt = null;
+    this.recovery.restarted();
+    const back = this.heavier.at(-1);
     this.set(
       {
         recordingPath: record,
@@ -437,6 +464,9 @@ export class Session {
         frameRate: fps,
         lightened: this.lightenedBy,
         canLighten: lighterProfile(profile) !== null,
+        easeOff: this.recovery.easeOff,
+        canRestore: false,
+        restoreTo: back ? { height: back.height, fps: back.fps } : null,
       },
       true,
     );
@@ -663,33 +693,39 @@ export class Session {
         sent: pump.framesSent - sent,
         dropped: pump.dropped - dropped,
       });
-      if (this.samples.length > 30) this.samples.shift();
+      if (this.samples.length > RESTORE_SAMPLES) this.samples.shift();
       sent = pump.framesSent;
       dropped = pump.dropped;
       const uploadBound = this.status.adaptedKbps !== null || (this.status.delayMs ?? 0) > 1500;
-      const now = Date.now();
-      if (!uploadBound && !this.status.advice && isStruggling(this.samples)) {
-        this.d.log.warn('computer struggling to encode', {
-          speed: this.status.speed,
-          lateFrames: pump.dropped,
-        });
-        this.adviceAt = now;
-        this.set({ advice: 'computer' }, true);
-      } else if (this.status.advice === 'computer') {
-        if (isKeepingUp(this.samples)) {
-          this.d.log.info('computer keeping up again');
-          this.adviceAt = null;
-          this.set({ advice: null }, true);
-        } else if (
-          this.request?.settings.autoLighten &&
-          !uploadBound &&
-          this.adviceAt !== null &&
-          now - this.adviceAt >= AUTO_LIGHTEN_AFTER_MS &&
-          now - this.lastLighten >= LIGHTEN_GAP_MS &&
-          isStruggling(this.samples)
-        ) {
+      const action = this.recovery.next(this.samples, {
+        now: Date.now(),
+        uploadBound,
+        canLighten: this.status.canLighten ?? false,
+        lightened: this.heavier.length,
+      });
+      switch (action) {
+        case 'advise':
+          this.d.log.warn('computer struggling to encode', {
+            speed: this.status.speed,
+            lateFrames: pump.dropped,
+          });
+          this.set({ advice: 'computer', easeOff: true }, true);
+          break;
+        case 'clear':
+          this.d.log.info('computer keeping up again', { easeOff: this.recovery.easeOff });
+          this.set({ advice: null, easeOff: this.recovery.easeOff }, true);
+          break;
+        case 'lighten':
           this.lighten('auto');
-        }
+          break;
+        case 'restore':
+          this.restore('auto');
+          break;
+        case 'offerRestore':
+          this.set({ canRestore: true }, true);
+          break;
+        case null:
+          break;
       }
     }, HEALTH_SAMPLE_MS);
   }

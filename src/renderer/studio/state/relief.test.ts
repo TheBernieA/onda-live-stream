@@ -3,22 +3,23 @@ import type { StreamStatus } from '../contract';
 import { previewPaused, reliefAfter, type Relief } from './relief';
 
 const status = (o: Partial<StreamStatus>): StreamStatus =>
-  ({ state: 'live', advice: null, ...o }) as StreamStatus;
+  ({ state: 'live', advice: null, easeOff: false, ...o }) as StreamStatus;
 const off: Relief = { active: false, showPreview: false };
 
 describe('easing off while the computer can’t keep up', () => {
-  it('starts at the first warning and lasts until the session ends', () => {
-    const on = reliefAfter(off, status({ advice: 'computer' }));
+  it('follows main: on while it says so, back to normal after', () => {
+    const on = reliefAfter(off, status({ easeOff: true }));
     expect(on).toEqual({ active: true, showPreview: false });
     expect(previewPaused(on)).toBe(true);
-    // Keeping up again (advice cleared) doesn't flip the preview back and forth.
-    expect(reliefAfter(on, status({ advice: null }))).toBe(on);
-    expect(reliefAfter(on, status({ state: 'idle' }))).toEqual(off);
+    expect(reliefAfter(on, status({ easeOff: true }))).toBe(on);
+    expect(reliefAfter(on, status({ easeOff: false }))).toEqual(off);
+    expect(reliefAfter(on, status({ state: 'idle', easeOff: true }))).toEqual(off);
   });
 
-  it('the creator can have the preview back; an upload problem isn’t a reason', () => {
-    expect(previewPaused({ active: true, showPreview: true })).toBe(false);
-    expect(reliefAfter(off, status({ advice: 'upload' }))).toBe(off);
+  it('the creator can have the preview back; it pauses again next time', () => {
+    const shown = { active: true, showPreview: true };
+    expect(previewPaused(shown)).toBe(false);
+    expect(reliefAfter(shown, status({ easeOff: false }))).toEqual(off);
     expect(reliefAfter(off, null)).toBe(off);
   });
 });
