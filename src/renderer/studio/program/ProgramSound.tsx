@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { dbToGain } from '../audio/levels';
 import type { Channel } from '../audio/mixerModel';
 import { stripParams } from '../audio/stripParams';
-import { captureMic, useChannelStrip } from '../audio/useChannelStrip';
+import { captureDesktop, captureMic, useChannelStrip } from '../audio/useChannelStrip';
 import { streamMix } from '../lib/streamMix';
 import { useMixerStore } from '../state/mixer';
 import { BackgroundAudio } from '../shell/BackgroundAudio';
@@ -42,6 +42,11 @@ export function ProgramSound() {
         .map((c) => (
           <MicStrip key={c.id} channel={c} />
         ))}
+      {channels
+        .filter((c) => c.kind === 'desktop')
+        .map((c) => (
+          <DesktopStrip key={c.id} channel={c} />
+        ))}
       {media && <MediaStrip channel={media} />}
       <BackgroundAudio />
       <CoverMusic />
@@ -56,6 +61,20 @@ function MicStrip({ channel }: { channel: Channel }) {
     if (!mix) return () => undefined;
     s.toMaster.connect(mix.master);
     const stop = captureMic(mix.ctx, deviceId, denoise, s.input);
+    return () => {
+      stop();
+      s.toMaster.disconnect();
+    };
+  });
+  return null;
+}
+
+function DesktopStrip({ channel }: { channel: Channel }) {
+  const mix = streamMix();
+  useChannelStrip(mix?.ctx ?? null, 'desktop', stripParams(channel, false), (s) => {
+    if (!mix) return () => undefined;
+    s.toMaster.connect(mix.master);
+    const stop = captureDesktop(mix.ctx, s.input, () => undefined);
     return () => {
       stop();
       s.toMaster.disconnect();

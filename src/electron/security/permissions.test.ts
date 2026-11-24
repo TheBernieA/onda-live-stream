@@ -10,12 +10,14 @@ describe('permissions', () => {
     expect(ask('media', ['video'])).toBe(true);
     expect(ask('media', ['audio', 'video'])).toBe(true);
     expect(ask('speaker-selection')).toBe(true);
+    // Desktop audio: main grants sound only, never the screen.
+    expect(ask('display-capture')).toBe(true);
   });
 
-  it('refuses the screen until its source needs it, and an empty ask', () => {
+  it('refuses screen media and an empty ask', () => {
     expect(ask('media', [])).toBe(false);
     expect(ask('media', ['screen'])).toBe(false);
-    expect(ask('display-capture')).toBe(false);
+    expect(ask('display-capture', [], false)).toBe(false);
   });
 
   it('refuses everything else, and everything to other pages', () => {

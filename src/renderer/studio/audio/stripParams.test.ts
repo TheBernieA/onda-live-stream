@@ -56,4 +56,9 @@ describe('stripParams', () => {
     expect(stripParams({ ...ch, solo: true }, true)).toMatchObject({ toMaster: 1, toMonitor: 1 });
     expect(anySolo([ch, { ...ch, solo: true }])).toBe(true);
   });
+
+  it('desktop audio never goes to the headphones (it would feed back)', () => {
+    const desk = newChannel('desktop', 'Desktop audio', 'desktop');
+    expect(stripParams(desk, false)).toMatchObject({ toMaster: 1, toMonitor: 0 });
+  });
 });

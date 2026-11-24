@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { cpus } from 'node:os';
 import { z } from 'zod';
 import { cleanStreamKey, isStreamKey } from '../engine/addresses';
@@ -61,6 +61,11 @@ interface IpcDeps {
   log: Logger;
 }
 
+/** Where each system lets an app record the computer's sound (desktop audio). */
+const SOUND_PRIVACY: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
+};
+
 /**
  * Every IPC handler. Each checks the sender is Onda's page and parses its arguments with Zod;
  * a refused or malformed call gets null. Stream keys go in and are never sent back out.
@@ -90,6 +95,11 @@ export function registerIpc({
 
   handle(Channels.detectEncoders, z.undefined(), detectEncoders);
   handle(Channels.appMetrics, z.undefined(), appMetrics);
+  handle(Channels.openSoundPrivacy, z.undefined(), async () => {
+    const url = SOUND_PRIVACY[process.platform];
+    if (url) await shell.openExternal(url);
+    return Boolean(url);
+  });
 
   handle(Channels.saveStreamKey, SaveKey, async ({ id, key }) => {
     const clean = cleanStreamKey(key);

@@ -77,3 +77,64 @@ export function captureMic(
     for (const t of stream?.getTracks() ?? []) t.stop();
   };
 }
+
+/** Why desktop audio is silent: no permission (macOS: System Audio Recording), or no support. */
+export type DesktopAudioProblem = 'permission' | 'unsupported';
+
+/**
+ * The computer's sound (system loopback), minus Onda's own, into `into`. Main answers with
+ * sound and the asking page as the picture (dropped here), never the screen. Without macOS's System Audio Recording permission the track arrives already ended,
+ * with no error: that's reported as 'permission'. Returns the stop.
+ */
+export function captureDesktop(
+  ctx: AudioContext,
+  into: AudioNode,
+  onProblem: (p: DesktopAudioProblem | null) => void,
+): () => void {
+  let alive = true;
+  let stream: MediaStream | null = null;
+  let source: MediaStreamAudioSourceNode | null = null;
+  navigator.mediaDevices
+    .getDisplayMedia({
+      video: true,
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        // Not Onda's own sound (media on the monitoring device, Listen, the test chime): the
+        // stream already has it, so it would be heard twice. Measured: this leaves out every
+        // Onda window's sound and keeps other apps'.
+        restrictOwnAudio: true,
+      } as MediaTrackConstraints,
+    })
+    .then(
+      (s) => {
+        for (const t of s.getVideoTracks()) t.stop();
+        if (!alive) {
+          for (const t of s.getTracks()) t.stop();
+          return;
+        }
+        stream = s;
+        const track = s.getAudioTracks()[0];
+        if (!track || track.readyState === 'ended') return onProblem('permission');
+        track.addEventListener('ended', () => alive && onProblem('permission'));
+        onProblem(null);
+        source = ctx.createMediaStreamSource(new MediaStream([track]));
+        source.connect(into);
+        void ctx.resume();
+      },
+      (err: unknown) => {
+        if (alive)
+          onProblem(
+            err instanceof DOMException && err.name === 'NotAllowedError'
+              ? 'permission'
+              : 'unsupported',
+          );
+      },
+    );
+  return () => {
+    alive = false;
+    source?.disconnect();
+    for (const t of stream?.getTracks() ?? []) t.stop();
+  };
+}

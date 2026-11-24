@@ -26,8 +26,12 @@ _Updated 2026-11-24._
   (port `reference/lampstand/e2e/`).
 
 ## 3. Sound
-- [ ] **Desktop audio.** On macOS this needs ScreenCaptureKit loopback (macOS 13+); on Windows,
-  WASAPI loopback. The mixer channel exists but captures nothing.
+- [x] Desktop audio (system loopback through `getDisplayMedia`; main grants sound only;
+  `restrictOwnAudio` leaves out every Onda window's own sound, measured).
+- [ ] Desktop audio: a permission given while Onda is open may need Onda reopened (macOS);
+  the mixer retries when the window regains focus. Check on a packaged build.
+- [ ] Desktop audio on Windows (WASAPI loopback; untested) and on macOS before 14.2 (unsupported).
+- [ ] Packaged Mac app: `NSAudioCaptureUsageDescription` in Info.plist (System Audio Recording).
 - [ ] The Media channel's meter in the studio. Media plays straight to the monitoring device,
   outside the studio's mix, so its meter stays empty.
 - [ ] The stream's own levels while live, sent from the stream window to the mixer.

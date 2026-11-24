@@ -57,6 +57,17 @@ export function installGuards(
     }),
   );
   ses.setDevicePermissionHandler(() => false);
+  // Desktop audio: Onda's own pages get the computer's sound (loopback), never the screen.
+  ses.setDisplayMediaRequestHandler((request, callback) => {
+    const frame = request.frame;
+    if (!frame || !isTrustedUrl(frame.url) || !request.audioRequested) {
+      callback(null);
+      return;
+    }
+    // Chromium wants a picture with the sound: the asking page itself (the page drops it at
+    // once), so Onda never needs screen recording access.
+    callback({ video: frame, audio: 'loopback' });
+  });
 }
 
 /** In dev the page comes from Vite's server, so the (relaxed) CSP goes out as a header. */

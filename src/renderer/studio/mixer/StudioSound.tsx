@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { dbToGain } from '../audio/levels';
 import type { Channel } from '../audio/mixerModel';
 import { anySolo, stripParams } from '../audio/stripParams';
-import { captureMic, useChannelStrip } from '../audio/useChannelStrip';
+import { captureDesktop, captureMic, useChannelStrip } from '../audio/useChannelStrip';
 import { studioMix } from '../lib/studioMix';
 import { useMixerStore } from '../state/mixer';
 import { usePrefsStore } from '../state/prefs';
@@ -18,6 +18,15 @@ export function StudioSound() {
   const listening = useMixerStore((s) => s.listening);
   const sink = usePrefsStore((s) => s.monitorDeviceId);
   const solo = anySolo(channels);
+  const desktopProblem = useMixerStore((s) => s.desktopProblem);
+  // Coming back (e.g. from System Settings) after desktop audio was refused: try again.
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (desktopProblem !== 'permission') return;
+    const retry = (): void => setAttempt((n) => n + 1);
+    window.addEventListener('focus', retry);
+    return () => window.removeEventListener('focus', retry);
+  }, [desktopProblem]);
 
   useEffect(() => {
     const mix = studioMix();
@@ -31,18 +40,37 @@ export function StudioSound() {
   }, [listening, sink]);
 
   return channels
-    .filter((c) => c.kind === 'mic')
-    .map((c) => <StudioStrip key={c.id} channel={c} solo={solo} />);
+    .filter((c) => c.kind === 'mic' || c.kind === 'desktop')
+    .map((c) => (
+      <StudioStrip
+        key={c.id}
+        channel={c}
+        solo={solo}
+        attempt={c.kind === 'desktop' ? attempt : 0}
+      />
+    ));
 }
 
-function StudioStrip({ channel, solo }: { channel: Channel; solo: boolean }) {
+function StudioStrip({
+  channel,
+  solo,
+  attempt,
+}: {
+  channel: Channel;
+  solo: boolean;
+  /** Bumped to capture again (desktop audio after a refusal). */
+  attempt: number;
+}) {
   const { id, deviceId, denoise } = channel;
   const mix = studioMix();
-  useChannelStrip(mix.ctx, `${deviceId}|${denoise}`, stripParams(channel, solo), (s) => {
+  useChannelStrip(mix.ctx, `${deviceId}|${denoise}|${attempt}`, stripParams(channel, solo), (s) => {
     s.toMaster.connect(mix.master);
     s.toMonitor.connect(mix.monitor);
     const unmeter = mix.addMeter(id, s.meter);
-    const stop = captureMic(mix.ctx, deviceId, denoise, s.input);
+    const stop =
+      channel.kind === 'desktop'
+        ? captureDesktop(mix.ctx, s.input, (p) => useMixerStore.getState().setDesktopProblem(p))
+        : captureMic(mix.ctx, deviceId, denoise, s.input);
     return () => {
       stop();
       unmeter();

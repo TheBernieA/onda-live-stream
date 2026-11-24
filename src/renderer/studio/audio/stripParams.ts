@@ -69,6 +69,8 @@ export function stripParams(ch: Channel, soloActive: boolean): StripParams {
     fader: ch.muted ? 0 : dbToGain(ch.volumeDb),
     pan: ch.pan,
     toMaster: ch.buses.master ? 1 : 0,
-    toMonitor: ch.buses.a && (!soloActive || ch.solo) ? 1 : 0,
+    // Desktop audio is already on your speakers; sending it back out would loop through the
+    // capture and feed back.
+    toMonitor: ch.kind !== 'desktop' && ch.buses.a && (!soloActive || ch.solo) ? 1 : 0,
   };
 }

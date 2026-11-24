@@ -9,6 +9,7 @@ import {
   type Channel,
   type Master,
 } from '../audio/mixerModel';
+import type { DesktopAudioProblem } from '../audio/useChannelStrip';
 import { persisted } from '../lib/persisted';
 
 export const MixerSchema = z.object({
@@ -27,6 +28,9 @@ interface MixerState {
   update: (id: string, patch: Partial<Omit<Channel, 'id'>>) => void;
   updateMaster: (patch: Partial<Master>) => void;
   edit: (id: string | null) => void;
+  /** Why desktop audio is silent (null: it's sounding, or not tried yet). Not saved. */
+  desktopProblem: DesktopAudioProblem | null;
+  setDesktopProblem: (p: DesktopAudioProblem | null) => void;
   /** Lock or unlock every strip and the master. */
   lockAll: (locked: boolean) => void;
   /** Give a Mic/Aux slot a device, or disable it (null). */
@@ -43,6 +47,8 @@ export const useMixerStore = create<MixerState>()(
       master: { volumeDb: 0, muted: false, locked: false, limiter: { on: true, ceilingDb: -1 } },
       editing: null,
       listening: false,
+      desktopProblem: null,
+      setDesktopProblem: (desktopProblem) => set({ desktopProblem }),
       setListening: (listening) => set({ listening }),
       update: (id, patch) =>
         set((s) => ({ channels: s.channels.map((c) => (c.id === id ? { ...c, ...patch } : c)) })),

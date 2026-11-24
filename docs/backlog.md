@@ -51,7 +51,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 |---|---|---|
 | Mixer: what's left | Partly built | Built: every mic and the Media channel through `audio/channelStrip.ts` on the stream (trim, delay, gate worklet, low cut, 3-band EQ, compressor + make-up, fader, pan), noise suppression at capture, master + limiter; studio meters and Listen (bus A / solo on headphones, `lib/studioMix.ts`). Left: Media channel meter in the studio (its players play on the monitoring device, outside the studio mix); the stream's own levels (from the stream window) while live; bus B with guests; a better denoiser (RNNoise worklet) than the browser's; fully parametric EQ; a de-esser. |
 | Bus B mix-minus to guests | Planned | With guest calls. |
-| Desktop audio | Planned | ScreenCaptureKit loopback (macOS 13+), WASAPI loopback (Windows). |
+| Desktop audio | Built (macOS 14.2+) | `getDisplayMedia` answered by main with `{ video: <the asking frame>, audio: 'loopback' }` (CoreAudio tap; no screen access). Without System Audio Recording permission the track arrives ended: the mixer row says so and opens Settings. Onda's own sound is left out (`restrictOwnAudio`, measured across windows). Next: Windows test, app audio (one app's sound). |
 | App audio (one app's sound) | Investigate | |
 | "Add audio input" button in the mixer | Planned | Shows "soon" today. |
 | Disable Windows audio ducking | Investigate | Only matters if capture uses a communications stream. |

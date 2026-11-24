@@ -26,6 +26,9 @@ const api = {
   /** Which encoders work on this computer (null if main refused: not Onda's own page). */
   detectEncoders: (): Promise<EncoderSupport | null> =>
     ipcRenderer.invoke(Channels.detectEncoders) as Promise<EncoderSupport | null>,
+  /** Open the system settings where desktop audio (system sound recording) is allowed. */
+  openSoundPrivacy: (): Promise<boolean | null> =>
+    ipcRenderer.invoke(Channels.openSoundPrivacy) as Promise<boolean | null>,
   /** Onda's CPU and memory use (null if refused). */
   appMetrics: (): Promise<AppMetrics | null> =>
     ipcRenderer.invoke(Channels.appMetrics) as Promise<AppMetrics | null>,

@@ -12,6 +12,8 @@ export const Channels = {
   /** Which destinations have a key saved (never the keys). */
   savedStreamKeys: 'onda:stream-key:saved',
   forgetStreamKey: 'onda:stream-key:forget',
+  /** Open the system's privacy settings where desktop audio is allowed (a fixed page only). */
+  openSoundPrivacy: 'onda:system:sound-privacy',
   /** Onda's own CPU and memory use, for the status bar. */
   appMetrics: 'onda:app-metrics',
   /** The media library: list, pick files (native dialog), add dropped files, remove. */

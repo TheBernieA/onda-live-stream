@@ -7,6 +7,7 @@ import {
   Mic,
   Monitor,
   SlidersHorizontal,
+  TriangleAlert,
   UserRound,
   Volume2,
   VolumeX,
@@ -133,6 +134,32 @@ export function ChannelRow({ ch }: { ch: Channel }) {
           ))}
         </div>
       </div>
+      {ch.kind === 'desktop' && <DesktopAudioNote />}
+    </div>
+  );
+}
+
+/** Why desktop audio is silent, and where to fix it. */
+function DesktopAudioNote() {
+  const problem = useMixerStore((s) => s.desktopProblem);
+  if (!problem) return null;
+  return (
+    <div className="flex items-center gap-2 rounded-md bg-warn/10 px-2 py-1.5 text-[11.5px] text-warn">
+      <TriangleAlert size={12} className="shrink-0" />
+      <span className="min-w-0 flex-1">
+        {problem === 'permission'
+          ? 'Silent: allow Onda to record system audio (Screen & System Audio Recording › System Audio Recording Only), then reopen Onda.'
+          : 'This computer can’t share its sound with Onda (macOS 14.2 or later is needed).'}
+      </span>
+      {problem === 'permission' && window.onda.platform === 'darwin' && (
+        <button
+          type="button"
+          onClick={() => void window.onda.openSoundPrivacy()}
+          className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-ink hover:bg-white/10"
+        >
+          Open Settings
+        </button>
+      )}
     </div>
   );
 }
