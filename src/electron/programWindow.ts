@@ -4,6 +4,8 @@ import { Channels } from './ipcContract';
 import { secureWebPreferences } from './security/hardening';
 import { noteActivity } from './stallWatch';
 
+/** Paints in a row at the wrong size before the window is reopened at the right one (2 s). */
+const RESIZE_GIVE_UP = 60;
 /** How big a part from the studio may be (the logo is a data URL of up to ~2 MB). */
 const MAX_PART_BYTES = 4_000_000;
 
@@ -32,6 +34,10 @@ export class ProgramWindow {
   /** The stream's size (frames painted at another scale are brought to it). */
   private size = { width: 0, height: 0 };
   private fps = 30;
+  /** Paints in a row at another size than the stream's (each is scaled here, on the CPU). */
+  private offSize = 0;
+  /** The window was resized in place (not reopened) since it opened. */
+  private resized = false;
 
   constructor(
     private readonly d: {
@@ -100,11 +106,15 @@ export class ProgramWindow {
       noteActivity('program:resize');
       this.size = { width: o.width, height: o.height };
       this.frame = null;
+      this.offSize = 0;
+      this.resized = true;
       this.win.setContentSize(o.width, o.height);
       this.win.webContents.invalidate();
       return;
     }
     this.size = { width: o.width, height: o.height };
+    this.offSize = 0;
+    this.resized = false;
     const win = new BrowserWindow({
       width: o.width,
       height: o.height,
@@ -133,10 +143,25 @@ export class ProgramWindow {
       const t0 = performance.now();
       const got = image.getSize();
       // A screen scale other than 1 paints bigger than the stream: bring it to the stream's size.
-      const sized =
-        got.width === this.size.width && got.height === this.size.height
-          ? image
-          : image.resize({ ...this.size, quality: 'good' });
+      const fits = got.width === this.size.width && got.height === this.size.height;
+      this.offSize = fits ? 0 : this.offSize + 1;
+      // A resize in place that didn't take (the OS kept the old size; never seen on a Mac):
+      // reopen at the stream's size rather than scale every frame for the rest of the stream.
+      // (A screen scale other than 1 doesn't count: deviceScaleFactor is 1.)
+      // Only after a resize in place: a fresh window that can't have the size either (a small
+      // screen) is scaled, as before, rather than reopened over and over.
+      if (this.resized && this.offSize === RESIZE_GIVE_UP) {
+        this.d.log.warn('stream window kept another size; reopening', {
+          got: `${got.width}x${got.height}`,
+          want: `${this.size.width}x${this.size.height}`,
+        });
+        const now = { ...this.size, fps: this.fps };
+        setImmediate(() => {
+          this.close();
+          this.start(now);
+        });
+      }
+      const sized = fits ? image : image.resize({ ...this.size, quality: 'good' });
       this.frame = { data: sized.toBitmap(), ...this.size };
       const ms = performance.now() - t0;
       const c = this.paintCost;

@@ -128,3 +128,13 @@ _Updated 2026-11-24._
 
 ## Housekeeping
 - [ ] About 10 test recordings in ~/Movies/Onda from development: keep or delete.
+
+## Windows (never run yet: needs a Windows PC)
+- [ ] Go live for 20+ min with the log: encoder chosen (NVENC/QSV/AMF/MF or x264), `stream
+  health` lines (late frames, paint size = stream size), `main stalled` lines.
+- [ ] Lighten / Back to …: the stream window resizes in place (no `kept another size;
+  reopening` line), recording parts at each size.
+- [ ] A 1080p stream on a screen smaller than 1080p: paint size in the health line.
+- [ ] Desktop audio (loopback), cameras, Media sound, Movies → Videos folder.
+- [ ] Health panel encoder CPU/memory: `sampleProcess` has no Windows path (`ps`); add one that's
+  cheap (PowerShell every 2 s is too heavy).

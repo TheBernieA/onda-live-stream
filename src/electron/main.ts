@@ -85,6 +85,9 @@ function focusApp(): void {
 
 app.setName('Onda');
 registerSchemes();
+// The stream is drawn in a hidden window: Chromium would treat it as a background page and,
+// on Windows, lower its process priority (backgroundThrottling covers its timers, not that).
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
 void app.whenReady().then(() => {
   log.info('Onda started', {
     version: app.getVersion(),

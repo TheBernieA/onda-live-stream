@@ -436,7 +436,11 @@ restarted.
 - **Mac**: ship Onda's own ffmpeg (mbedTLS) or RTMPS stalls. This dev Mac has **no Rosetta**:
   the mac-x64 binary can only be checked statically (`file`, `otool`), never run.
 - **Windows**: ffmpeg 9.0.2 (Gyan's build) pinned in `prepareFfmpeg.mjs`; every hardware encoder
-  is listed whatever the GPU, hence `probeEncoders`. WebCodecs hardware H.264 goes through Media
+  is listed whatever the GPU, hence `probeEncoders`. ffmpeg runs above normal priority (Windows
+  allows it; macOS needs root, so there it stays normal); `disable-renderer-backgrounding` keeps
+  the hidden stream window's priority; `powerSaveBlocker` keeps the PC awake while live. The
+  Health panel's encoder CPU/memory is Mac-only (`sampleProcess` uses `ps`). Never run on
+  Windows yet: see TODO.md › Windows. WebCodecs hardware H.264 goes through Media
   Foundation; `isConfigSupported` decides GPU vs CPU.
 - **`ELECTRON_RUN_AS_NODE`** is set in this machine's shell (from the editor): Electron then runs
   as plain Node. Launch the app and Playwright with `env -u ELECTRON_RUN_AS_NODE …`.

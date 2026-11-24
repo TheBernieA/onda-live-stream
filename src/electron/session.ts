@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, statSync } from 'node:fs';
-import { cpus, totalmem } from 'node:os';
+import { constants as osConstants, cpus, setPriority, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { monitorEventLoopDelay, type IntervalHistogram } from 'node:perf_hooks';
 import { createInterface } from 'node:readline';
@@ -464,6 +464,13 @@ export class Session {
     });
     this.child = child;
     this.tail = [];
+    // The encoder comes first: a busy app or browser never starves it (Windows allows this
+    // without admin; macOS needs root to raise priority, so there it stays at normal).
+    try {
+      if (child.pid) setPriority(child.pid, osConstants.priority.PRIORITY_ABOVE_NORMAL);
+    } catch {
+      // not allowed here: it runs at normal priority
+    }
     const video = child.stdin;
     const sound = child.stdio[3] as Writable | null;
     video?.on('error', () => undefined); // EPIPE when ffmpeg goes: its exit is handled below
