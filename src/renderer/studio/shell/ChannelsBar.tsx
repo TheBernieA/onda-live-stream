@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ChevronRight, Plus, ThumbsUp, Users } from 'lucide-react';
 import { PlatformMark } from '../components/PlatformMark';
 import { Switch } from '../components/Switch';
@@ -8,6 +9,7 @@ import { useLayoutStore } from '../state/layout';
 import { useStudioStore, type Destination } from '../state/studio';
 import { useUiStore } from '../state/ui';
 import { useSessionStore } from '../state/session';
+import { useStreamKeysStore } from '../state/streamKeys';
 
 /** Viewers and likes come from each platform once it's signed in (platform sign-in is planned). */
 const SIGN_IN_HINT = 'Viewers and likes appear once Onda can sign in to this platform (soon)';
@@ -107,6 +109,7 @@ function ChannelChip({ d, tabbable }: { d: Destination; tabbable: boolean }) {
   );
   const dot = !d.enabled ? 'off' : (live?.state ?? 'on');
   const openDialog = useUiStore((s) => s.openDestinationDialog);
+  const name = useChannelName(d);
   return (
     <div
       className={cn(
@@ -135,7 +138,7 @@ function ChannelChip({ d, tabbable }: { d: Destination; tabbable: boolean }) {
           />
         </span>
         <span className="flex flex-col leading-none">
-          <span className="max-w-28 truncate text-[12px] font-semibold">{d.name}</span>
+          <span className="max-w-28 truncate text-[12px] font-semibold">{name}</span>
           {PLATFORMS[d.platform].hasTitle ? (
             <Readings platform={d.platform} />
           ) : (
@@ -146,11 +149,25 @@ function ChannelChip({ d, tabbable }: { d: Destination; tabbable: boolean }) {
       <Switch
         size="sm"
         checked={d.enabled}
-        label={`Stream to ${d.name}`}
+        label={`Stream to ${name}`}
         onChange={(enabled) => update(d.id, { enabled })}
       />
     </div>
   );
+}
+
+/**
+ * The channel's own name when Onda knows whose channel the key opens (a connected YouTube
+ * channel); otherwise the destination's name.
+ */
+function useChannelName(d: Destination): string {
+  const signIn = PLATFORMS[d.platform].info.signIn === 'youtube';
+  const found = useStreamKeysStore((s) => (signIn ? s.channels[d.id] : undefined));
+  const identify = useStreamKeysStore((s) => s.identify);
+  useEffect(() => {
+    if (signIn) void identify([d.id]);
+  }, [d.id, signIn, identify]);
+  return found?.state === 'channel' ? found.name : d.name;
 }
 
 const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
