@@ -17,7 +17,7 @@ export function BackgroundAudio() {
     const a = el.current;
     if (!a) return;
     a.volume = volume;
-  }, [volume]);
+  }, [volume, mediaId]); // a new track's element starts at full volume otherwise
   useEffect(() => {
     const a = el.current;
     if (!a || !mediaId) return;

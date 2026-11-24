@@ -240,7 +240,9 @@ function CameraView({
   const { stream, problem, retry } = useCamera(item.deviceId, item.quality);
   // Each stage draws its own effect: Live keeps its copy's until the next send.
   const processor = useEffectProcessor(stageKey, item.id, stream, item.effect);
-  if (stream && processor) return <EffectCanvas processor={processor} mirror={item.mirror} />;
+  if (stream && processor) {
+    return <EffectCanvas processor={processor} mirror={item.mirror} onAspect={learnAspect} />;
+  }
   if (stream) {
     return <StreamVideo stream={stream} mirror={item.mirror} onAspect={learnAspect} />;
   }

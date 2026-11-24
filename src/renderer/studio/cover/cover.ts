@@ -24,6 +24,11 @@ export const CoverSettingsSchema = z.object({
   fadeMs: z.number().int().min(0).max(5000),
   /** Microphones go quiet while covered, and come back as they were. */
   muteMics: z.boolean(),
+  /**
+   * The microphones the cover muted (saved too: if Onda quits while covered, they're unmuted on
+   * the next launch instead of staying muted with nothing to undo it).
+   */
+  muted: z.array(z.string().max(64)).max(32).prefault([]),
 });
 export type CoverSettings = z.infer<typeof CoverSettingsSchema>;
 
@@ -36,6 +41,7 @@ export const DEFAULT_COVER: CoverSettings = {
   volume: 0.5,
   fadeMs: 800,
   muteMics: true,
+  muted: [],
 };
 
 /** The cover without a file that left Media (its music, or its picture). */

@@ -3,6 +3,7 @@ import type { MediaItem } from '../contract';
 import { useCoverStore } from './cover';
 import { useStudioStore } from './studio';
 import { useUiStore } from './ui';
+import { usePlayerStore } from './player';
 
 /** The media library as main has it (main keeps the files; this is the list). */
 interface MediaState {
@@ -52,6 +53,7 @@ export const useMediaStore = create<MediaState>()((set, get) => {
       set((s) => ({ items: s.items.filter((i) => i.id !== id) }));
       useStudioStore.getState().removeMedia(id);
       useCoverStore.getState().forgetMedia(id);
+      if (usePlayerStore.getState().mediaId === id) usePlayerStore.getState().stop();
     },
   };
 });

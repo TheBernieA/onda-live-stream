@@ -1,12 +1,13 @@
 import type { z } from 'zod';
 
 /**
- * What can be kept of a saved value that doesn't fully match its schema: a bad field falls back
- * to its default, a bad entry of a list or map is dropped, the rest is kept. So one damaged
- * value (an item from an older version, a number out of range) costs that value, never the
- * whole studio. Returns undefined when nothing usable is left.
+ * What can be kept of a saved value that doesn't fully match its schema: a bad field takes the
+ * value it would have without a save (`fallback`, e.g. the store's defaults) or its schema
+ * default, a bad entry of a list or map is dropped, and the rest is kept. So one damaged value
+ * (an item from an older version, a number out of range) costs that value, never the whole
+ * studio. Returns undefined when nothing usable is left.
  */
-export function salvage(schema: z.ZodType, value: unknown): unknown {
+export function salvage(schema: z.ZodType, value: unknown, fallback?: unknown): unknown {
   const whole = schema.safeParse(value);
   if (whole.success) return whole.data;
   const def = (schema as unknown as { def: SchemaDef }).def;
@@ -16,13 +17,15 @@ export function salvage(schema: z.ZodType, value: unknown): unknown {
     case 'default':
     case 'optional':
     case 'nullable':
-      return def.innerType ? salvage(def.innerType, value) : undefined;
+      return def.innerType ? salvage(def.innerType, value, fallback) : undefined;
     case 'object': {
       if (!isRecord(value) || !def.shape) return undefined;
       const kept: Record<string, unknown> = {};
+      const fb = isRecord(fallback) ? fallback : {};
       for (const [key, field] of Object.entries(def.shape)) {
-        const v = salvage(field, value[key]);
+        const v = salvage(field, value[key], fb[key]);
         if (v !== undefined) kept[key] = v;
+        else if (fb[key] !== undefined) kept[key] = fb[key];
       }
       // Fields that were dropped now take their defaults (or the object can't be used).
       const again = schema.safeParse(kept);

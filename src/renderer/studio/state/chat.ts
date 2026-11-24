@@ -12,6 +12,9 @@ interface ChatState extends ChatFeed {
 }
 
 let followers = 0;
+// A new page (first load or a reload) isn't following yet: tell main, which may still be
+// following for the page that was here before.
+void window.onda.chat.watch(false);
 let unsubscribe: (() => void) | null = null;
 
 export const useChatStore = create<ChatState>()((set) => ({

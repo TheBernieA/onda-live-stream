@@ -88,8 +88,11 @@ export class EffectProcessor {
   constructor(
     private readonly stream: MediaStream,
     effect: CameraEffect,
+    /** The GPU context was lost: the caller shows the plain camera from now on. */
+    onLost: () => void,
   ) {
     this.renderer = new EffectRenderer();
+    this.renderer.onLost = onLost;
     this.effect = effect;
     this.frames = new FrameSource(stream, () => this.frame());
     this.useMask();
@@ -162,7 +165,15 @@ export function useEffectProcessor(
   useEffect(() => {
     if (!key || !stream || failed.has(key)) return;
     try {
-      return processors.acquire(key, () => new EffectProcessor(stream, latest.current)).release;
+      const lease = processors.acquire(
+        key,
+        () =>
+          new EffectProcessor(stream, latest.current, () => {
+            failed.add(key);
+            processors.evict(key, lease.value);
+          }),
+      );
+      return lease.release;
     } catch {
       failed.add(key);
       return undefined;

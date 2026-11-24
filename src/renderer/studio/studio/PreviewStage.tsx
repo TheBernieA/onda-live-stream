@@ -14,6 +14,7 @@ import { StageItems } from './StageItems';
 import { AnchorBadge, usePlacementDrag } from './usePlacementDrag';
 import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
+import { useCoverStore } from '../state/cover';
 
 /**
  * The picture. Normally one stage: what's live. In studio mode two: Edit, where the next scene
@@ -239,8 +240,11 @@ function Stage({
   caption,
   fadeMs = 0,
   stageKey,
-  audible = false,
+  audible: audibleProp = false,
 }: StageProps) {
+  // A covered Live is silent too (its videos), not just hidden.
+  const covered = useCoverStore((s) => s.on);
+  const audible = audibleProp && !(covered && stageKey !== 'edit');
   const isLive = stageKey === 'live';
   // The placeholder shows only on a truly empty picture: no background and nothing showing
   // (a hidden, i.e. switched-off, camera leaves its scene's background in view).

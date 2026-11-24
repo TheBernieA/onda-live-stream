@@ -3,8 +3,9 @@ import { useStudioStore } from './studio';
 import { useUiStore, type Selection } from './ui';
 
 /**
- * Whether a selected item is still on screen where it was picked: its stage still shows its
- * scene, and it's still there and visible. Pure, for the guard below.
+ * Whether a selected item is still where it was picked: its stage still shows its scene and the
+ * item is still in it. A hidden item can stay selected (to edit it, or turn it back on from the
+ * lists); only visible items get a toolbar on the picture. Pure, for the guard below.
  */
 export function stillShown(
   sel: Selection,
@@ -21,7 +22,7 @@ export function stillShown(
           : s.activeSceneId
         : null; // Live isn't editable: nothing stays selected there
   if (stageScene !== sel.sceneId) return false;
-  return s.items[sel.sceneId]?.some((i) => i.id === sel.itemId && i.visible) ?? false;
+  return s.items[sel.sceneId]?.some((i) => i.id === sel.itemId) ?? false;
 }
 
 /**

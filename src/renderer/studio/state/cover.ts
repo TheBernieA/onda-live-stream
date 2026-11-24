@@ -15,8 +15,6 @@ interface CoverState extends CoverSettings {
   on: boolean;
   /** When the countdown reaches 0:00 (ms since the epoch), if there is one. */
   endsAt: number | null;
-  /** The microphones the cover muted, to turn back on when it lifts. */
-  muted: string[];
   toggle: () => void;
   setCover: (patch: Partial<CoverSettings>) => void;
   /** A file left Media: the cover stops using it. */
@@ -29,7 +27,6 @@ export const useCoverStore = create<CoverState>()(
       ...DEFAULT_COVER,
       on: false,
       endsAt: null,
-      muted: [],
       toggle: () => {
         const s = get();
         const mixer = useMixerStore.getState();
@@ -50,15 +47,26 @@ export const useCoverStore = create<CoverState>()(
       setCover: (patch) => set(patch),
       forgetMedia: (mediaId) => set((s) => coverWithoutMedia(s, mediaId)),
     }),
-    persisted<CoverState, typeof CoverSettingsSchema>('cover', CoverSettingsSchema, (s) => ({
-      image: s.image,
-      title: s.title,
-      subtitle: s.subtitle,
-      countdown: s.countdown,
-      musicId: s.musicId,
-      volume: s.volume,
-      fadeMs: s.fadeMs,
-      muteMics: s.muteMics,
-    })),
+    persisted<CoverState, typeof CoverSettingsSchema>(
+      'cover',
+      CoverSettingsSchema,
+      (s) => ({
+        image: s.image,
+        title: s.title,
+        subtitle: s.subtitle,
+        countdown: s.countdown,
+        musicId: s.musicId,
+        volume: s.volume,
+        fadeMs: s.fadeMs,
+        muteMics: s.muteMics,
+        muted: s.muted,
+      }),
+      // Onda opens uncovered: microphones a cover muted when Onda last closed come back on.
+      (saved) => {
+        const mixer = useMixerStore.getState();
+        for (const id of saved.muted) mixer.update(id, { muted: false });
+        return { ...saved, muted: [] };
+      },
+    ),
   ),
 );

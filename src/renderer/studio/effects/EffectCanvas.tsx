@@ -6,12 +6,19 @@ import type { EffectProcessor } from './processor';
 export function EffectCanvas({
   processor,
   mirror,
+  onAspect,
   className,
 }: {
   processor: EffectProcessor;
   mirror: boolean;
+  /** The picture's shape (height / width) when it's known or changes (a phone turned). */
+  onAspect?: (aspect: number) => void;
   className?: string;
 }) {
+  const report = useRef(onAspect);
+  useEffect(() => {
+    report.current = onAspect;
+  });
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const view = ref.current;
@@ -23,6 +30,7 @@ export function EffectCanvas({
       if (view.width !== src.width || view.height !== src.height) {
         view.width = src.width;
         view.height = src.height;
+        report.current?.(src.height / src.width);
       }
       ctx.clearRect(0, 0, view.width, view.height);
       ctx.drawImage(src, 0, 0);

@@ -74,6 +74,9 @@ export interface Mask {
 
 export class EffectRenderer {
   readonly canvas = document.createElement('canvas');
+  /** The GPU context was taken back; nothing more can be drawn. */
+  lost = false;
+  onLost: (() => void) | null = null;
   private readonly gl: WebGL2RenderingContext;
   private readonly frameTex: WebGLTexture;
   private readonly maskTex: WebGLTexture;
@@ -89,6 +92,13 @@ export class EffectRenderer {
     });
     if (!gl) throw new Error('WebGL2 unavailable');
     this.gl = gl;
+    // The browser may take a GPU context back (it keeps only so many per page): say so, so the
+    // camera falls back to its plain picture instead of freezing.
+    this.canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.lost = true;
+      this.onLost?.();
+    });
     const program = link(gl, VERTEX, FRAGMENT);
     gl.useProgram(program);
 
@@ -111,6 +121,7 @@ export class EffectRenderer {
   }
 
   draw(video: HTMLVideoElement, effect: CameraEffect, mask: Mask | null): void {
+    if (this.lost) return;
     const { gl, u } = this;
     const w = video.videoWidth;
     const h = video.videoHeight;

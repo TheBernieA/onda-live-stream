@@ -20,7 +20,8 @@ export function persisted<T, S extends z.ZodType>(
     storage: createJSONStorage(() => localStorage),
     partialize: pick,
     merge: (saved, current) => {
-      const kept = salvage(schema, saved);
+      // A field that can't be kept takes what the store would have without a save.
+      const kept = salvage(schema, saved, pick(current));
       return kept === undefined ? current : { ...current, ...restore(kept as z.infer<S>) };
     },
   };

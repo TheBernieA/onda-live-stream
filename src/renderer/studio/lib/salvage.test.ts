@@ -48,4 +48,15 @@ describe('salvage', () => {
     expect(salvage(Studio, { title: 'x'.repeat(20), scenes: [{ id: 'a' }] })).toBeUndefined();
     expect(salvage(Studio, 'nonsense')).toBeUndefined();
   });
+
+  it('a bad field with no default takes the fallback (the store’s own value)', () => {
+    const Logo = z.object({ size: z.number().max(0.5), name: z.string() });
+    const S = z.object({ logo: Logo, title: z.string() });
+    const saved = { logo: { size: 0.9, name: 'mine' }, title: 'Show' };
+    const fallback = { logo: { size: 0.1, name: '' }, title: '' };
+    expect(salvage(S, saved, fallback)).toEqual({
+      logo: { size: 0.1, name: 'mine' },
+      title: 'Show',
+    });
+  });
 });

@@ -24,11 +24,13 @@ describe('stillShown', () => {
   it('keeps an item that is visible in Preview’s scene', () => {
     expect(stillShown({ sceneId: 'a', itemId: '1', stage: 'edit' }, studio)).toBe(true);
   });
-  it('lets go when Preview moves to another scene, the item hides, or it is gone', () => {
+  it('keeps a hidden item (to edit it from the lists)', () => {
+    expect(stillShown({ sceneId: 'a', itemId: '2', stage: 'edit' }, studio)).toBe(true);
+  });
+  it('lets go when Preview moves to another scene, or the item is gone', () => {
     expect(
       stillShown({ sceneId: 'a', itemId: '1', stage: 'edit' }, { ...studio, previewSceneId: 'b' }),
     ).toBe(false);
-    expect(stillShown({ sceneId: 'a', itemId: '2', stage: 'edit' }, studio)).toBe(false);
     expect(stillShown({ sceneId: 'a', itemId: '9', stage: 'edit' }, studio)).toBe(false);
   });
   it('lets go when studio mode changes the stage it was picked on', () => {
