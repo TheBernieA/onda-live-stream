@@ -304,11 +304,9 @@ function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: S
             unit="in all"
             // Late while the upload stalls is the delay's story (its tile warns), not this one's.
             warn={(last(history.late) ?? 0) > 2 && (live?.delayMs ?? 0) < 1000}
-            tip="Frames the encoder couldn’t take on time, sent as a repeat of the picture. A few now and then are fine. While the upload stalls, ffmpeg can’t take frames either: those are counted apart."
+            tip="Frames the encoder couldn’t take on time, sent as a repeat of the picture. A few now and then are fine. While the upload stalls, ffmpeg can’t take frames either: the note counts those (“upload”), not the computer’s."
             extra={
-              live?.droppedUpload
-                ? `${live.droppedUpload.toLocaleString()} in upload stalls`
-                : undefined
+              live?.droppedUpload ? `${live.droppedUpload.toLocaleString()} upload` : undefined
             }
           >
             <Sparkline
@@ -451,18 +449,21 @@ function Tile({
         <Icon size={12} />
         {label}
       </div>
-      <div className="mt-0.5 flex items-baseline gap-1">
+      <div className="mt-0.5 flex min-w-0 items-baseline gap-1">
         <span
           className={cn(
-            'truncate font-semibold tabular-nums',
+            // The reading never gives way to its note: the note truncates instead.
+            'shrink-0 font-semibold tabular-nums',
             small ? 'text-[14px] leading-[27px]' : 'text-[18px]',
             value === '—' ? 'text-ink-3' : warn ? 'text-warn' : 'text-ink',
           )}
         >
           {value}
         </span>
-        <span className="text-[11px] text-ink-3">{unit}</span>
-        {extra && <span className="ml-auto truncate text-[10.5px] text-ink-3">{extra}</span>}
+        <span className="shrink-0 text-[11px] whitespace-nowrap text-ink-3">{unit}</span>
+        {extra && (
+          <span className="ml-auto min-w-0 truncate text-[10.5px] text-ink-3">{extra}</span>
+        )}
       </div>
       <div className="mt-1">{children}</div>
     </div>
