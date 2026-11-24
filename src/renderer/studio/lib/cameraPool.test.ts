@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cameraConstraints, cameraProblem, CameraPool, LINGER_MS } from './cameraPool';
+import { cameraConstraints, cameraProblem, CameraPool } from './cameraPool';
+import { LINGER_MS } from './refPool';
 
 /** A camera stream stand-in: tracks that can be stopped or "unplugged". */
 function fakeStream() {

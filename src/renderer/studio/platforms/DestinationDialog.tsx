@@ -10,7 +10,7 @@ import { forgetStreamKey } from '../state/deletions';
 import { useStreamKeysStore } from '../state/streamKeys';
 import { useStudioStore, type Destination } from '../state/studio';
 import { useUiStore, type DestinationDialog as DialogState } from '../state/ui';
-import { ACCOUNT_PLATFORMS, type AccountPlatform } from '../../../electron/ipcContract';
+import { ACCOUNT_PLATFORMS, type AccountPlatform } from '../contract';
 import { AccountConnect } from './AccountConnect';
 import { checkDestination } from './destinationForm';
 import { PLATFORM_IDS, PLATFORMS, type PlatformId } from './platforms';

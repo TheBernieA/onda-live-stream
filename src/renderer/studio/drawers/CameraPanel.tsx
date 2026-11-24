@@ -16,11 +16,13 @@ import {
 import { cn } from '../lib/cn';
 import { requestCameraAccess, useCameras, type AccessResult } from '../lib/devices';
 import { PlaceButtons } from '../scenes/PlaceButtons';
-import { freeCorner, type CameraSceneItem } from '../scenes/sceneItems';
-import { usePlaceItem, type PlaceTarget } from '../scenes/usePlaceItem';
+import { cornerPlacement, FULL_FRAME, type CameraSceneItem } from '../scenes/sceneItems';
+import { type StageTarget } from '../scenes/sceneModel';
+import { usePlaceItem } from '../scenes/usePlaceItem';
 import { usePrefsStore } from '../state/prefs';
 import { useUiStore } from '../state/ui';
 import { DrawerFrame } from './Drawer';
+import { SectionLabel } from '../components/SectionLabel';
 
 const QUALITY_LABEL: Record<CameraQuality, string> = {
   '720p': '720p',
@@ -71,7 +73,7 @@ function Chooser({ cameras }: { cameras: MediaDeviceInfo[] }) {
   const { stream, problem, retry } = useCamera(chosen?.deviceId ?? null, prefs.quality);
   const [aspect, setAspect] = useState(9 / 16);
 
-  const add = (to: PlaceTarget): void => {
+  const add = (to: StageTarget): void => {
     if (!chosen) return;
     place(to, (inScene) => {
       // The first picture in a scene fills it; later ones go to a free corner.
@@ -86,9 +88,7 @@ function Chooser({ cameras }: { cameras: MediaDeviceInfo[] }) {
         aspect,
         effect: DEFAULT_EFFECT,
         visible: true,
-        placement: first
-          ? { anchor: 'center', x: 0, y: 0, size: 1, margin: 0 }
-          : { anchor: freeCorner(inScene), x: 0, y: 0, size: 0.32, margin: 0.025 },
+        placement: first ? FULL_FRAME : cornerPlacement(inScene),
       };
       return item;
     });
@@ -105,7 +105,7 @@ function Chooser({ cameras }: { cameras: MediaDeviceInfo[] }) {
       </div>
 
       <section className="flex flex-col gap-1.5">
-        <Label>Camera</Label>
+        <SectionLabel className="px-0.5">Camera</SectionLabel>
         <ul role="radiogroup" aria-label="Camera" className="flex flex-col gap-0.5">
           {cameras.map((c) => {
             const on = c.deviceId === chosen?.deviceId;
@@ -140,7 +140,7 @@ function Chooser({ cameras }: { cameras: MediaDeviceInfo[] }) {
       </section>
 
       <section className="flex flex-col gap-1.5">
-        <Label>Quality</Label>
+        <SectionLabel className="px-0.5">Quality</SectionLabel>
         <Segmented
           label="Quality"
           size="sm"
@@ -189,9 +189,3 @@ function PhoneTip() {
     </button>
   );
 }
-
-const Label = ({ children }: { children: string }) => (
-  <h3 className="px-0.5 text-[10.5px] font-semibold tracking-[0.1em] text-ink-3 uppercase">
-    {children}
-  </h3>
-);

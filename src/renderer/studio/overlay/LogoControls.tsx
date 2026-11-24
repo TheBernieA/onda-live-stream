@@ -8,8 +8,7 @@ import { LOGO_ACCEPT, loadLogo } from './loadLogo';
 import { ANCHORS, logoBox, type Anchor } from './logoPlacement';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
-
-const pct = (v: number): string => `${Math.round(v * 100)}%`;
+import { percent } from '../lib/format';
 
 /** Pick a logo file (button or drop) and hand it to the studio, or explain what went wrong. */
 function useLogoPicker() {
@@ -159,7 +158,7 @@ export function LogoControls() {
         min={0.03}
         max={0.4}
         step={0.005}
-        format={pct}
+        format={percent}
         onChange={(size) => placeLogo({ ...logo, ...fit({ ...logo, size }) })}
       />
       <Slider
@@ -168,7 +167,7 @@ export function LogoControls() {
         min={0.1}
         max={1}
         step={0.01}
-        format={pct}
+        format={percent}
         onChange={(opacity) => setLogo({ opacity })}
       />
       <Slider
@@ -177,7 +176,7 @@ export function LogoControls() {
         min={0}
         max={0.08}
         step={0.0025}
-        format={pct}
+        format={percent}
         disabled={!logo.anchor}
         onChange={(margin) => placeLogo({ ...logo, margin })}
       />

@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Ban, Check, ImagePlus } from 'lucide-react';
-import { mediaUrl, type MediaItem } from '../../../electron/mediaTypes';
+import { mediaUrl, type MediaItem } from '../contract';
 import { cn } from '../lib/cn';
 import { useMediaStore } from '../state/media';
 import { BACKGROUND_PRESETS } from './presets';

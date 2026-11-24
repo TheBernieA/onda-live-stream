@@ -20,6 +20,7 @@ import { HISTORY, useAppMetrics, type MetricsHistory } from '../lib/useAppMetric
 import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
+import { SectionLabel } from '../components/SectionLabel';
 
 /** The stream's readings (StreamStatus in src/engine/types.ts); filled in once the session is connected. */
 const STREAM_READINGS: { icon: LucideIcon; label: string; unit: string }[] = [
@@ -178,9 +179,7 @@ function Group({ title, note, children }: { title: string; note: string; childre
   return (
     <section className="mt-3 first-of-type:mt-0">
       <div className="mb-2 flex items-baseline justify-between">
-        <h3 className="text-[10.5px] font-semibold tracking-[0.1em] text-ink-3 uppercase">
-          {title}
-        </h3>
+        <SectionLabel>{title}</SectionLabel>
         <span className="text-[11px] text-ink-3">{note}</span>
       </div>
       {children}

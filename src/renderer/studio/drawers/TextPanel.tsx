@@ -4,17 +4,19 @@ import { Badge } from '../components/Badge';
 import { TextInput } from '../components/Field';
 import { Slider } from '../components/Slider';
 import { cn } from '../lib/cn';
-import type { SceneItem, TextSceneItem } from '../scenes/sceneItems';
+import type { TextSceneItem } from '../scenes/sceneItems';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 import { PlaceButtons } from '../scenes/PlaceButtons';
 import { sceneFor } from '../scenes/sceneModel';
-import { usePlaceItem, type PlaceTarget } from '../scenes/usePlaceItem';
+import { type StageTarget } from '../scenes/sceneModel';
+import { usePlaceItem } from '../scenes/usePlaceItem';
 import { TextGraphic } from '../text/TextGraphic';
 import { TEMPLATES, TEXT_TEMPLATES, type TextTemplateId } from '../text/templates';
 import { DrawerFrame } from './Drawer';
+import { SectionLabel } from '../components/SectionLabel';
+import { NO_ITEMS } from '../scenes/sceneItems';
 
-const NO_ITEMS: SceneItem[] = [];
 const SWATCHES = ['', '#ff3358', '#f5b942', '#34d399', '#38bdf8', '#ffffff', '#111114'];
 
 type Fields = Pick<TextSceneItem, 'template' | 'title' | 'subtitle' | 'accent' | 'speed'>;
@@ -55,9 +57,7 @@ function Gallery({ onPick }: { onPick: (t: TextTemplateId) => void }) {
   return (
     <div className="flex flex-col gap-4 p-3">
       <section>
-        <h3 className="mb-2 px-0.5 text-[10.5px] font-semibold tracking-[0.1em] text-ink-3 uppercase">
-          Templates
-        </h3>
+        <SectionLabel className="mb-2 px-0.5">Templates</SectionLabel>
         <ul className="flex flex-col gap-2">
           {TEXT_TEMPLATES.map((t) => (
             <li key={t}>
@@ -205,7 +205,7 @@ function EditDraft({
   onDone: () => void;
 }) {
   const placeItem = usePlaceItem();
-  const add = (to: PlaceTarget): void => {
+  const add = (to: StageTarget): void => {
     placeItem(to, () => {
       const item: TextSceneItem = {
         id: crypto.randomUUID(),
@@ -265,9 +265,9 @@ function InScene() {
   if (texts.length === 0) return null;
   return (
     <section>
-      <h3 className="mb-2 px-0.5 text-[10.5px] font-semibold tracking-[0.1em] text-ink-3 uppercase">
+      <SectionLabel className="mb-2 px-0.5">
         In this scene{studioMode ? ' (Preview)' : ''}
-      </h3>
+      </SectionLabel>
       <ul className="flex flex-col gap-1">
         {texts.map((t) => (
           <li key={t.id}>

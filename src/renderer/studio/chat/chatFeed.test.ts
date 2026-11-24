@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatMessage } from '../../../electron/ipcContract';
+import type { ChatMessage } from '../contract';
 import { applyChatEvent, canSend, EMPTY_FEED, FEED_LIMIT } from './chatFeed';
 
 const msg = (id: string, at: number): ChatMessage => ({

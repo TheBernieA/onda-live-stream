@@ -213,6 +213,12 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
 - **Logo and background** aren't docks: Settings › Logo & background, and the Logo / Background
   buttons in the preview header (`studio/QuickLooks.tsx`) open the same controls
   (`overlay/LogoControls.tsx`, `overlay/BackgroundOptions.tsx`) over the picture.
+- **Where shared things live** (use these, don't redeclare): `studio/contract.ts` (every type and
+  constant the page shares with main: IPC payloads, `mediaUrl`, `ACCOUNT_PLATFORMS`…; page code
+  never imports src/electron directly), `lib/format.ts` (`percent`, `seconds`, `fileSize`),
+  `components/SectionLabel.tsx` (the small uppercase group label), `scenes/sceneItems.ts`
+  (`NO_ITEMS`, `cornerPlacement`, `FULL_FRAME`, `clampAspect`), `scenes/sceneModel.ts`
+  (`StageTarget`, `sceneFor`, `MAX_SCENES`), `lib/refPool.ts` (`LINGER_MS`).
 - **Shared studio pieces**: `studio/usePlacementDrag.tsx` (move/resize/snap for items and the
   logo, `AnchorBadge`), `lib/useMonitorSink.ts` (any player on the monitoring device),
   `components/CameraProblemView.tsx` (why a camera isn't showing + Try again; `useCamera`

@@ -11,7 +11,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { mediaUrl } from '../../../electron/mediaTypes';
+import { mediaUrl } from '../contract';
 import { StreamVideo } from '../components/StreamVideo';
 import { EffectCanvas } from '../effects/EffectCanvas';
 import { useEffectProcessor } from '../effects/processor';
@@ -35,8 +35,8 @@ import { useStudioStore } from '../state/studio';
 import { useUiStore, type StageKey } from '../state/ui';
 import { TextGraphic } from '../text/TextGraphic';
 import { AnchorBadge, usePlacementDrag } from './usePlacementDrag';
-
-const NO_ITEMS: SceneItem[] = [];
+import { percent } from '../lib/format';
+import { NO_ITEMS } from '../scenes/sceneItems';
 
 /**
  * A scene's items on a stage, back to front. On an editable stage they can be selected, dragged
@@ -346,7 +346,7 @@ function ItemToolbar({
         <Minus size={13} />
       </Tool>
       <span className="w-9 text-center font-mono text-[10.5px] text-ink-2 tabular-nums">
-        {Math.round(p.size * 100)}%
+        {percent(p.size)}
       </span>
       <Tool
         label="Bigger"

@@ -6,7 +6,7 @@ import {
   type ChatSendResult,
   type ChatMessage,
   type ChatStatus,
-} from '../../../electron/ipcContract';
+} from '../contract';
 import { Button, IconButton } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { TextInput } from '../components/Field';

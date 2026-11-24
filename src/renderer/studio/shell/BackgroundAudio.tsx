@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { mediaUrl } from '../../../electron/mediaTypes';
+import { mediaUrl } from '../contract';
 import { usePlayerStore } from '../state/player';
 import { useMonitorSink } from '../lib/useMonitorSink';
 

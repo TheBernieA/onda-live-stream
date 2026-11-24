@@ -1,9 +1,4 @@
-import type {
-  AccountPlatform,
-  ChatEvent,
-  ChatMessage,
-  ChatStatus,
-} from '../../../electron/ipcContract';
+import type { AccountPlatform, ChatEvent, ChatMessage, ChatStatus } from '../contract';
 
 /** The unified chat as the page keeps it: newest last, each platform's status. */
 export interface ChatFeed {

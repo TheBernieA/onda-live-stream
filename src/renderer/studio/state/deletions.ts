@@ -8,7 +8,7 @@ import { useMediaStore } from './media';
 import { useStreamKeysStore } from './streamKeys';
 import { useStudioStore } from './studio';
 import { useUiStore } from './ui';
-import type { AccountPlatform } from '../../../electron/ipcContract';
+import type { AccountPlatform } from '../contract';
 
 /**
  * Everything that deletes or forgets, each asking first. Every button, menu and shortcut that

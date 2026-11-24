@@ -1,6 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ImageSegmenter } from '@mediapipe/tasks-vision';
-import { RefPool, realSchedule } from '../lib/refPool';
+import { LINGER_MS, RefPool, realSchedule } from '../lib/refPool';
 import { needsSegmentation, type CameraEffect } from './effect';
 import { EffectRenderer, type Mask } from './renderer';
 import { loadSegmenter, MaskSmoother } from './segmenter';
@@ -70,7 +70,7 @@ class MaskSource {
 }
 
 /** One mask source per camera stream, shared; it lingers briefly like cameras do. */
-const masks = new RefPool<MaskSource>((m) => m.dispose(), realSchedule, 1500);
+const masks = new RefPool<MaskSource>((m) => m.dispose(), realSchedule, LINGER_MS);
 
 /**
  * A camera with its effect, drawn once per camera frame for one stage and shared by that stage's
@@ -138,7 +138,7 @@ export class EffectProcessor {
 }
 
 /** Processors linger briefly after the last view, like cameras. */
-const processors = new RefPool<EffectProcessor>((p) => p.dispose(), realSchedule, 1500);
+const processors = new RefPool<EffectProcessor>((p) => p.dispose(), realSchedule, LINGER_MS);
 /** Keys whose processor couldn't start (no WebGL2): they show the plain camera. */
 const failed = new Set<string>();
 

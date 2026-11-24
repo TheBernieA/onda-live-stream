@@ -124,6 +124,9 @@ export function dropScene(all: SceneItems, sceneId: string): SceneItems {
   return Object.fromEntries(Object.entries(all).filter(([scene]) => scene !== sceneId));
 }
 
+/** A scene with nothing in it (one shared empty list, so store selectors stay stable). */
+export const NO_ITEMS: readonly SceneItem[] = [];
+
 const CORNERS = ['top-right', 'top-left', 'bottom-right', 'bottom-left'] as const;
 
 /**
@@ -136,3 +139,15 @@ export function freeCorner(list: readonly SceneItem[]): (typeof CORNERS)[number]
   );
   return CORNERS.find((c) => !taken.has(c)) ?? 'top-right';
 }
+
+/** A picture in the first free corner, at a third of the width: where new media and cameras go. */
+export const cornerPlacement = (inScene: readonly SceneItem[]): Placement => ({
+  anchor: freeCorner(inScene),
+  x: 0,
+  y: 0,
+  size: 0.32,
+  margin: 0.025,
+});
+
+/** The whole picture. */
+export const FULL_FRAME: Placement = { anchor: 'center', x: 0, y: 0, size: 1, margin: 0 };

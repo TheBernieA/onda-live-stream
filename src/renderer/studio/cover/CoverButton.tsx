@@ -13,6 +13,8 @@ import { useCoverStore } from '../state/cover';
 import { useMediaStore } from '../state/media';
 import { COVER_COUNTDOWNS } from './cover';
 import { CoverPicture } from './CoverLayer';
+import { percent, seconds } from '../lib/format';
+import { SectionLabel } from '../components/SectionLabel';
 
 /** The cover's keyboard shortcut (⌘⇧B on a Mac, Ctrl+Shift+B elsewhere): "be right back". */
 export const COVER_SHORTCUT = window.onda.platform === 'darwin' ? '⌘ ⇧ B' : 'Ctrl ⇧ B';
@@ -103,7 +105,6 @@ function CoverSettingsPanel() {
   const set = useCoverStore((x) => x.setCover);
   const tracks = useMediaStore((x) => x.items).filter((m) => m.kind === 'audio');
   const pick = useMediaStore((x) => x.pick);
-  const sec = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 
   const addMusic = async (): Promise<void> => {
     const added = (await pick()).find((m) => m.kind === 'audio');
@@ -126,12 +127,12 @@ function CoverSettingsPanel() {
       </div>
 
       <section className="flex flex-col gap-2">
-        <Label>Picture</Label>
+        <SectionLabel as="h4">Picture</SectionLabel>
         <BackgroundGrid value={s.image} onChange={(image) => set({ image })} noneLabel="Plain" />
       </section>
 
       <section className="flex flex-col gap-2">
-        <Label>Words</Label>
+        <SectionLabel as="h4">Words</SectionLabel>
         <TextInput
           value={s.title}
           maxLength={80}
@@ -162,7 +163,7 @@ function CoverSettingsPanel() {
       </section>
 
       <section className="flex flex-col gap-2">
-        <Label>Music</Label>
+        <SectionLabel as="h4">Music</SectionLabel>
         <div className="flex items-center gap-2">
           <Dropdown
             label="Cover music"
@@ -191,7 +192,7 @@ function CoverSettingsPanel() {
             min={0}
             max={1}
             step={0.01}
-            format={(v) => `${Math.round(v * 100)}%`}
+            format={percent}
             onChange={(volume) => set({ volume })}
           />
         )}
@@ -209,7 +210,7 @@ function CoverSettingsPanel() {
           min={0}
           max={3000}
           step={100}
-          format={sec}
+          format={seconds}
           onChange={(fadeMs) => set({ fadeMs })}
         />
         <div className="flex items-center justify-between gap-3">
@@ -229,7 +230,3 @@ function CoverSettingsPanel() {
     </div>
   );
 }
-
-const Label = ({ children }: { children: string }) => (
-  <h4 className="text-[10.5px] font-semibold tracking-[0.1em] text-ink-3 uppercase">{children}</h4>
-);

@@ -6,6 +6,12 @@
 
 export type Schedule = (fn: () => void, ms: number) => () => void;
 
+/**
+ * How long a shared camera or effect stays after its last view closes: long enough to switch
+ * stages (or send to Live) without it starting over.
+ */
+export const LINGER_MS = 1500;
+
 export const realSchedule: Schedule = (fn, ms) => {
   const t = setTimeout(fn, ms);
   return () => clearTimeout(t);

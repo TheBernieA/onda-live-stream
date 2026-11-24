@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { MediaItem } from '../../../electron/mediaTypes';
+import type { MediaItem } from '../contract';
 import { useCoverStore } from './cover';
 import { useStudioStore } from './studio';
 import { useUiStore } from './ui';

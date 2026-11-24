@@ -72,7 +72,7 @@ interface StudioState extends Studio {
   live: LiveView | null;
   setTitle: (title: string) => void;
   /** Add an item to the Edit scene (studio mode) or the Live one; its scene's id. */
-  addItem: (to: 'edit' | 'live', item: SceneItem) => string;
+  addItem: (to: scenes.StageTarget, item: SceneItem) => string;
   updateItem: (sceneId: string, id: string, patch: Partial<SceneItem>) => void;
   removeItem: (sceneId: string, id: string) => void;
   raiseItem: (sceneId: string, id: string) => void;

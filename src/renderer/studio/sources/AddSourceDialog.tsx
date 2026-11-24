@@ -15,6 +15,7 @@ import {
   type SourceGroup,
   type SourceKind,
 } from './catalog';
+import { SectionLabel } from '../components/SectionLabel';
 
 /** Sources › Add source: every kind of source, with what each does. */
 export function AddSourceDialog() {
@@ -95,9 +96,7 @@ function Group({
 }) {
   return (
     <section className="mb-4">
-      <h3 className="mb-1.5 px-2.5 text-[10.5px] font-semibold tracking-[0.1em] text-ink-3 uppercase">
-        {group.label}
-      </h3>
+      <SectionLabel className="mb-1.5 px-2.5">{group.label}</SectionLabel>
       <ul className="flex flex-col gap-0.5">
         {group.kinds.map((k) => {
           const on = k.id === selected;

@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { mediaUrl } from '../../../electron/mediaTypes';
+import { mediaUrl } from '../contract';
 import { useMediaStore } from '../state/media';
 import { BACKGROUND_PRESETS } from './presets';
 import type { SceneBackground } from './sceneBackground';

@@ -11,27 +11,22 @@ import {
   Trash,
   Upload,
 } from 'lucide-react';
-import { mediaUrl, type MediaItem, type MediaKind } from '../../../electron/mediaTypes';
+import { mediaUrl, type MediaItem, type MediaKind } from '../contract';
 import { Badge } from '../components/Badge';
 import { IconButton } from '../components/Button';
 import { Segmented } from '../components/Segmented';
 import { cn } from '../lib/cn';
-import { freeCorner, type MediaSceneItem } from '../scenes/sceneItems';
-import { usePlaceItem, type PlaceTarget } from '../scenes/usePlaceItem';
+import { cornerPlacement, type MediaSceneItem } from '../scenes/sceneItems';
+import { type StageTarget } from '../scenes/sceneModel';
+import { usePlaceItem } from '../scenes/usePlaceItem';
 import { removeMediaFile } from '../state/deletions';
 import { useMediaStore } from '../state/media';
 import { usePlayerStore } from '../state/player';
 import { useStudioStore } from '../state/studio';
 import { DrawerFrame } from './Drawer';
+import { fileSize } from '../lib/format';
 
 type Filter = 'all' | MediaKind;
-
-const formatSize = (b: number): string =>
-  b >= 1e9
-    ? `${(b / 1e9).toFixed(1)} GB`
-    : b >= 1e6
-      ? `${(b / 1e6).toFixed(1)} MB`
-      : `${Math.max(1, Math.round(b / 1e3))} KB`;
 
 /** Media: the creator's videos, sounds and pictures, ready to preview or send live. */
 export function MediaPanel() {
@@ -127,7 +122,7 @@ function MediaCard({ m }: { m: MediaItem }) {
   const playing = usePlayerStore((s) => s.mediaId === m.id && s.playing);
   const src = mediaUrl(m.id);
 
-  const place = (to: PlaceTarget): void => {
+  const place = (to: StageTarget): void => {
     const kind = m.kind;
     if (kind === 'audio') return;
     placeItem(to, (inScene) => {
@@ -141,7 +136,7 @@ function MediaCard({ m }: { m: MediaItem }) {
         loop: true,
         muted: false,
         visible: true,
-        placement: { anchor: freeCorner(inScene), x: 0, y: 0, size: 0.32, margin: 0.025 },
+        placement: cornerPlacement(inScene),
       };
       return item;
     });
@@ -203,7 +198,7 @@ function MediaCard({ m }: { m: MediaItem }) {
         <div className="truncate text-[11.5px] font-medium" title={m.name}>
           {m.name}
         </div>
-        <div className="text-[10.5px] text-ink-3">{formatSize(m.size)}</div>
+        <div className="text-[10.5px] text-ink-3">{fileSize(m.size)}</div>
       </div>
     </li>
   );

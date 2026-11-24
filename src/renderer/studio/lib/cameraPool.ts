@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RefPool, realSchedule, type Schedule } from './refPool';
+import { LINGER_MS, RefPool, realSchedule, type Schedule } from './refPool';
 
 /**
  * Open cameras, shared. A camera shown in Edit, in Live and in the Cameras panel is opened once
@@ -43,9 +43,6 @@ export function cameraProblem(err: unknown): CameraProblem {
   if (name === 'NotReadableError' || name === 'AbortError') return 'busy';
   return 'failed';
 }
-
-/** How long a camera stays open after its last view closes. */
-export const LINGER_MS = 1500;
 
 export interface CameraLease {
   stream: Promise<MediaStream>;

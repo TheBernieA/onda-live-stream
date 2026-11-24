@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { EncoderSupport } from '../../../electron/ipcContract';
+import type { EncoderSupport } from '../contract';
 
 /** Asked once per run: main encodes test frames with each encoder, which takes a moment. */
 let asked: Promise<EncoderSupport | null> | null = null;

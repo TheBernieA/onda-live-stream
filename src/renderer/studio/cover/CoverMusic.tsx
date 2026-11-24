@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { mediaUrl } from '../../../electron/mediaTypes';
+import { mediaUrl } from '../contract';
 import { useCoverStore } from '../state/cover';
 import { useMonitorSink } from '../lib/useMonitorSink';
 import { fadeLevel } from './cover';

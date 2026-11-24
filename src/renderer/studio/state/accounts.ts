@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AccountPlatform, AccountStatus, ConnectFailure } from '../../../electron/ipcContract';
+import type { AccountPlatform, AccountStatus, ConnectFailure } from '../contract';
 
 /**
  * Connected platform accounts, as the page knows them: a channel's name or nothing. Tokens stay

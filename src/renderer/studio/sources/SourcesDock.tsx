@@ -2,14 +2,13 @@ import { Image, Plus, Trash, Type, Webcam } from 'lucide-react';
 import { Button, IconButton } from '../components/Button';
 import { cn } from '../lib/cn';
 import { itemIcon, itemLabel, visibilityAction } from '../scenes/itemInfo';
-import type { SceneItem } from '../scenes/sceneItems';
 import { sceneFor } from '../scenes/sceneModel';
 import { removeSceneItem } from '../state/deletions';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 import { SOURCE_KINDS } from './catalog';
+import { NO_ITEMS } from '../scenes/sceneItems';
 
-const NO_ITEMS: SceneItem[] = [];
 /** The ones people add first, one click away. */
 const QUICK = ['camera', 'screen', 'window', 'image', 'web', 'text'];
 const quick = SOURCE_KINDS.filter((k) => QUICK.includes(k.id));

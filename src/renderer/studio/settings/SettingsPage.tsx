@@ -24,6 +24,7 @@ import { CamerasSection } from './CamerasSection';
 import { PluginsSection } from './PluginsSection';
 import { AboutSection, AppearanceSection, ShortcutsSection } from './OtherSections';
 import { OutputSection } from './output/OutputSection';
+import { SectionLabel } from '../components/SectionLabel';
 
 const SECTIONS: Record<SettingsSection, { label: string; icon: LucideIcon; Page: ComponentType }> =
   {
@@ -60,9 +61,9 @@ export function SettingsPage() {
         <div className="px-3 text-[15px] font-semibold tracking-tight">Settings</div>
         {GROUPS.map((g) => (
           <div key={g.label} className="flex flex-col gap-0.5">
-            <div className="mb-1 px-3 text-[10.5px] font-semibold tracking-[0.1em] text-ink-3 uppercase">
+            <SectionLabel as="div" className="mb-1 px-3">
               {g.label}
-            </div>
+            </SectionLabel>
             {g.items.map((id) => {
               const { label, icon: Icon } = SECTIONS[id];
               const on = section === id;

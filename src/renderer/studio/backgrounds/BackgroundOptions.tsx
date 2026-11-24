@@ -13,15 +13,15 @@ import {
 } from '../effects/effect';
 import { loadSegmenter, segmenterStatus, type SegmenterStatus } from '../effects/segmenter';
 import { cn } from '../lib/cn';
-import type { CameraSceneItem, SceneItem } from '../scenes/sceneItems';
+import type { CameraSceneItem } from '../scenes/sceneItems';
 import { editIsAhead } from '../scenes/liveView';
 import { sceneFor } from '../scenes/sceneModel';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 import { BackgroundGrid } from './BackgroundGrid';
 import { NO_BACKGROUND, type SceneBackground } from './sceneBackground';
-
-const NO_ITEMS: SceneItem[] = [];
+import { percent } from '../lib/format';
+import { NO_ITEMS } from '../scenes/sceneItems';
 
 /**
  * Backgrounds: what fills the scene (Onda's, yours, or none), and each camera's background
@@ -179,7 +179,6 @@ function EffectControls({ camera, sceneId }: { camera: CameraSceneItem; sceneId:
   const set = (patch: Partial<CameraEffect>): void =>
     update(sceneId, camera.id, { effect: { ...effect, ...patch } });
   const model = useSegmenterState(needsSegmentation(effect.mode));
-  const pct = (v: number): string => `${Math.round(v * 100)}%`;
 
   return (
     <div className="flex flex-col gap-3">
@@ -206,7 +205,7 @@ function EffectControls({ camera, sceneId }: { camera: CameraSceneItem; sceneId:
             min={0}
             max={1}
             step={0.01}
-            format={pct}
+            format={percent}
             onChange={(blur) => set({ blur })}
           />
           <Slider
@@ -215,7 +214,7 @@ function EffectControls({ camera, sceneId }: { camera: CameraSceneItem; sceneId:
             min={0}
             max={1}
             step={0.01}
-            format={pct}
+            format={percent}
             onChange={(edge) => set({ edge })}
           />
         </>
@@ -227,7 +226,7 @@ function EffectControls({ camera, sceneId }: { camera: CameraSceneItem; sceneId:
           min={0}
           max={1}
           step={0.01}
-          format={pct}
+          format={percent}
           onChange={(edge) => set({ edge })}
         />
       )}
@@ -271,7 +270,7 @@ function EffectControls({ camera, sceneId }: { camera: CameraSceneItem; sceneId:
             min={0}
             max={1}
             step={0.01}
-            format={pct}
+            format={percent}
             onChange={(similarity) => set({ similarity })}
           />
           <Slider
@@ -280,7 +279,7 @@ function EffectControls({ camera, sceneId }: { camera: CameraSceneItem; sceneId:
             min={0}
             max={1}
             step={0.01}
-            format={pct}
+            format={percent}
             onChange={(smoothness) => set({ smoothness })}
           />
           <Slider
@@ -289,7 +288,7 @@ function EffectControls({ camera, sceneId }: { camera: CameraSceneItem; sceneId:
             min={0}
             max={1}
             step={0.01}
-            format={pct}
+            format={percent}
             onChange={(spill) => set({ spill })}
           />
           <p className="text-[11px] leading-relaxed text-ink-3">

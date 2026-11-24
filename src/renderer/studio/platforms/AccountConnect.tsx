@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { CheckCircle2, ExternalLink, LogIn } from 'lucide-react';
-import type { AccountPlatform, ConnectFailure } from '../../../electron/ipcContract';
+import type { AccountPlatform, ConnectFailure } from '../contract';
 import { Button } from '../components/Button';
 import { useAccountsStore } from '../state/accounts';
 import { disconnectAccount } from '../state/deletions';

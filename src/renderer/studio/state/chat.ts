@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ChatSendResult } from '../../../electron/ipcContract';
+import type { ChatSendResult } from '../contract';
 import { applyChatEvent, EMPTY_FEED, type ChatFeed } from '../chat/chatFeed';
 
 interface ChatState extends ChatFeed {

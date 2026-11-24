@@ -1,0 +1,22 @@
+/**
+ * Everything the studio page shares with Onda's main process, in one place: the IPC payload
+ * types and the few constants and helpers both sides agree on. Page code imports these from
+ * here rather than reaching into src/electron. (The engine's own rules, such as stream address
+ * checks, are imported from src/engine where they're used.)
+ */
+export {
+  ACCOUNT_PLATFORMS,
+  CHAT_MAX_LENGTH,
+  type AccountPlatform,
+  type AccountStatus,
+  type AppMetrics,
+  type ChatEvent,
+  type ChatMessage,
+  type ChatSendResult,
+  type ChatStatus,
+  type ConnectedAccount,
+  type ConnectFailure,
+  type ConnectResult,
+  type EncoderSupport,
+} from '../../electron/ipcContract';
+export { mediaUrl, MEDIA_KINDS, type MediaItem, type MediaKind } from '../../electron/mediaTypes';
