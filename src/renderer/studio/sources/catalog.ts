@@ -28,10 +28,12 @@ import {
   Webcam,
   type LucideIcon,
 } from 'lucide-react';
+import type { SettingsSection } from '../state/ui';
 
 /**
- * Every kind of source a scene can hold (Sources › Add source). All are on their way; the list
- * is here so the picker, the guide and the features page describe the same things.
+ * Every kind of source a scene can hold (Sources › Add source). Those with `opens` or `settings`
+ * work now, the rest are on their way; the list is here so the picker, the guide and the
+ * features page describe the same things.
  */
 export interface SourceKind {
   id: string;
@@ -45,7 +47,12 @@ export interface SourceKind {
   systems: 'both' | 'windows' | 'macos';
   /** Available now, from this side panel (the rest are on their way). */
   opens?: Drawer;
+  /** Available now, set up in this Settings page instead (sound inputs are mixer channels). */
+  settings?: SettingsSection;
 }
+
+/** Works now: from a side panel or a Settings page. */
+export const isAvailable = (k: SourceKind): boolean => Boolean(k.opens ?? k.settings);
 
 export interface SourceGroup {
   label: string;
@@ -78,14 +85,20 @@ export const SOURCE_GROUPS: readonly SourceGroup[] = [
           'Up to four in Settings › Audio',
         ],
         systems: 'both',
+        settings: 'audio',
       },
       {
         id: 'desktop-audio',
         name: 'Desktop audio',
         icon: Volume2,
         summary: 'Everything this computer plays: games, music, calls.',
-        details: ['macOS 13 or later (ScreenCaptureKit)', 'Windows: WASAPI loopback'],
+        details: [
+          'Its own mixer channel: switch it on in Settings › Audio',
+          'macOS 14.2 or later (asks once for System Audio Recording); Windows: loopback',
+          'Onda’s own sound is left out, so media isn’t heard twice',
+        ],
         systems: 'both',
+        settings: 'audio',
       },
       {
         id: 'app-audio',

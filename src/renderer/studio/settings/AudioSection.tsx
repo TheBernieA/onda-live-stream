@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Mic, Volume2 } from 'lucide-react';
 import { MIC_SLOTS, slotDevice, slotName } from '../audio/mixerModel';
-import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Dropdown, type DropdownOption } from '../components/Dropdown';
 import { Row } from '../components/Field';
@@ -9,7 +8,9 @@ import { LevelMeter } from '../components/LevelMeter';
 import { Segmented } from '../components/Segmented';
 import { requestMicAccess, useAudioDevices, type AudioDevices } from '../lib/devices';
 import { playTestTone } from '../lib/testTone';
+import { DesktopAudioNote } from '../mixer/ChannelRow';
 import { useMixerStore } from '../state/mixer';
+import { Switch } from '../components/Switch';
 import { usePrefsStore } from '../state/prefs';
 import { useUiStore } from '../state/ui';
 import { Card, PageHeader } from './parts';
@@ -77,9 +78,7 @@ function Inputs({ devices }: { devices: AudioDevices | null }) {
   ]);
   return (
     <Card title="Inputs">
-      <Row label="Desktop audio" hint="Sound from this computer: games, music, calls.">
-        <Badge>Soon</Badge>
-      </Row>
+      <DesktopAudioRow />
       {Array.from({ length: MIC_SLOTS }, (_, slot) => {
         const device = slotDevice(channels, slot);
         const label = slot === 0 ? 'Mic/Aux 1' : slotName(slot);
@@ -170,5 +169,28 @@ function Monitoring({ devices }: { devices: AudioDevices | null }) {
         />
       </Row>
     </Card>
+  );
+}
+
+/** Desktop audio: a mixer channel that's always there; on here means it isn't muted. */
+function DesktopAudioRow() {
+  const channel = useMixerStore((s) => s.channels.find((c) => c.kind === 'desktop'));
+  const update = useMixerStore((s) => s.update);
+  if (!channel) return null;
+  const on = !channel.muted;
+  return (
+    <>
+      <Row
+        label="Desktop audio"
+        hint="Sound from this computer: games, music, calls (not Onda’s own media, which has its own channel). Its level and processing are in the mixer."
+      >
+        <Switch
+          checked={on}
+          label="Desktop audio"
+          onChange={(v) => update(channel.id, { muted: !v })}
+        />
+      </Row>
+      {on && <DesktopAudioNote />}
+    </>
   );
 }

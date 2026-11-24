@@ -25,7 +25,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Item | Status | Notes |
 |---|---|---|
 | Scene compositor | Planned | Port `reference/lampstand/renderer-package/sceneRenderer.ts`. Draws the logo at `logoBox()`. |
-| Sources: capture | Cameras in studio | Cameras work in the studio (Cameras panel: pick, quality, mirror; `lib/cameraPool.ts` opens each once); they reach the stream with the compositor. Still planned: microphone as a source, desktop audio, app audio, screen, screen region, window, game (Windows), NDI input, Spout (Windows) / Syphon (macOS). Listed in Sources › + (`sources/catalog.ts`). |
+| Sources: capture | Cameras in studio | Cameras work in the studio (Cameras panel: pick, quality, mirror; `lib/cameraPool.ts` opens each once); they reach the stream with the compositor. Microphones and desktop audio are mixer channels (Settings › Audio; shown as available in the picker). Still planned: app audio, screen, screen region, window, game (Windows), NDI input, Spout (Windows) / Syphon (macOS). Listed in Sources › + (`sources/catalog.ts`). |
 | Sources: media | Planned | Video / music, image, image slideshow, web page (OBS browser-source URLs), text, colour panel. |
 | Media and text on the stream | UI ready | Media library (rail › Media) and text graphics (rail › Text) are placed per scene (`scenes/sceneItems.ts`) and play in the studio; the compositor draws them into the stream, and video and background-audio sound joins the mixer with the sound engine. |
 | Text: animated in/out, own fonts, read text from a file | Planned | |

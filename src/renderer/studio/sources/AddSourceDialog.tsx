@@ -12,6 +12,7 @@ import {
   SOURCE_GROUPS,
   SOURCE_KINDS,
   SYSTEMS_LABEL,
+  isAvailable,
   type SourceGroup,
   type SourceKind,
 } from './catalog';
@@ -30,6 +31,7 @@ function Picker({ initial, onClose }: { initial: string | undefined; onClose: ()
   const kind = SOURCE_KINDS.find((k) => k.id === selected);
   const studioMode = useStudioStore((s) => s.studioMode);
   const openDrawer = useUiStore((s) => s.openDrawer);
+  const openSettings = useUiStore((s) => s.openSettings);
   const scene = useStudioStore((s) => s.scenes.find((x) => x.id === sceneFor(s, 'edit')));
   const [capture, media, onda] = SOURCE_GROUPS;
 
@@ -47,7 +49,7 @@ function Picker({ initial, onClose }: { initial: string | undefined; onClose: ()
       footer={
         <>
           <span className="text-xs text-ink-3">
-            Cameras, media and text work now; the rest are on their way.
+            Cameras, media, text, microphones and desktop audio work now; the rest are on their way.
           </span>
           <span className="flex-1" />
           <Button variant="ghost" onClick={onClose}>
@@ -62,6 +64,16 @@ function Picker({ initial, onClose }: { initial: string | undefined; onClose: ()
               }}
             >
               Open {DRAWERS[kind.opens].label}
+            </Button>
+          ) : kind?.settings ? (
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (kind.settings) openSettings(kind.settings);
+                onClose();
+              }}
+            >
+              Open Settings › Audio
             </Button>
           ) : (
             <Button variant="primary" disabled>
@@ -115,7 +127,7 @@ function Group({
               >
                 <k.icon size={16} className={on ? 'text-accent' : 'text-ink-3'} strokeWidth={1.8} />
                 <span className="flex-1 truncate">{k.name}</span>
-                {k.opens && (
+                {isAvailable(k) && (
                   <span className="rounded-full bg-ok/12 px-1.5 text-[10px] font-semibold text-ok">
                     Now
                   </span>
@@ -153,7 +165,7 @@ function Details({ kind, onClose }: { kind: SourceKind | undefined; onClose: () 
         <span className="relative grid size-12 place-items-center rounded-2xl border border-line-strong bg-raised">
           <kind.icon size={22} className="relative" />
         </span>
-        {kind.opens ? <Badge tone="ok">Available</Badge> : <Badge>Soon</Badge>}
+        {isAvailable(kind) ? <Badge tone="ok">Available</Badge> : <Badge>Soon</Badge>}
       </div>
       <h3 className="mt-4 text-[16px] font-semibold">{kind.name}</h3>
       <p className="mt-1.5 text-[13px] leading-relaxed text-ink-2">{kind.summary}</p>

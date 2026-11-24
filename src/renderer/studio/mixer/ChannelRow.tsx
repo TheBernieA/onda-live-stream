@@ -139,8 +139,8 @@ export function ChannelRow({ ch }: { ch: Channel }) {
   );
 }
 
-/** Why desktop audio is silent, and where to fix it. */
-function DesktopAudioNote() {
+/** Why desktop audio is silent, and where to fix it (the mixer row and Settings › Audio). */
+export function DesktopAudioNote() {
   const problem = useMixerStore((s) => s.desktopProblem);
   if (!problem) return null;
   return (

@@ -151,7 +151,7 @@ export const FEATURES = {
   sources: {
     title: 'Cameras, screens and media',
     description:
-      'Cameras and capture cards (Cameras panel: pick one, its quality and mirroring), video, music and pictures, and text work now. On the way: desktop and app audio, screens, screen regions, windows, games (Windows), NDI, Spout and Syphon, slideshows, web pages and colour panels. Sources › + shows them all.',
+      'Cameras and capture cards (Cameras panel: pick one, its quality and mirroring), video, music and pictures, and text work now, and microphones and desktop audio are mixer channels (Settings › Audio). On the way: app audio, screens, screen regions, windows, games (Windows), NDI, Spout and Syphon, slideshows, web pages and colour panels. Sources › + shows them all.',
     icon: ScreenShare,
     status: 'available',
   },
@@ -199,9 +199,10 @@ export const FEATURES = {
   },
   health: {
     title: 'Stream health',
-    description: 'Live bitrate, dropped frames, delay, CPU and connection quality at a glance.',
+    description:
+      'The status bar’s monitor opens Health: bitrate, frame rate, late frames (and how many the upload caused), delay, encoder speed and each channel’s connection, with 2 minutes of history; Onda’s and the encoder’s CPU and memory. Onda warns when the upload or the computer can’t keep up, lowers the bitrate when the upload falls behind, and offers a lighter stream (or makes it lighter by itself, if you allow it in Settings › Output).',
     icon: Gauge,
-    status: 'soon',
+    status: 'available',
   },
   vertical: {
     title: 'Vertical output',
