@@ -204,6 +204,7 @@ export class Session {
 
   /** Go live and/or record (adds to what's running; a change restarts the encoder). */
   start(req: SessionRequest): void {
+    this.d.log.info('start requested', { stream: req.stream, record: req.record });
     this.request = { destinations: req.destinations, settings: req.settings };
     const next = { stream: this.want.stream || req.stream, record: this.want.record || req.record };
     if (next.stream === this.want.stream && next.record === this.want.record && this.child) return;
@@ -298,6 +299,10 @@ export class Session {
 
   /** Stop streaming and/or recording; with nothing left, the session ends. */
   stop(what: { stream?: boolean; record?: boolean } = { stream: true, record: true }): void {
+    this.d.log.info('stop requested', {
+      stream: what.stream ?? false,
+      record: what.record ?? false,
+    });
     this.want = {
       stream: this.want.stream && !what.stream,
       record: this.want.record && !what.record,

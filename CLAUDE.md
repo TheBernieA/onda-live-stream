@@ -319,7 +319,10 @@ file). For tuning on real networks and machines: an `upload dip` line per dip
 (`engine/dipTrace.ts`: shape once a second, peak, growth s/s, how it ended); a `main stalled`
 line for each main-process block ≥ 200 ms while encoding (`src/electron/stallWatch.ts`: GC
 overlap, and what main did in the 3 s before via `noteActivity`); `ONDA_PROFILE_MAIN=1` writes
-a CPU profile of main per session to the same folder (`mainProfile.ts`). **Health panel** (status bar): stream tiles with 2 minutes of history
+a CPU profile of main per session to the same folder (`mainProfile.ts`). While a session runs, main holds
+`powerSaveBlocker` 'prevent-app-suspension' (App Nap throttled main's timers when the window was
+covered: 330–350 ms stalls, each a sound glitch). `AudioClock` nudges drift back to within
+5 ms once it passes 40 ms (judged after each batch), instead of stopping at the edge. **Health panel** (status bar): stream tiles with 2 minutes of history
 (`lib/streamHistory.ts`, sampled in `HealthMonitor` even while closed), ffmpeg's CPU/memory added
 to Onda's (`appMetrics` + `session.encoderPid`); `kbps` falls back to the recording's growth, else
 the target (`kbpsSource`), since ffmpeg reports N/A when tee'ing or writing MP4. `isStruggling`

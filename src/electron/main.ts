@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow, powerSaveBlocker, shell } from 'electron';
 import { join } from 'node:path';
 import { configureFfmpeg } from '../engine/ffmpeg';
 import { consoleLogger } from '../engine/logger';
@@ -163,6 +163,19 @@ void app.whenReady().then(() => {
   // While a stream or recording runs: log main-process stalls with their cause, and (developers,
   // ONDA_PROFILE_MAIN=1) record a CPU profile of main for the session.
   const stalls = new StallWatch(log.child('stall'));
+  // While a stream or recording runs, macOS mustn't nap Onda (App Nap throttles its timers when
+  // the window is covered: logged live as 330–350 ms stalls, each a glitch in the sound) or
+  // put the computer to sleep. The screen may still sleep.
+  let awake: number | null = null;
+  const keepAwake = (on: boolean): void => {
+    if (on && awake === null) {
+      awake = powerSaveBlocker.start('prevent-app-suspension');
+      log.info('keeping the computer awake while live');
+    } else if (!on && awake !== null) {
+      powerSaveBlocker.stop(awake);
+      awake = null;
+    }
+  };
   const profile = MainProfile.enabled()
     ? new MainProfile(join(app.getPath('userData'), 'logs'), log.child('profile'))
     : null;
@@ -173,9 +186,11 @@ void app.whenReady().then(() => {
     post: (status) => {
       if (status.state === 'idle') {
         stalls.stop();
+        keepAwake(false);
         void profile?.stop();
       } else {
         stalls.start();
+        keepAwake(true);
         void profile?.start();
       }
       postToPages(Channels.sessionStatus, status);
