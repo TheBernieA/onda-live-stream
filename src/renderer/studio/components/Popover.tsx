@@ -10,7 +10,10 @@ interface PopoverProps {
   children: (close: () => void) => ReactNode;
   align?: 'start' | 'end';
   side?: 'bottom' | 'top';
+  /** The panel's classes. */
   className?: string;
+  /** The trigger wrapper's classes (its size in a row, e.g. "min-w-0 flex-1"). */
+  anchorClassName?: string;
 }
 
 /**
@@ -24,6 +27,7 @@ export function Popover({
   align = 'start',
   side = 'bottom',
   className,
+  anchorClassName,
 }: PopoverProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -34,7 +38,7 @@ export function Popover({
   const panel = useTopLayer<HTMLDivElement>(ref, open, { side, align });
 
   return (
-    <div ref={ref} className="no-drag relative">
+    <div ref={ref} className={cn('no-drag relative', anchorClassName)}>
       {trigger({ open, toggle })}
       {open && (
         <div

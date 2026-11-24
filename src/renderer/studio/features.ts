@@ -2,6 +2,7 @@ import {
   AudioLines,
   Captions,
   Clapperboard,
+  EyeOff,
   Columns2,
   Gauge,
   Image,
@@ -110,6 +111,13 @@ export const FEATURES = {
     description:
       'Sign in to YouTube from a destination, in your browser; Onda keeps the access in your system’s keychain and never sees your password. Twitch, Facebook and Kick next; then titles, viewers, likes and chat from each account.',
     icon: LogIn,
+    status: 'preview',
+  },
+  cover: {
+    title: 'Cover',
+    description:
+      'One press (or ⌘⇧B) hides Live behind a picture of yours or Onda’s, with a title, an optional “Back in” countdown and music that fades in and out; microphones can go quiet while covered. Edit keeps working underneath. Reaches the stream with the compositor.',
+    icon: EyeOff,
     status: 'preview',
   },
   golive: {

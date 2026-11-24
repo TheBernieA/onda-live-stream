@@ -1,6 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ArrowRight, Ban, Check, Copy, ImagePlus, Webcam } from 'lucide-react';
-import { mediaUrl, type MediaItem } from '../../../electron/mediaTypes';
+import { ArrowRight, Copy, Webcam } from 'lucide-react';
 import { Button } from '../components/Button';
 import { Segmented } from '../components/Segmented';
 import { Slider } from '../components/Slider';
@@ -17,11 +16,10 @@ import { cn } from '../lib/cn';
 import type { CameraSceneItem, SceneItem } from '../scenes/sceneItems';
 import { editIsAhead } from '../scenes/liveView';
 import { sceneFor } from '../scenes/sceneModel';
-import { useMediaStore } from '../state/media';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
-import { BACKGROUND_PRESETS } from './presets';
-import { NO_BACKGROUND, sameBackground, type SceneBackground } from './sceneBackground';
+import { BackgroundGrid } from './BackgroundGrid';
+import { NO_BACKGROUND, type SceneBackground } from './sceneBackground';
 
 const NO_ITEMS: SceneItem[] = [];
 
@@ -71,20 +69,8 @@ function SceneBackgroundPicker({ sceneId, sceneName }: { sceneId: string; sceneN
   const current = useStudioStore((s) => s.backgrounds[sceneId] ?? NO_BACKGROUND);
   const setBackground = useStudioStore((s) => s.setBackground);
   const allScenes = useStudioStore((s) => s.scenes);
-  const media = useMediaStore((s) => s.items);
-  const load = useMediaStore((s) => s.load);
-  const pick = useMediaStore((s) => s.pick);
   const notify = useUiStore((s) => s.notify);
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const mine = media.filter((m) => m.kind === 'image' || m.kind === 'video');
   const choose = (bg: SceneBackground): void => setBackground([sceneId], bg);
-  const addOwn = async (): Promise<void> => {
-    const added = (await pick()).find((m) => m.kind === 'image' || m.kind === 'video');
-    if (added) choose({ kind: 'media', mediaId: added.id });
-  };
 
   return (
     <section className="flex flex-col gap-2">
@@ -111,94 +97,8 @@ function SceneBackgroundPicker({ sceneId, sceneName }: { sceneId: string; sceneN
       >
         For <span className="text-ink-2">{sceneName}</span>
       </Heading>
-      <ul className="grid grid-cols-3 gap-1.5">
-        <Tile label="None" on={current.kind === 'none'} onClick={() => choose(NO_BACKGROUND)}>
-          <span className="grid size-full place-items-center bg-[radial-gradient(80%_60%_at_20%_10%,color-mix(in_oklab,var(--accent)_22%,transparent),transparent_60%)]">
-            <Ban size={14} className="text-ink-3" />
-          </span>
-        </Tile>
-        {BACKGROUND_PRESETS.map((p) => {
-          const bg: SceneBackground = { kind: 'preset', id: p.id };
-          return (
-            <Tile
-              key={p.id}
-              label={p.name}
-              on={sameBackground(current, bg)}
-              onClick={() => choose(bg)}
-            >
-              <img src={p.url} alt="" className="size-full object-cover" draggable={false} />
-            </Tile>
-          );
-        })}
-        {mine.map((m) => {
-          const bg: SceneBackground = { kind: 'media', mediaId: m.id };
-          return (
-            <Tile
-              key={m.id}
-              label={m.name}
-              on={sameBackground(current, bg)}
-              onClick={() => choose(bg)}
-            >
-              <MediaThumb m={m} />
-            </Tile>
-          );
-        })}
-        <li>
-          <button
-            type="button"
-            onClick={() => void addOwn()}
-            className="flex aspect-video w-full flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-line-strong text-[10.5px] text-ink-3 transition hover:border-accent/60 hover:text-ink"
-          >
-            <ImagePlus size={14} />
-            Your own
-          </button>
-        </li>
-      </ul>
+      <BackgroundGrid value={current} onChange={choose} />
     </section>
-  );
-}
-
-function Tile({
-  label,
-  on,
-  onClick,
-  children,
-}: {
-  label: string;
-  on: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <li>
-      <button
-        type="button"
-        aria-pressed={on}
-        aria-label={label}
-        data-tip={label}
-        onClick={onClick}
-        className={cn(
-          'relative block aspect-video w-full overflow-hidden rounded-lg bg-black ring-1 transition',
-          on ? 'ring-2 ring-accent' : 'ring-line hover:ring-line-strong',
-        )}
-      >
-        {children}
-        {on && (
-          <span className="accent-gradient absolute top-1 right-1 grid size-4 place-items-center rounded-full text-white">
-            <Check size={10} strokeWidth={3} />
-          </span>
-        )}
-      </button>
-    </li>
-  );
-}
-
-function MediaThumb({ m }: { m: MediaItem }) {
-  const src = mediaUrl(m.id);
-  return m.kind === 'video' ? (
-    <video src={`${src}#t=1`} preload="metadata" muted className="size-full object-cover" />
-  ) : (
-    <img src={src} alt="" className="size-full object-cover" draggable={false} />
   );
 }
 

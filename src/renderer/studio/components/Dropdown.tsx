@@ -33,6 +33,8 @@ export function Dropdown<T extends string>({
     <Popover
       align="end"
       className="w-80"
+      // The width goes on the wrapper, so a dropdown can fill (or shrink in) a row.
+      anchorClassName={className ?? 'w-72'}
       trigger={({ toggle, open }) => (
         <button
           type="button"
@@ -41,11 +43,10 @@ export function Dropdown<T extends string>({
           aria-expanded={open}
           onClick={toggle}
           className={cn(
-            'flex h-9 w-72 items-center gap-2 rounded-[10px] border bg-bg/70 pr-2.5 pl-3 text-left text-[13px] transition',
+            'flex h-9 w-full items-center gap-2 rounded-[10px] border bg-bg/70 pr-2.5 pl-3 text-left text-[13px] transition',
             open
               ? 'border-accent/60 ring-3 ring-accent/15'
               : 'border-line hover:border-line-strong',
-            className,
           )}
         >
           <span className="min-w-0 flex-1 truncate font-medium">{current?.label ?? value}</span>

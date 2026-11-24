@@ -175,6 +175,12 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   with `EffectRenderer` (WebGL2, premultiplied alpha) into a canvas that every `EffectCanvas`
   copies. The model is in `assets/models/` (see its README). `lib/refPool.ts` is the shared
   counted-resource pool (cameras and processors).
+- **Cover** (`cover/`, top bar Cover ▾, ⌘⇧B): hides Live (not Edit, not the logo) behind a
+  picture (`BackgroundView`/`BackgroundGrid`, shared with scene backgrounds) with a title, an
+  optional "Back in" countdown, music that fades in/out (`CoverMusic`, monitoring device,
+  `fadeLevel`) and optional mic muting that restores exactly what it muted (`state/cover.ts`).
+  Settings persist; `on` doesn't. A selected stage item lets go on a click elsewhere in the
+  preview (`data-preview-area`), Escape, or its toolbar's ✓.
 - **The packaged page** loads from `onda://app/` (`src/electron/appProtocol.ts`), not file://, so
   fetch() works (MediaPipe fetches its wasm and model); CSP allows `'wasm-unsafe-eval'` only.
 - **Chat** (`chat/`): `chatFeed.ts` applies main's ChatEvents (dedupe, time order, 400 kept,

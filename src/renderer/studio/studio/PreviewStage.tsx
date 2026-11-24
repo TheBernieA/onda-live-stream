@@ -10,6 +10,7 @@ import { dropLogo, logoBox, type Box } from '../overlay/logoPlacement';
 import { outputSummary } from '../lib/outputSummary';
 import { useUiStore, type StageKey } from '../state/ui';
 import { QuickLooks } from './QuickLooks';
+import { CoverLayer } from '../cover/CoverLayer';
 import { StageItems } from './StageItems';
 import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
@@ -28,6 +29,7 @@ export function PreviewStage() {
   return (
     <section
       aria-label="Preview"
+      data-preview-area
       className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-(--radius-panel) surface"
     >
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3">
@@ -315,7 +317,16 @@ function Stage({
         </div>
       </div>
 
-      <StageItems sceneId={sceneId} stage={stage} stageKey={stageKey} editable audible={audible} />
+      <StageItems
+        sceneId={sceneId}
+        stage={stage}
+        stageKey={stageKey}
+        editable={editable}
+        audible={audible}
+      />
+
+      {/* The cover hides what Live shows (the scene, not the logo) while it's on. */}
+      {stageKey !== 'edit' && <CoverLayer />}
 
       {(guides || drag) && (
         <div aria-hidden className="pointer-events-none absolute inset-0">

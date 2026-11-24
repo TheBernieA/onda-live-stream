@@ -1,5 +1,7 @@
 import { Circle } from 'lucide-react';
 import { Button } from '../components/Button';
+import { CoverButton } from '../cover/CoverButton';
+import { useCoverStore } from '../state/cover';
 import { cn } from '../lib/cn';
 import { useUiStore } from '../state/ui';
 import { ChannelsStrip } from './ChannelsBar';
@@ -32,6 +34,7 @@ export function TopBar() {
       <div className="flex shrink-0 items-center gap-2">
         <LiveTitle />
         <SessionState />
+        <CoverButton />
         <Button
           icon={Circle}
           onClick={() =>
@@ -52,6 +55,15 @@ export function TopBar() {
 
 /** Offline, live or recording, at a glance (with timers once the session is connected). */
 function SessionState() {
+  const covered = useCoverStore((s) => s.on);
+  if (covered) {
+    return (
+      <div className="no-drag flex h-8 items-center gap-2 rounded-full border border-warn/50 bg-warn/15 px-3 text-[11px] font-semibold tracking-wider text-warn">
+        <span className="size-1.5 rounded-full bg-warn" />
+        COVERED
+      </div>
+    );
+  }
   return (
     <div className="no-drag flex h-8 items-center gap-2 rounded-full border border-line bg-white/[0.02] px-3 text-[11px] font-semibold tracking-wider text-ink-3">
       <span className="size-1.5 rounded-full bg-ink-3" />

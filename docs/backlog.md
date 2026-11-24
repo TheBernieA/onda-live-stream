@@ -43,6 +43,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | More transitions (slide, stinger, move) | Planned | OBS's Move Transition is the reference. |
 | "Swap Edit and Live after a transition" option | Investigate | OBS has it; PRISM doesn't. |
 | Phone as a camera: Onda phone link | Planned | QR code, phone browser page, WebRTC over the local network. Phones need a secure page to use the camera, so it needs HTTPS on the LAN or a relay; decide which. Continuity Camera and Windows connected cameras already appear in the Cameras panel. |
+| Cover (hide Live) | In studio | Picture, title, countdown, music with fades, mic muting, ⌘⇧B. Next: reaches the stream with the compositor; cover presets (several saved covers); pause background music under the cover; auto-uncover when the countdown ends (option). |
 | Green screen (chroma key) | In studio | `effects/renderer.ts` (WebGL2; maths in `effects/chroma.ts`): key colour, similarity, smoothness, spill. Reaches the stream with the compositor (draw the processor's canvas). Next: a colour picker that samples the screen from the picture; crop/garbage matte. |
 | Background blur / removal / replacement without a green screen | In studio | MediaPipe selfie segmenter (landscape) on the GPU, loaded on first use (`effects/segmenter.ts`); scene backgrounds (presets + own media). Needs decent light: a very dark frame gives an empty mask. Next: a low-light boost for detection only; per-camera background (not just the scene's); animated preset backgrounds. |
 | LUTs (.cube) | Planned | |

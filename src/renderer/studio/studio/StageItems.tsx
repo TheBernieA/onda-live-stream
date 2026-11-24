@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   ArrowUpToLine,
+  Check,
   CameraOff,
   EyeOff,
   FlipHorizontal2,
@@ -100,6 +101,7 @@ function StageItem({
   const [live, setLive] = useState<Placement | null>(null);
   const pending = useRef<Placement | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  useDeselectOutside(selected, boxRef, select);
   const start = useRef<{ x: number; y: number; size: number }>({ x: 0, y: 0, size: 0 });
   const placement = live ?? item.placement;
   const box = logoBox(placement, aspect);
@@ -194,6 +196,37 @@ function StageItem({
       )}
     </div>
   );
+}
+
+/**
+ * A selected item lets go when the creator clicks elsewhere in the preview (the other stage,
+ * the space around the picture, its header) or presses Escape. Clicks in panels and popups keep
+ * it, so its text can be edited in the Text panel. An item filling the whole picture can always
+ * be let go this way.
+ */
+function useDeselectOutside(
+  selected: boolean,
+  box: RefObject<HTMLElement | null>,
+  select: (s: null) => void,
+): void {
+  useEffect(() => {
+    if (!selected) return;
+    const onPointer = (e: PointerEvent): void => {
+      const t = e.target as Element | null;
+      if (t?.closest('[data-preview-area]') && !box.current?.contains(t)) select(null);
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      const t = e.target as HTMLElement | null;
+      if (e.key !== 'Escape' || t?.closest('dialog, input, textarea, select')) return;
+      select(null);
+    };
+    document.addEventListener('pointerdown', onPointer, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer, true);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [selected, box, select]);
 }
 
 /** What an item shows, by kind. */
@@ -314,6 +347,7 @@ function ItemToolbar({
   const update = useStudioStore((s) => s.updateItem);
   const raise = useStudioStore((s) => s.raiseItem);
   const openDrawer = useUiStore((s) => s.openDrawer);
+  const select = useUiStore((s) => s.select);
   const p = item.placement;
   const place = (patch: Partial<Placement>): void =>
     update(sceneId, item.id, { placement: { ...p, ...patch } });
@@ -398,6 +432,10 @@ function ItemToolbar({
           <Pencil size={13} />
         </Tool>
       )}
+      <Tool label="Done (Esc)" onClick={() => select(null)}>
+        <Check size={13} />
+      </Tool>
+      <Sep />
       <Tool label="Bring to front" onClick={() => raise(sceneId, item.id)}>
         <ArrowUpToLine size={13} />
       </Tool>

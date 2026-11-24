@@ -4,6 +4,7 @@ import { Row } from '../components/Field';
 import { cn } from '../lib/cn';
 import { ACCENTS, usePrefsStore, type AccentId } from '../state/prefs';
 import { Card, PageHeader } from './parts';
+import { COVER_SHORTCUT } from '../cover/CoverButton';
 
 export function AppearanceSection() {
   const accent = usePrefsStore((s) => s.accent);
@@ -46,6 +47,7 @@ export function AppearanceSection() {
 }
 
 const SHORTCUTS = [
+  ['Cover / uncover Live', COVER_SHORTCUT],
   ['Go live / end stream', '⌘ ⇧ L'],
   ['Start / stop recording', '⌘ ⇧ R'],
   ['Mute microphone', '⌘ ⇧ M'],
