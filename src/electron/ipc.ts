@@ -11,6 +11,7 @@ import type { ChatHub } from './chat/chatHub';
 import type { LiveInfoService } from './liveInfo/liveInfo';
 import type { KeyChannels } from './youtube/keyChannels';
 import type { Session } from './session';
+import { noteActivity } from './stallWatch';
 import { SessionRequestSchema, SessionStopSchema } from './sessionPlan';
 import {
   ACCOUNT_PLATFORMS,
@@ -104,6 +105,7 @@ export function registerIpc({
     fn: (args: z.infer<S>) => Promise<R>,
   ): void => {
     ipcMain.handle(channel, async (e: IpcMainInvokeEvent, raw: unknown) => {
+      noteActivity(channel);
       if (!isOurPage(e.senderFrame?.url)) return null;
       const args = schema.safeParse(raw);
       if (!args.success) return null;

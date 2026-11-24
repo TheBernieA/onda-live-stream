@@ -6,6 +6,8 @@ import { Accounts } from './accounts/accounts';
 import { GOOGLE } from './accounts/google';
 import { KeyChannels } from './youtube/keyChannels';
 import { LogFile } from './logFile';
+import { MainProfile } from './mainProfile';
+import { StallWatch } from './stallWatch';
 import { openLoopback } from './accounts/loopback';
 import { ChatHub } from './chat/chatHub';
 import { LiveInfoService } from './liveInfo/liveInfo';
@@ -158,11 +160,24 @@ void app.whenReady().then(() => {
     post: (s) => postToPages(Channels.liveStats, s),
     log: log.child('live-stats'),
   });
+  // While a stream or recording runs: log main-process stalls with their cause, and (developers,
+  // ONDA_PROFILE_MAIN=1) record a CPU profile of main for the session.
+  const stalls = new StallWatch(log.child('stall'));
+  const profile = MainProfile.enabled()
+    ? new MainProfile(join(app.getPath('userData'), 'logs'), log.child('profile'))
+    : null;
   session = new Session({
     program,
     getKey: (id) => secrets.get(streamKeyName(id)),
     videosDir: app.getPath('videos'),
     post: (status) => {
+      if (status.state === 'idle') {
+        stalls.stop();
+        void profile?.stop();
+      } else {
+        stalls.start();
+        void profile?.start();
+      }
       postToPages(Channels.sessionStatus, status);
       // Through a restart ('starting' again) too, so the readings don't blink off.
       const onAir = status.streaming && (status.state === 'live' || status.state === 'starting');

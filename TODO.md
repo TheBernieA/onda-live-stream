@@ -40,10 +40,12 @@ _Updated 2026-11-24._
   back once the computer keeps up (preview after 30 s, mode after 2 min; latched if it fails).
 - [ ] Check the relief path on a computer that really struggles (not reproducible on this Mac).
 - [ ] Main-process stalls of 550–620 ms seen live on an M3 (2026-11-24, loopMaxMs; late-frame
-  bursts between upload stalls). Cause unknown: profile main during a long stream.
+  bursts between upload stalls). Cause unknown: read the `main stalled` lines (GC? what came
+  before?) and a profile from `ONDA_PROFILE_MAIN=1 pnpm dev` of a long stream.
 - [ ] Upload that dips to part of the bitrate for 10–30 s (Wi-Fi): the guard still lowers for
   good if it isn't draining after 6 s. Consider waiting longer for the first step, or climbing
-  back once after a long steady spell (each climb is a break).
+  back once after a long steady spell (each climb is a break). Tune from `upload dip` lines of
+  real streams (how long dips last, their growth, how many drain by themselves).
 - [ ] Stream preview frames for a preview window.
 - [ ] End-to-end tests: record, stream to a local RTMP server, reconnect through a freezing proxy
   (port `reference/lampstand/e2e/`).

@@ -2,6 +2,7 @@ import { BrowserWindow, ipcMain, type IpcMainEvent } from 'electron';
 import type { Logger } from '../engine/logger';
 import { Channels } from './ipcContract';
 import { secureWebPreferences } from './security/hardening';
+import { noteActivity } from './stallWatch';
 
 /** How big a part from the studio may be (the logo is a data URL of up to ~2 MB). */
 const MAX_PART_BYTES = 4_000_000;
@@ -43,6 +44,7 @@ export class ProgramWindow {
   ) {
     ipcMain.on(Channels.programPush, (e, part: unknown) => {
       if (!this.trusted(e) || !isPart(part)) return;
+      noteActivity(`part:${part.part}`);
       this.parts.set(part.part, part);
       this.win?.webContents.send(Channels.programPart, part);
     });
@@ -95,6 +97,7 @@ export class ProgramWindow {
       this.win.webContents.setFrameRate(o.fps);
       if (w === o.width && h === o.height) return;
       this.d.log.info('stream window resized', { size: `${o.width}x${o.height}` });
+      noteActivity('program:resize');
       this.size = { width: o.width, height: o.height };
       this.frame = null;
       this.win.setContentSize(o.width, o.height);

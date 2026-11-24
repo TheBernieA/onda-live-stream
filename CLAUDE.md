@@ -315,7 +315,11 @@ frames while > 1 s behind or in the first 20 s don't count against the computer
 `adaptedKbps`/`advice: 'upload'` reach the status bar and a notice. A "stream health" line every
 10 s (paint cost, delay, late frames, audio, `loopMaxMs`: main-process stalls). The log is also
 on disk: `logs/onda.log` in userData (`src/electron/logFile.ts`, redacted lines, 5 MB + one old
-file). **Health panel** (status bar): stream tiles with 2 minutes of history
+file). For tuning on real networks and machines: an `upload dip` line per dip
+(`engine/dipTrace.ts`: shape once a second, peak, growth s/s, how it ended); a `main stalled`
+line for each main-process block ≥ 200 ms while encoding (`src/electron/stallWatch.ts`: GC
+overlap, and what main did in the 3 s before via `noteActivity`); `ONDA_PROFILE_MAIN=1` writes
+a CPU profile of main per session to the same folder (`mainProfile.ts`). **Health panel** (status bar): stream tiles with 2 minutes of history
 (`lib/streamHistory.ts`, sampled in `HealthMonitor` even while closed), ffmpeg's CPU/memory added
 to Onda's (`appMetrics` + `session.encoderPid`); `kbps` falls back to the recording's growth, else
 the target (`kbpsSource`), since ffmpeg reports N/A when tee'ing or writing MP4. `isStruggling`

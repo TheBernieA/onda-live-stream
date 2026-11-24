@@ -24,6 +24,7 @@ import {
   redactKeys,
 } from '../engine/ffmpegArgs';
 import { FramePump } from '../engine/framePump';
+import { DipTrace, type DipEnd, type DipSummary } from '../engine/dipTrace';
 import type { HealthSample } from '../engine/health';
 import { Recovery, RESTORE_SAMPLES } from '../engine/recovery';
 import { anyReachable, endpointOf, type Endpoint } from '../engine/reachability';
@@ -38,6 +39,7 @@ import {
 import type { StreamSettings, StreamStatus } from '../engine/types';
 import type { ProgramWindow } from './programWindow';
 import { recordingFolder, toEngineDestination, type SessionDestination } from './sessionPlan';
+import { noteActivity } from './stallWatch';
 
 /** Restarts after ffmpeg stops on its own: 2, 5, 10, 20 s, then every 30 s (10 tries). */
 const BACKOFF_MS = [2000, 5000, 10_000, 20_000, 30_000];
@@ -156,6 +158,8 @@ export class Session {
   private outputs: string[] = [];
   /** Keeps the stream within the upload (CPU pipeline: restarts lower). One per session. */
   private guard: UploadGuard | null = null;
+  /** Each upload dip's shape, for the log (engine/dipTrace.ts). */
+  private dips = new DipTrace();
   /** The channels' servers, to check the network before a restart. */
   private endpoints: Endpoint[] = [];
   /** Frames the pump had dropped when the stream went live (start-up isn't counted). */
@@ -330,6 +334,7 @@ export class Session {
     this.clearRestart();
     const req = this.request;
     if (!req) return;
+    this.endDip('restart');
     if (this.child) await new Promise<void>((r) => this.endEncoder(r));
     if (seq !== this.seq) return;
     this.set(
@@ -447,6 +452,7 @@ export class Session {
       recording: record !== null,
     });
 
+    noteActivity('spawn ffmpeg');
     const child = spawn(ffmpeg, args, {
       stdio: ['pipe', 'ignore', 'pipe', 'pipe'],
       windowsHide: true,
@@ -525,8 +531,10 @@ export class Session {
       const delayMs = this.audio?.started
         ? Math.max(0, Math.round(this.audio.elapsedMs() - p.time * 1000))
         : null;
-      if (delayMs !== null && this.status.state === 'live' && this.want.stream)
+      if (delayMs !== null && this.status.state === 'live' && this.want.stream) {
+        this.logDip(this.dips.next(delayMs, Date.now()));
         this.keepUp(delayMs);
+      }
       this.set(
         {
           delayMs,
@@ -578,10 +586,20 @@ export class Session {
     if (this.tail.length > 40) this.tail.shift();
   }
 
+  /** One line per upload dip: its shape and how it ended (to tune the guard on real networks). */
+  private logDip(dip: DipSummary | null): void {
+    if (dip) this.d.log.info('upload dip', { ...dip, kbps: this.guard?.current ?? null });
+  }
+
+  private endDip(end: DipEnd): void {
+    this.logDip(this.dips.end(end, Date.now()));
+  }
+
   /** The upload guard's answer to the delay: restart lower, or to throw a backlog away. */
   private keepUp(delayMs: number): void {
     const action = this.guard?.next(delayMs, Date.now());
     if (!action) return;
+    this.endDip(action.kind);
     this.d.log.warn('stream falling behind its upload', {
       delayMs,
       action: action.kind,
