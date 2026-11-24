@@ -1,5 +1,14 @@
 import { z } from 'zod';
 import type { Fetch } from '../accounts/google';
+import {
+  findLiveBroadcast,
+  findUpcomingBroadcast,
+  reasonOf,
+  YouTubeError,
+  youtubeGet,
+} from '../youtube/broadcasts';
+
+export { YouTubeError } from '../youtube/broadcasts';
 
 /**
  * Putting the stream's information on its YouTube broadcast: a broadcast is one video, so its
@@ -19,39 +28,13 @@ export function forYouTube(text: string, max: number): string {
   return Array.from(text.replace(/[<>]/g, '')).slice(0, max).join('').trim();
 }
 
-const BroadcastsSchema = z.object({
-  items: z
-    .array(
-      z.object({
-        id: z.string(),
-        status: z.object({ lifeCycleStatus: z.string().optional() }).optional(),
-        snippet: z.object({ scheduledStartTime: z.string().optional() }).optional(),
-      }),
-    )
-    .optional(),
-});
-
 /**
- * The broadcast this stream is: the live one if there is one, else the next upcoming one (a
+ * The broadcast this stream is: the one on air if there is one, else the next upcoming one (a
  * scheduled stream about to start). Null when there's neither.
  */
 export async function findBroadcast(fetchFn: Fetch, token: string): Promise<string | null> {
-  const get = async (status: 'active' | 'upcoming'): Promise<z.infer<typeof BroadcastsSchema>> => {
-    const res = await fetchFn(
-      `${API}/liveBroadcasts?part=id,snippet,status&broadcastStatus=${status}&broadcastType=all&maxResults=10`,
-      { headers: { Authorization: `Bearer ${token}` } },
-    );
-    if (!res.ok) throw new YouTubeError(res.status, await reasonOf(res));
-    return BroadcastsSchema.parse(await res.json());
-  };
-  const active = (await get('active')).items?.[0];
-  if (active) return active.id;
-  const upcoming = (await get('upcoming')).items ?? [];
-  // The soonest scheduled one.
-  upcoming.sort((a, b) =>
-    (a.snippet?.scheduledStartTime ?? '').localeCompare(b.snippet?.scheduledStartTime ?? ''),
-  );
-  return upcoming[0]?.id ?? null;
+  const get = youtubeGet(fetchFn, token);
+  return ((await findLiveBroadcast(get)) ?? (await findUpcomingBroadcast(get)))?.id ?? null;
 }
 
 const VideoSnippetSchema = z.object({
@@ -115,22 +98,4 @@ export async function setThumbnail(
     },
   );
   if (!res.ok) throw new YouTubeError(res.status, await reasonOf(res));
-}
-
-export class YouTubeError extends Error {
-  constructor(
-    readonly status: number,
-    readonly reason: string,
-  ) {
-    super(`YouTube ${status} ${reason}`);
-  }
-}
-
-async function reasonOf(res: Response): Promise<string> {
-  try {
-    const body = (await res.json()) as { error?: { errors?: { reason?: string }[] } };
-    return body.error?.errors?.[0]?.reason ?? '';
-  } catch {
-    return '';
-  }
 }

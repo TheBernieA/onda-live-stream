@@ -10,6 +10,7 @@ import { LiveInfoService } from './liveInfo/liveInfo';
 import { thumbnailFrom } from './liveInfo/thumbnail';
 import { ProgramWindow } from './programWindow';
 import { Session } from './session';
+import { LiveStatsService } from './youtube/liveStats';
 import { registerIpc, streamKeyName } from './ipc';
 import { Channels, type ChatEvent } from './ipcContract';
 import { MediaLibrary } from './media/mediaLibrary';
@@ -117,11 +118,28 @@ void app.whenReady().then(() => {
     isOurPage,
     log: log.child('program'),
   });
+  const liveStats = new LiveStatsService({
+    accessToken: () => accounts.accessToken('youtube'),
+    dropToken: () => accounts.dropAccess('youtube'),
+    fetch: (input, init) => fetch(input, init),
+    keys: async () => {
+      const ids = session?.streamingTo('youtube') ?? [];
+      const keys = await Promise.all(ids.map((id) => secrets.get(streamKeyName(id))));
+      return keys.filter((k): k is string => Boolean(k));
+    },
+    post: (s) => postToPages(Channels.liveStats, s),
+    log: log.child('live-stats'),
+  });
   session = new Session({
     program,
     getKey: (id) => secrets.get(streamKeyName(id)),
     videosDir: app.getPath('videos'),
-    post: (status) => postToPages(Channels.sessionStatus, status),
+    post: (status) => {
+      postToPages(Channels.sessionStatus, status);
+      // Through a restart ('starting' again) too, so the readings don't blink off.
+      const onAir = status.streaming && (status.state === 'live' || status.state === 'starting');
+      liveStats.follow(onAir && (session?.streamingTo('youtube').length ?? 0) > 0);
+    },
     log: log.child('session'),
   });
   const liveInfo = new LiveInfoService({

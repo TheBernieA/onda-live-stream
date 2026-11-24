@@ -23,6 +23,9 @@ export class ProgramWindow {
   /** The newest of each part, so a (re)loaded window starts on what Live shows now. */
   private parts = new Map<string, unknown>();
   private pcmListener: ((chunk: Buffer) => void) | null = null;
+  private paintListener: (() => void) | null = null;
+  /** For the health log: paints, main-process time spent on them, and the size they came at. */
+  private paintCost = { count: 0, ms: 0, maxMs: 0, width: 0, height: 0 };
   /** The newest frame painted. */
   frame: ProgramFrame | null = null;
   /** The stream's size (frames painted at another scale are brought to it). */
@@ -63,6 +66,23 @@ export class ProgramWindow {
     this.pcmListener = fn;
   }
 
+  /** Paints since the last call, and what they cost this process (then starts counting again). */
+  takePaintStats(): { paints: number; avgMs: number; maxMs: number; size: string } {
+    const c = this.paintCost;
+    this.paintCost = { count: 0, ms: 0, maxMs: 0, width: c.width, height: c.height };
+    return {
+      paints: c.count,
+      avgMs: c.count ? Math.round((c.ms / c.count) * 10) / 10 : 0,
+      maxMs: Math.round(c.maxMs),
+      size: `${c.width}x${c.height}`,
+    };
+  }
+
+  /** Called on each paint (for the health log). */
+  onPaint(fn: (() => void) | null): void {
+    this.paintListener = fn;
+  }
+
   /** Open (or reopen at a new size) and start painting at `fps`. */
   start(o: { width: number; height: number; fps: number }): void {
     if (this.open && this.win) {
@@ -84,7 +104,9 @@ export class ProgramWindow {
       backgroundColor: '#000000',
       webPreferences: {
         ...secureWebPreferences(this.d.preload),
-        offscreen: true,
+        // Painted at the stream's own size whatever the screen's scale (a Retina screen would
+        // otherwise paint 4× the pixels, to be shrunk again here).
+        offscreen: { deviceScaleFactor: 1 },
         backgroundThrottling: false,
         // Its videos and music start with sound, with nobody to click (the window is muted:
         // the sound goes into the stream mix).
@@ -97,6 +119,7 @@ export class ProgramWindow {
     win.webContents.setAudioMuted(true);
     win.webContents.setFrameRate(o.fps);
     win.webContents.on('paint', (_e, _dirty, image) => {
+      const t0 = performance.now();
       const got = image.getSize();
       // A screen scale other than 1 paints bigger than the stream: bring it to the stream's size.
       const sized =
@@ -104,6 +127,14 @@ export class ProgramWindow {
           ? image
           : image.resize({ ...this.size, quality: 'good' });
       this.frame = { data: sized.toBitmap(), ...this.size };
+      const ms = performance.now() - t0;
+      const c = this.paintCost;
+      c.count++;
+      c.ms += ms;
+      c.maxMs = Math.max(c.maxMs, ms);
+      c.width = got.width;
+      c.height = got.height;
+      this.paintListener?.();
     });
     win.webContents.on('render-process-gone', (_e, details) => {
       this.d.log.warn('stream window crashed; reopening', { reason: details.reason });

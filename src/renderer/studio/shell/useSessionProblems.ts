@@ -38,6 +38,20 @@ export function useSessionProblems(): void {
         ...(ERRORS[status.error] ?? { title: 'The stream stopped', body: status.error }),
       });
     }
+    if (status.adaptedKbps && status.adaptedKbps !== before?.adaptedKbps) {
+      notify({
+        tone: 'info',
+        title: `Bitrate lowered to ${status.adaptedKbps} kb/s`,
+        body: 'Your upload couldn’t keep up, so viewers were buffering. Onda restarted the stream at a rate it carries.',
+      });
+    }
+    if (status.advice === 'upload' && before?.advice !== 'upload') {
+      notify({
+        tone: 'error',
+        title: 'Your upload is too slow for this picture size',
+        body: 'Even at the lowest bitrate the stream falls behind. Choose Light (720p) in Settings › Output, or use a wired connection.',
+      });
+    }
     for (const d of status.destinations) {
       const was = before?.destinations.find((x) => x.id === d.id);
       if (d.state === 'failed' && was?.state !== 'failed') {

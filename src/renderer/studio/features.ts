@@ -109,7 +109,7 @@ export const FEATURES = {
   accounts: {
     title: 'Connect your channels',
     description:
-      'Sign in to YouTube from a destination, in your browser; Onda keeps the access in your system’s keychain and never sees your password. Twitch, Facebook and Kick next; then titles, viewers, likes and chat from each account.',
+      'Sign in to YouTube from a destination, in your browser; Onda keeps the access in your system’s keychain and never sees your password. YouTube gives Onda its chat, stream info, and viewers and likes while you’re live. Twitch, Facebook and Kick next.',
     icon: LogIn,
     status: 'preview',
   },

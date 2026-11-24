@@ -1,0 +1,169 @@
+import { z } from 'zod';
+
+/**
+ * Finding the account's live broadcast and reading it (YouTube Data API). Shared by chat, stream
+ * info and live stats. Each takes `get`: one authorised GET that returns the JSON body or throws.
+ */
+
+export const YOUTUBE_API = 'https://www.googleapis.com/youtube/v3';
+
+export type YouTubeGet = (url: string) => Promise<unknown>;
+
+/** A broadcast YouTube counts as on air. */
+const ON_AIR = new Set(['live', 'liveStarting']);
+
+const ListSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string(),
+        snippet: z
+          .object({
+            liveChatId: z.string().optional(),
+            scheduledStartTime: z.string().optional(),
+          })
+          .optional(),
+        status: z.object({ lifeCycleStatus: z.string().optional() }).optional(),
+      }),
+    )
+    .optional(),
+});
+type Item = NonNullable<z.infer<typeof ListSchema>['items']>[number];
+
+export interface Broadcast {
+  /** The broadcast's id, which is also its video's id. */
+  id: string;
+  liveChatId: string | null;
+}
+
+const toBroadcast = (b: Item): Broadcast => ({
+  id: b.id,
+  liveChatId: b.snippet?.liveChatId ?? null,
+});
+
+/**
+ * The account's broadcast that's on air now. The "active" list first; a channel's default
+ * ("Stream now") broadcast doesn't always show there, so then the channel's own recent
+ * broadcasts, for one YouTube says is live. Null: nothing is on air for this account.
+ */
+export async function findLiveBroadcast(get: YouTubeGet): Promise<Broadcast | null> {
+  const active =
+    ListSchema.parse(
+      await get(
+        `${YOUTUBE_API}/liveBroadcasts?part=id,snippet,status&broadcastStatus=active&broadcastType=all&maxResults=10`,
+      ),
+    ).items ?? [];
+  const fromActive = active.find((b) => b.snippet?.liveChatId) ?? active[0];
+  if (fromActive) return toBroadcast(fromActive);
+  const mine =
+    ListSchema.parse(
+      await get(
+        `${YOUTUBE_API}/liveBroadcasts?part=id,snippet,status&mine=true&broadcastType=all&maxResults=25`,
+      ),
+    ).items ?? [];
+  const onAir = mine.find((b) => ON_AIR.has(b.status?.lifeCycleStatus ?? ''));
+  return onAir ? toBroadcast(onAir) : null;
+}
+
+/** The soonest scheduled broadcast (a stream about to start), or null. */
+export async function findUpcomingBroadcast(get: YouTubeGet): Promise<Broadcast | null> {
+  const upcoming =
+    ListSchema.parse(
+      await get(
+        `${YOUTUBE_API}/liveBroadcasts?part=id,snippet,status&broadcastStatus=upcoming&broadcastType=all&maxResults=10`,
+      ),
+    ).items ?? [];
+  upcoming.sort((a, b) =>
+    (a.snippet?.scheduledStartTime ?? '').localeCompare(b.snippet?.scheduledStartTime ?? ''),
+  );
+  return upcoming[0] ? toBroadcast(upcoming[0]) : null;
+}
+
+const StatsSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        statistics: z.object({ likeCount: z.string().optional() }).optional(),
+        liveStreamingDetails: z.object({ concurrentViewers: z.string().optional() }).optional(),
+      }),
+    )
+    .optional(),
+});
+
+const count = (v: string | undefined): number | null => {
+  const n = v === undefined ? NaN : Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+/** Watching now and likes (null where YouTube doesn't say, e.g. likes hidden). */
+export async function broadcastStats(
+  get: YouTubeGet,
+  videoId: string,
+): Promise<{ viewers: number | null; likes: number | null } | null> {
+  const item = StatsSchema.parse(
+    await get(
+      `${YOUTUBE_API}/videos?part=statistics,liveStreamingDetails&id=${encodeURIComponent(videoId)}`,
+    ),
+  ).items?.[0];
+  if (!item) return null;
+  return {
+    viewers: count(item.liveStreamingDetails?.concurrentViewers),
+    likes: count(item.statistics?.likeCount),
+  };
+}
+
+const StreamsSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        cdn: z
+          .object({ ingestionInfo: z.object({ streamName: z.string().optional() }).optional() })
+          .optional(),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * Does this stream key belong to the connected channel? (Its stream names are its keys.) A key
+ * from another channel (often a Brand Account) streams fine, but chat, viewers and stream info
+ * then look at the wrong channel. Compared in main; the key never leaves it.
+ */
+export async function keyOnChannel(get: YouTubeGet, key: string): Promise<boolean> {
+  const streams =
+    StreamsSchema.parse(await get(`${YOUTUBE_API}/liveStreams?part=cdn&mine=true&maxResults=50`))
+      .items ?? [];
+  return streams.some((s) => s.cdn?.ingestionInfo?.streamName === key.trim());
+}
+
+/** A refused YouTube call: its HTTP status and Google's reason ("quotaExceeded", …). */
+export class YouTubeError extends Error {
+  constructor(
+    readonly status: number,
+    readonly reason: string,
+  ) {
+    super(`YouTube ${status} ${reason}`);
+  }
+}
+
+/** Google's error reason from a refused response. */
+export async function reasonOf(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { error?: { errors?: { reason?: string }[] } };
+    return body.error?.errors?.[0]?.reason ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** An authorised GET with this token: the JSON body, or a YouTubeError. */
+export function youtubeGet(
+  fetchFn: (url: string, init?: RequestInit) => Promise<Response>,
+  token: string,
+): YouTubeGet {
+  return async (url) => {
+    const res = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new YouTubeError(res.status, await reasonOf(res));
+    return (await res.json()) as unknown;
+  };
+}

@@ -250,6 +250,8 @@ export interface StreamStatus {
   error: string | null;
   /** 'gpu': shared textures + WebCodecs hardware encoder (ffmpeg only packages); 'cpu': raw frames to ffmpeg. */
   pipeline: 'gpu' | 'cpu';
+  /** 'upload': the upload can't carry even the lowest bitrate at this size (try Light). */
+  advice?: 'upload' | null;
 }
 
 /** A picture on the GPU as a page receives it (a WebCodecs VideoFrame; close it when done). */

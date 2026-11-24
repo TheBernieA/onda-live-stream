@@ -303,6 +303,14 @@ channel (`sessionPlan.toEngineDestination`; keys from `SecretStore` in main) and
 (Movies/Onda). Status to the studio (`state/session.ts`). The window is audio-muted; media loads
 with CORS (`onda-media` is `corsEnabled`, allowed for Onda's origins only).
 
+**CPU pipeline upload guard**: `delayMs` = sound clock − ffmpeg's time; `engine/uploadGuard.ts`
+restarts lower (×0.7, floor 35 %) after 6 s behind, at most every 30 s, after `anyReachable`;
+`adaptedKbps`/`advice: 'upload'` reach the status bar and a notice. A "stream health" line every
+10 s (paint cost, delay, late frames, audio). A recording started with the stream
+(`recordingWithStream`) ends with it. YouTube readings: `src/electron/youtube/` (shared
+`findLiveBroadcast` with the "Stream now" fallback, `broadcastStats`, `keyOnChannel`;
+`LiveStatsService` follows the session, posts `LiveStats` to `state/liveStats.ts`).
+
 **Still to port from the blueprint below:** the GPU pipeline, ABR, reachability-checked
 reconnects and fallback ingests, the stuck-first-start switch, health sampling, preview frames.
 

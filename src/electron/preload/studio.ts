@@ -9,6 +9,7 @@ import {
   type ConnectResult,
   type LiveInfo,
   type LiveInfoResult,
+  type LiveStats,
   type EncoderSupport,
 } from '../ipcContract';
 import type { MediaItem } from '../mediaTypes';
@@ -104,6 +105,10 @@ const api = {
     send: (text: string): Promise<ChatSendResult | null> =>
       ipcRenderer.invoke(Channels.chatSend, text) as Promise<ChatSendResult | null>,
     onEvent: (cb: (e: ChatEvent) => void): (() => void) => listen(Channels.chatEvent, cb),
+  },
+  /** Viewers and likes while live on a signed-in platform. */
+  liveStats: {
+    on: (cb: (s: LiveStats) => void): (() => void) => listen(Channels.liveStats, cb),
   },
 } as const;
 

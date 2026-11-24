@@ -57,7 +57,7 @@ function youtube(script: {
     asked.push(`${init?.method ?? 'GET'} ${url.split('?')[0] ?? ''}`);
     if (url.includes('/liveBroadcasts'))
       return Promise.resolve(
-        script.broadcasts?.() ?? json({ items: [{ snippet: { liveChatId: 'chat1' } }] }),
+        script.broadcasts?.() ?? json({ items: [{ id: 'b1', snippet: { liveChatId: 'chat1' } }] }),
       );
     if (init?.method === 'POST') return Promise.resolve(script.send?.() ?? json({}));
     return Promise.resolve(script.messages?.() ?? json({ items: [], pollingIntervalMillis: 1000 }));
@@ -145,7 +145,7 @@ describe('YouTubeChat', () => {
   it('waits while nothing is live, then picks the chat up', async () => {
     let live = false;
     const t = setup({
-      broadcasts: () => json({ items: live ? [{ snippet: { liveChatId: 'c' } }] : [] }),
+      broadcasts: () => json({ items: live ? [{ id: 'b1', snippet: { liveChatId: 'c' } }] : [] }),
     });
     t.chat.start();
     await t.c.tick();

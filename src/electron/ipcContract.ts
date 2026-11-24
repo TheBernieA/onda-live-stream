@@ -33,6 +33,8 @@ export const Channels = {
   chatEvent: 'onda:chat:event',
   /** main → page: an account was connected, disconnected or dropped by its platform. */
   accountsChanged: 'onda:account:changed',
+  /** main → page: LiveStats (viewers, likes) while live on a signed-in platform. */
+  liveStats: 'onda:live-stats',
   /** studio → main → stream window: a part of what Live shows and plays (ProgramPart). */
   programPush: 'onda:program:push',
   programPart: 'onda:program:part',
@@ -142,4 +144,16 @@ export interface LiveInfoResult {
   applied: ('title' | 'description' | 'thumbnail')[];
   /** Why something didn't (in words for the creator). */
   reason?: string;
+}
+
+/**
+ * A platform's live readings. 'off': not streaming there; 'noBroadcast': nothing on air for the
+ * connected account; 'otherChannel': the stream key belongs to a different channel than the one
+ * connected (so chat, viewers and stream info can't see the stream).
+ */
+export interface LiveStats {
+  platform: AccountPlatform;
+  state: 'off' | 'live' | 'noBroadcast' | 'otherChannel' | 'notConnected' | 'quota' | 'error';
+  viewers: number | null;
+  likes: number | null;
 }

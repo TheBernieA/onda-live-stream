@@ -7,6 +7,11 @@ import { useStudioStore } from './studio';
 interface SessionState {
   /** The session as main reports it; null until the first report. */
   status: StreamStatus | null;
+  /**
+   * The recording began with the stream ("Record while streaming"), so it ends with it. One
+   * started with Record keeps going when the stream ends.
+   */
+  recordingWithStream: boolean;
   /** Go live (stream: true) and/or record. */
   start: (what: { stream: boolean; record: boolean }) => Promise<void>;
   stop: (what: { stream: boolean; record: boolean }) => Promise<void>;
@@ -36,18 +41,28 @@ function request(what: { stream: boolean; record: boolean }) {
 }
 
 /** The live session: going live and recording run in main; this is the page's view of them. */
-export const useSessionStore = create<SessionState>()((set) => ({
+export const useSessionStore = create<SessionState>()((set, get) => ({
   status: null,
+  recordingWithStream: false,
   start: async (what) => {
+    const before = get().status;
+    const alreadyRecording = before?.recording ?? false;
+    if (what.stream && what.record && !alreadyRecording) set({ recordingWithStream: true });
+    else if (what.record && !what.stream) set({ recordingWithStream: false });
     const status = await window.onda.session.start(request(what));
     if (status) set({ status });
   },
   stop: async (what) => {
+    if (what.record) set({ recordingWithStream: false });
     await window.onda.session.stop(what);
   },
 }));
 
 /** Listen for the session's status (App does, for the page's life). */
 export function followSession(): () => void {
-  return window.onda.session.onStatus((status) => useSessionStore.setState({ status }));
+  return window.onda.session.onStatus((status) =>
+    useSessionStore.setState(
+      status.recording ? { status } : { status, recordingWithStream: false },
+    ),
+  );
 }

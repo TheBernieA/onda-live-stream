@@ -11,9 +11,11 @@ import {
   SkipForward,
   Wifi,
   type LucideIcon,
+  Timer,
 } from 'lucide-react';
 import { Popover } from '../components/Popover';
 import { Sparkline } from '../components/Sparkline';
+import { BEHIND_MS } from '../../../engine/uploadGuard';
 import { cn } from '../lib/cn';
 import { outputSummary } from '../lib/outputSummary';
 import { HISTORY, useAppMetrics, type MetricsHistory } from '../lib/useAppMetrics';
@@ -101,11 +103,36 @@ function HealthMonitor({ metrics }: { metrics: MetricsHistory }) {
         >
           <Reading
             icon={Gauge}
-            value={live?.kbps ? String(Math.round(live.kbps)) : '—'}
+            value={
+              live?.adaptedKbps
+                ? String(live.adaptedKbps)
+                : live?.kbps
+                  ? String(Math.round(live.kbps))
+                  : '—'
+            }
             unit="kb/s"
+            warn={Boolean(live?.adaptedKbps)}
+            tip={
+              live?.adaptedKbps
+                ? `Lowered to ${live.adaptedKbps} kb/s so your upload keeps up`
+                : 'Bitrate'
+            }
+          />
+          <Reading
+            icon={Timer}
+            value={live?.delayMs != null ? (live.delayMs / 1000).toFixed(1) : '—'}
+            unit="s behind"
+            warn={(live?.delayMs ?? 0) > BEHIND_MS}
+            tip="How far behind live the stream leaves this computer. It grows when your upload can’t keep up."
           />
           <Reading icon={Activity} value={live ? String(Math.round(live.fps)) : '—'} unit="fps" />
-          <Reading icon={SkipForward} value={live ? String(live.dropped) : '—'} unit="dropped" />
+          <Reading
+            icon={SkipForward}
+            value={live ? String(live.dropped) : '—'}
+            unit="late"
+            warn={false}
+            tip="Frames that went to the encoder late (it wasn’t taking them: usually a slow upload)"
+          />
           <Divider className="h-3.5" />
           <span className="flex items-center gap-1.5">
             <Cpu size={13} />
@@ -230,11 +257,27 @@ function Tile({
   );
 }
 
-function Reading({ icon: Icon, value, unit }: { icon: LucideIcon; value: string; unit: string }) {
+function Reading({
+  icon: Icon,
+  value,
+  unit,
+  warn = false,
+  tip,
+}: {
+  icon: LucideIcon;
+  value: string;
+  unit: string;
+  warn?: boolean;
+  tip?: string;
+}) {
   return (
-    <span className="flex items-center gap-1">
+    <span
+      className={cn('flex items-center gap-1', warn && 'text-warn')}
+      data-tip={tip}
+      data-tip-side="top"
+    >
       <Icon size={13} />
-      <span className="text-ink-2 tabular-nums">{value}</span>
+      <span className={cn('tabular-nums', warn ? 'text-warn' : 'text-ink-2')}>{value}</span>
       <span className="text-[11px]">{unit}</span>
     </span>
   );

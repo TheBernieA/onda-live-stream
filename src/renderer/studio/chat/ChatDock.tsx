@@ -15,6 +15,7 @@ import { cn } from '../lib/cn';
 import { PLATFORMS } from '../platforms/platforms';
 import { useAccountsStore } from '../state/accounts';
 import { useChatStore } from '../state/chat';
+import { liveStatsProblem, useLiveStatsStore } from '../state/liveStats';
 import { useUiStore } from '../state/ui';
 import { canSend } from './chatFeed';
 
@@ -78,6 +79,8 @@ export function ChatDock() {
 
 function StatusStrip() {
   const status = useChatStore((s) => s.status);
+  const youtube = useLiveStatsStore((s) => s.stats.youtube);
+  const otherChannel = youtube?.state === 'otherChannel';
   const entries = Object.entries(status) as [AccountPlatform, ChatStatus][];
   if (!entries.length) return null;
   return (
@@ -92,6 +95,11 @@ function StatusStrip() {
           {STATUS[st].label}
         </li>
       ))}
+      {otherChannel && (
+        <li className="w-full rounded-md bg-warn/10 px-2 py-1.5 text-[11px] text-warn">
+          {liveStatsProblem(youtube)}
+        </li>
+      )}
     </ul>
   );
 }

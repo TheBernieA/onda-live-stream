@@ -1,6 +1,7 @@
 import { ChevronRight, Plus, ThumbsUp, Users } from 'lucide-react';
 import { PlatformMark } from '../components/PlatformMark';
 import { Switch } from '../components/Switch';
+import { liveStatsProblem, useLiveStatsStore } from '../state/liveStats';
 import { cn } from '../lib/cn';
 import { MAX_DESTINATIONS, PLATFORMS } from '../platforms/platforms';
 import { useLayoutStore } from '../state/layout';
@@ -136,17 +137,7 @@ function ChannelChip({ d, tabbable }: { d: Destination; tabbable: boolean }) {
         <span className="flex flex-col leading-none">
           <span className="max-w-28 truncate text-[12px] font-semibold">{d.name}</span>
           {PLATFORMS[d.platform].hasTitle ? (
-            <span
-              className="mt-0.5 flex items-center gap-2 text-[10.5px] text-ink-3"
-              title={SIGN_IN_HINT}
-            >
-              <span className="flex items-center gap-0.5">
-                <Users size={10} /> —
-              </span>
-              <span className="flex items-center gap-0.5">
-                <ThumbsUp size={10} /> —
-              </span>
-            </span>
+            <Readings platform={d.platform} />
           ) : (
             <span className="mt-0.5 text-[10.5px] text-ink-3">{d.enabled ? 'Ready' : 'Off'}</span>
           )}
@@ -159,5 +150,37 @@ function ChannelChip({ d, tabbable }: { d: Destination; tabbable: boolean }) {
         onChange={(enabled) => update(d.id, { enabled })}
       />
     </div>
+  );
+}
+
+const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+const shown = (n: number | null | undefined): string => (n == null ? '—' : compact.format(n));
+
+/** Viewers and likes under a channel's name: live from its platform once signed in. */
+function Readings({ platform }: { platform: Destination['platform'] }) {
+  const stats = useLiveStatsStore((s) => (platform === 'youtube' ? s.stats.youtube : undefined));
+  const live = stats?.state === 'live';
+  const problem = liveStatsProblem(stats);
+  const tip =
+    platform !== 'youtube'
+      ? SIGN_IN_HINT
+      : live
+        ? 'Watching now · likes (YouTube, every 30 s)'
+        : (problem ?? 'Viewers and likes show while you’re live');
+  return (
+    <span
+      className={cn(
+        'mt-0.5 flex items-center gap-2 text-[10.5px]',
+        stats?.state === 'otherChannel' ? 'text-warn' : 'text-ink-3',
+      )}
+      data-tip={tip}
+    >
+      <span className="flex items-center gap-0.5 tabular-nums">
+        <Users size={10} /> {live ? shown(stats.viewers) : '—'}
+      </span>
+      <span className="flex items-center gap-0.5 tabular-nums">
+        <ThumbsUp size={10} /> {live ? shown(stats.likes) : '—'}
+      </span>
+    </span>
   );
 }

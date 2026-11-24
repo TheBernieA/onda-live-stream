@@ -65,7 +65,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Platform sign-in (YouTube, Twitch, Facebook, Kick) | YouTube in testing | YouTube connects from its destination popup (`src/electron/accounts/`: browser + PKCE + loopback, refresh token in `SecretStore`). Google app in Testing (100 test users) until verified (domain, privacy policy, demo video). Next: fetch the stream key and set the title through the account; Twitch, then Facebook (Meta App Review + business verification), then Kick. |
 | Stream info on other platforms | YouTube done | Title, description and thumbnail apply to YouTube (`src/electron/liveInfo/`) on go-live and with Apply now. Next: Twitch (title + category via Helix `channels`), Facebook (title + description on the live video), Kick (title) as each sign-in lands; category/game picker; tags; privacy (public/unlisted); scheduling a broadcast from Onda. Thumbnail upload needs a verified YouTube channel (the result says so). |
 | Category / game, description, tags | Planned | |
-| Viewers and likes per channel | UI ready | The channels row shows the slots (`shell/ChannelsBar.tsx`); needs platform sign-in and each platform's live stats API. |
+| Viewers and likes per channel | YouTube done | `src/electron/youtube/liveStats.ts` (every 30 s while live). Next: Twitch, Facebook, Kick with their sign-ins. |
 | Unified chat (read and reply) | YouTube done | `src/electron/chat/` (ChatHub + one provider per platform; YouTube polls at its own pace, ≥ 5 s, only while the Chat panel shows, because each poll spends the daily API quota). Next: Twitch (EventSub/IRC, no quota), Facebook, Kick; a chat overlay source; moderation (delete, time out); YouTube's streaming chat endpoint to save quota. |
 | Chat overlay on the stream | Planned | |
 | Guest calls by link | Planned | WebRTC; guest video as a source, sound as a mixer input with a mix-minus. |
@@ -114,7 +114,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | NVENC spatial AQ / multipass by default | Investigate | Available as advanced settings already; default unchanged. |
 | x264 strict CBR (`nal-hrd=cbr`) | Investigate | |
 | Balanced at 4–4.5 Mb/s | Investigate | |
-| Adaptive bitrate on the CPU pipeline | Planned | GPU pipeline only today. |
+| Adaptive bitrate on the CPU pipeline | Partly | `engine/uploadGuard.ts`: restarts lower when behind (a short break each time); never climbs back in a session. The GPU pipeline changes bitrate without a break. |
 
 ## Shipping and platforms
 

@@ -17,6 +17,10 @@ _Updated 2026-11-24._
   CPU pipeline as the fallback. Today only the CPU pipeline runs.
 
 ## 2. Stay live through bad networks (from Lampstand's controller)
+- [x] CPU pipeline: delay measured and shown; `engine/uploadGuard.ts` restarts lower when the
+  upload can't keep up (no climb back within a session); "stream health" log line every 10 s.
+- [ ] Find what made a real YouTube stream run 13 late frames/s (2026-11-24, Wi-Fi, 223 ms RTT):
+  ask for the "stream health" lines from a real stream; not reproduced locally.
 - [ ] Adaptive bitrate (`BitrateController`): lower on delay, climb back.
 - [ ] Reconnects checked with `anyReachable`, a 10-minute outage window, fallback ingests.
 - [ ] Switch to a fallback ingest when the first start is stuck.
@@ -43,6 +47,9 @@ _Updated 2026-11-24._
 - [ ] Music playlist (queue, shuffle, crossfade, ducking under the mic).
 
 ## 4. Platforms
+- [x] YouTube viewers and likes while live (`src/electron/youtube/liveStats.ts`, every 30 s);
+  "stream key from another channel" detected and explained (chat + channel chip).
+- [ ] Twitch, Facebook, Kick viewers and likes (with their sign-ins).
 - [ ] **YouTube in production.** The Google app is in Testing (100 test users). Verification
   needs a domain, a privacy policy and a demo video.
 - [ ] **Test stream info on a real YouTube account.** It's covered by tests against a fake

@@ -23,6 +23,8 @@ import {
   redactKeys,
 } from '../engine/ffmpegArgs';
 import { FramePump } from '../engine/framePump';
+import { anyReachable, endpointOf, type Endpoint } from '../engine/reachability';
+import { UploadGuard } from '../engine/uploadGuard';
 import type { Logger } from '../engine/logger';
 import { resolvePerformance, streamSize } from '../engine/performance';
 import type { StreamSettings, StreamStatus } from '../engine/types';
@@ -36,6 +38,8 @@ const MAX_RESTARTS = 10;
 const STEADY_MS = 60_000;
 /** Stopping: ffmpeg gets this long to finish the files, then it's killed. */
 const STOP_GRACE_MS = 6000;
+/** One "stream health" line in the log this often while encoding. */
+const HEALTH_LOG_MS = 10_000;
 /** Wait at most this long for the stream window's first frame. */
 const FIRST_FRAME_MS = 4000;
 
@@ -93,12 +97,19 @@ export class Session {
   private restarts = 0;
   private part = 1;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
+  private healthTimer: ReturnType<typeof setInterval> | null = null;
+  /** The stream window's paints since the last health line. */
+  private paints = 0;
   private lastPost = 0;
   private postTimer: ReturnType<typeof setTimeout> | null = null;
   /** ffmpeg's last lines (for failure reasons). */
   private tail: string[] = [];
   /** Per run: which tee output is which destination. */
   private outputs: string[] = [];
+  /** Keeps the stream within the upload (CPU pipeline: restarts lower). One per session. */
+  private guard: UploadGuard | null = null;
+  /** The channels' servers, to check the network before a restart. */
+  private endpoints: Endpoint[] = [];
   /** Frames the pump had dropped when the stream went live (start-up isn't counted). */
   private droppedAtLive = 0;
   private probes: Promise<{
@@ -113,6 +124,14 @@ export class Session {
     return this.status;
   }
 
+  /** The channels on this platform being streamed to now (ids). */
+  streamingTo(platform: SessionDestination['platform']): string[] {
+    if (!this.want.stream || !this.request) return [];
+    return this.request.destinations
+      .filter((x) => x.enabled && x.platform === platform)
+      .map((x) => x.id);
+  }
+
   /** Go live and/or record (adds to what's running; a change restarts the encoder). */
   start(req: SessionRequest): void {
     this.request = { destinations: req.destinations, settings: req.settings };
@@ -121,6 +140,7 @@ export class Session {
     this.want = next;
     this.part = 1;
     this.restarts = 0;
+    this.guard = null;
     void this.spawnEncoder();
   }
 
@@ -189,6 +209,8 @@ export class Session {
       memoryGB: totalmem() / 1024 ** 3,
       hardwareEncoder: encoder !== 'libx264',
     });
+    if (this.want.stream) this.guard ??= new UploadGuard(profile.videoKbps);
+    const videoKbps = this.want.stream && this.guard ? this.guard.current : profile.videoKbps;
     const { width, height } = streamSize(profile.height);
     const fps = profile.fps;
 
@@ -203,6 +225,7 @@ export class Session {
       });
       if (seq !== this.seq) return;
       streams = resolved.urls;
+      this.endpoints = streams.map(endpointOf).filter((e): e is Endpoint => e !== null);
       this.status.destinations = resolved.status;
       this.status.srt = protocols.includes('srt');
       if (streams.length === 0 && !this.want.record) return this.fail('noDestinations');
@@ -241,7 +264,7 @@ export class Session {
       width,
       height,
       fps,
-      videoKbps: profile.videoKbps,
+      videoKbps,
       audioKbps: profile.audioKbps,
       encoder,
       audioEncoder: aac,
@@ -255,7 +278,7 @@ export class Session {
       width,
       height,
       fps,
-      kbps: profile.videoKbps,
+      kbps: videoKbps,
       encoder,
       outputs: streams.length,
       recording: record !== null,
@@ -289,9 +312,20 @@ export class Session {
     this.pump = pump;
     audio.begin();
     pump.begin();
+    this.startHealthLog(fps);
 
-    this.set({ recordingPath: record, pipeline: 'cpu' }, true);
     const started = Date.now();
+    this.guard?.restarted(started);
+    this.set(
+      {
+        recordingPath: record,
+        pipeline: 'cpu',
+        delayMs: null,
+        adaptedKbps: videoKbps < profile.videoKbps ? videoKbps : null,
+        advice: this.guard?.atFloor ? 'upload' : null,
+      },
+      true,
+    );
 
     if (child.stderr) {
       createInterface({ input: child.stderr }).on('line', (raw) => this.onLine(raw, seq));
@@ -306,8 +340,16 @@ export class Session {
     if (p) {
       const live = this.status.state === 'starting' && p.time > 1;
       if (live) this.droppedAtLive = this.pump?.dropped ?? 0;
+      // How far behind live the stream leaves this computer: real time (the sound's clock)
+      // against the time ffmpeg has got out. An upload that can't keep up makes it grow.
+      const delayMs = this.audio?.started
+        ? Math.max(0, Math.round(this.audio.elapsedMs() - p.time * 1000))
+        : null;
+      if (delayMs !== null && this.status.state === 'live' && this.want.stream)
+        this.keepUp(delayMs);
       this.set(
         {
+          delayMs,
           fps: p.fps,
           kbps: p.kbps,
           speed: p.speed,
@@ -347,7 +389,37 @@ export class Session {
     if (this.tail.length > 40) this.tail.shift();
   }
 
+  /** The upload guard's answer to the delay: restart lower, or to throw a backlog away. */
+  private keepUp(delayMs: number): void {
+    const action = this.guard?.next(delayMs, Date.now());
+    if (!action) return;
+    this.d.log.warn('stream falling behind its upload', {
+      delayMs,
+      action: action.kind,
+      kbps: this.guard?.current,
+    });
+    void this.catchUp();
+  }
+
+  /**
+   * Restart to drop the backlog (at the guard's bitrate), if the servers answer. If they don't,
+   * the network is down rather than slow: restarting would only split the recording, so the
+   * stalled output is left to fail and restart by itself.
+   */
+  private async catchUp(): Promise<void> {
+    const seq = this.seq;
+    const reachable = this.endpoints.length > 0 && (await anyReachable(this.endpoints));
+    if (seq !== this.seq || !this.want.stream) return;
+    if (!reachable) {
+      this.d.log.warn('servers not answering; waiting for the network');
+      return;
+    }
+    this.part++;
+    void this.spawnEncoder();
+  }
+
   private onExit(seq: number, started: number, code: number | null, signal: string | null): void {
+    this.stopHealthLog();
     this.pump?.stop();
     this.pump = null;
     this.d.program.onPcm(null);
@@ -370,6 +442,7 @@ export class Session {
 
   /** Close ffmpeg's inputs so it finishes its files; kill it if it doesn't. */
   private endEncoder(done: () => void): void {
+    this.stopHealthLog();
     this.pump?.stop();
     this.pump = null;
     this.d.program.onPcm(null);
@@ -395,6 +468,37 @@ export class Session {
     this.endEncoder(() => this.d.program.close());
     this.status = { ...idle(), error, destinations: this.status.destinations };
     this.post(true);
+  }
+
+  /** Every 10 s: is the picture keeping up with the clock, and the sound? (docs/engine.md) */
+  private startHealthLog(fps: number): void {
+    if (this.healthTimer) clearInterval(this.healthTimer);
+    this.paints = 0;
+    this.d.program.onPaint(() => this.paints++);
+    this.healthTimer = setInterval(() => {
+      const pump = this.pump;
+      if (!pump) return;
+      this.d.log.info('stream health', {
+        state: this.status.state,
+        fps: this.status.fps,
+        speed: this.status.speed,
+        windowFps: Math.round((this.paints / HEALTH_LOG_MS) * 10_000) / 10,
+        paint: this.d.program.takePaintStats(),
+        delayMs: this.status.delayMs,
+        kbps: this.guard?.current ?? null,
+        framesBehind: pump.behind,
+        lateFrames: pump.dropped,
+        targetFps: fps,
+        ...this.audio?.report(),
+      });
+      this.paints = 0;
+    }, HEALTH_LOG_MS);
+  }
+
+  private stopHealthLog(): void {
+    if (this.healthTimer) clearInterval(this.healthTimer);
+    this.healthTimer = null;
+    this.d.program.onPaint(null);
   }
 
   private clearRestart(): void {

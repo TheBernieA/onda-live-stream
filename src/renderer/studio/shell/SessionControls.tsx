@@ -86,10 +86,16 @@ export function RecordButton() {
 
 /** End the stream (asks first: ending is for everyone watching). */
 export async function endStream(): Promise<void> {
+  const { recordingWithStream, status } = useSessionStore.getState();
+  const recording = status?.recording ?? false;
   const ok = await askConfirm({
     title: 'End the stream?',
-    body: 'Your viewers see it end on every channel. A recording that’s running keeps going.',
+    body: !recording
+      ? 'Your viewers see it end on every channel.'
+      : recordingWithStream
+        ? 'Your viewers see it end on every channel, and its recording is finished and saved.'
+        : 'Your viewers see it end on every channel. The recording you started keeps going.',
     action: 'End stream',
   });
-  if (ok) await useSessionStore.getState().stop({ stream: true, record: false });
+  if (ok) await useSessionStore.getState().stop({ stream: true, record: recordingWithStream });
 }

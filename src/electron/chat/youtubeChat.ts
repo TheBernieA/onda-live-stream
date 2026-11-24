@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ChatMessage } from '../ipcContract';
+import { findLiveBroadcast } from '../youtube/broadcasts';
 import { PollingProvider, RETRY_MS } from './provider';
 
 /**
@@ -15,10 +16,6 @@ export const MIN_POLL_MS = 5_000;
 export const OFFLINE_CHECK_MS = 60_000;
 /** After the allowance runs out: it resets daily, so look again much later. */
 export const QUOTA_WAIT_MS = 30 * 60_000;
-
-const BroadcastsSchema = z.object({
-  items: z.array(z.object({ snippet: z.object({ liveChatId: z.string().optional() }) })).optional(),
-});
 
 const ItemSchema = z.object({
   id: z.string(),
@@ -102,13 +99,17 @@ export class YouTubeChat extends PollingProvider {
   }
 
   protected async begin(run: number): Promise<void> {
-    const r = await this.api(
-      `${API}/liveBroadcasts?part=snippet&broadcastStatus=active&broadcastType=all&maxResults=5`,
-    );
+    // The shared finder (it also finds a channel's default "Stream now" broadcast).
+    const box: { refused: Exclude<ApiAnswer, { ok: true }> | null } = { refused: null };
+    const found = await findLiveBroadcast(async (url) => {
+      const r = await this.api(url);
+      if (r.ok) return r.body;
+      box.refused = r;
+      throw new Error(r.reason);
+    }).catch(() => null);
     if (!this.current(run)) return;
-    if (!r.ok) return this.failed(run, r);
-    const chatId = BroadcastsSchema.parse(r.body).items?.find((b) => b.snippet.liveChatId)?.snippet
-      .liveChatId;
+    if (box.refused) return this.failed(run, box.refused);
+    const chatId = found?.liveChatId;
     if (!chatId) {
       this.setStatus('offline');
       this.later(run, OFFLINE_CHECK_MS, () => this.begin(run));
