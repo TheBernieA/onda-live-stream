@@ -17,6 +17,10 @@ const ERRORS: Record<string, { title: string; body: string }> = {
     title: 'The stream stopped',
     body: 'The encoder kept stopping, so Onda ended the session. Check your connection and go live again.',
   },
+  reconnectFailed: {
+    title: 'The stream couldn’t reconnect',
+    body: 'Onda tried for 10 minutes. Check your internet connection, then go live again. A recording that was running kept going.',
+  },
   recordFolder: {
     title: 'Can’t record',
     body: 'Onda couldn’t write to your Movies/Videos folder.',
@@ -32,7 +36,22 @@ export function useSessionProblems(): void {
     const before = seen.current;
     seen.current = status;
     if (!status) return;
-    if (status.error && status.error !== before?.error) {
+    // Dropped and reconnecting: say so once, and again when it's back (not an error).
+    if (status.error === 'reconnecting' && before?.error !== 'reconnecting') {
+      notify({
+        tone: 'info',
+        title: 'Connection lost: reconnecting',
+        body: 'Onda keeps trying for up to 10 minutes and goes back on air by itself. A recording carries on.',
+      });
+    } else if (
+      before?.error === 'reconnecting' &&
+      status.error === null &&
+      status.state === 'live' &&
+      status.streaming
+    ) {
+      notify({ tone: 'info', title: 'Back on air', body: 'The stream reconnected.' });
+    }
+    if (status.error && status.error !== 'reconnecting' && status.error !== before?.error) {
       notify({
         tone: 'error',
         ...(ERRORS[status.error] ?? { title: 'The stream stopped', body: status.error }),

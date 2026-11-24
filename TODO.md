@@ -19,6 +19,10 @@ _Updated 2026-11-24._
 ## 2. Stay live through bad networks (from Lampstand's controller)
 - [x] CPU pipeline: delay measured and shown; `engine/uploadGuard.ts` restarts lower when the
   upload can't keep up (no climb back within a session); "stream health" log line every 10 s.
+- [x] Reconnect after a drop (Lampstand's logic: reachability checks, 10-minute window, the
+  recording carries on); tested with a relay killed for 25 s.
+- [x] Stream outputs queued (`use_fifo`): network stalls no longer stutter the picture (measured).
+- [ ] Fallback ingest (YouTube RTMPS ↔ RTMP) and the stuck-first-start switch.
 - [ ] Find what made a real YouTube stream run 13 late frames/s (2026-11-24, Wi-Fi, 223 ms RTT):
   ask for the "stream health" lines from a real stream; not reproduced locally.
 - [ ] Adaptive bitrate (`BitrateController`): lower on delay, climb back.

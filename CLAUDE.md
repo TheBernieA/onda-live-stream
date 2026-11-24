@@ -311,8 +311,14 @@ restarts lower (×0.7, floor 35 %) after 6 s behind, at most every 30 s, after `
 `findLiveBroadcast` with the "Stream now" fallback, `broadcastStats`, `keyOnChannel`;
 `LiveStatsService` follows the session, posts `LiveStats` to `state/liveStats.ts`).
 
-**Still to port from the blueprint below:** the GPU pipeline, ABR, reachability-checked
-reconnects and fallback ingests, the stuck-first-start switch, health sampling, preview frames.
+**Reconnecting** is ported (below): a channel that drops after being live, or ffmpeg exiting
+then, goes to `reconnectLater` (status `error: 'reconnecting'`, RECONNECTING pill, notices
+"Connection lost" / "Back on air", live timer kept). **Stream outputs have a ~4 s queue**
+(`use_fifo`, `STREAM_QUEUE_PACKETS`): measured through a relay that stalls 400 ms every 2 s, the
+ticker went from 49 frozen frames and jumps of up to 28 px in 15 s to an even 2 px a frame.
+
+**Still to port from the blueprint below:** the GPU pipeline, ABR (CPU pipeline has the upload
+guard), fallback ingests, the stuck-first-start switch, health sampling, preview frames.
 
 Lampstand's `StreamController` (`reference/lampstand/main/streamController.ts`, 1,678 lines) is
 the blueprint. It's coupled to Lampstand's settings, windows and IPC, so it wasn't copied into

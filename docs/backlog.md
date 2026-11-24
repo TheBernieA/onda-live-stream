@@ -18,6 +18,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Stream settings move to main's settings store | Planned | Today they're per-computer prefs in localStorage (`state/prefs.ts`). |
 | Check a stream key works before going live | Investigate | A test connection to the ingest (reachability exists; a key test means a short publish). |
 | End-to-end tests | Planned | Record, stream to a local RTMP server, reconnect (port `reference/lampstand/e2e/`). |
+| Fallback ingest and stuck-first-start | Planned | YouTube RTMPS ↔ RTMP when the first can't connect; switch after 15 s stuck (blueprint in CLAUDE.md). Reconnecting after a drop is built. |
 
 ## Picture
 

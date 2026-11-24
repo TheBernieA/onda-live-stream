@@ -38,6 +38,18 @@ const MAX_RESTARTS = 10;
 const STEADY_MS = 60_000;
 /** Stopping: ffmpeg gets this long to finish the files, then it's killed. */
 const STOP_GRACE_MS = 6000;
+/**
+ * After the stream has been live, a dropped connection is retried quietly for this long (the
+ * internet coming back after a few minutes keeps the stream going) before it's given up.
+ */
+const RECONNECT_WINDOW_MS = Number(process.env.ONDA_RECONNECT_WINDOW_MS) || 10 * 60_000;
+/** While the network is down: how often to check whether it's back (quick at first). */
+const RECONNECT_CHECK_MS = [1_000, 2_000, 3_000, 5_000];
+/**
+ * After a restart that reached the server but still didn't get through: wait longer before the
+ * next (each restart splits a recording and briefly interrupts any channel that's still fine).
+ */
+const RECONNECT_TRY_MS = [5_000, 10_000, 20_000, 30_000];
 /** One "stream health" line in the log this often while encoding. */
 const HEALTH_LOG_MS = 10_000;
 /** Wait at most this long for the stream window's first frame. */
@@ -112,6 +124,19 @@ export class Session {
   private endpoints: Endpoint[] = [];
   /** Frames the pump had dropped when the stream went live (start-up isn't counted). */
   private droppedAtLive = 0;
+  /** The stream has been on air this session: a drop is then reconnected, not ended. */
+  private everLive = false;
+  /** When the current outage began; null while connected. */
+  private outageSince: number | null = null;
+  /** Network checks, and restarts that didn't get through, since the outage began. */
+  private checks = 0;
+  private reconnectTries = 0;
+  /** Waiting to check the network or to restart (one attempt at a time). */
+  private reconnecting = false;
+  /** Channels that dropped and are being reconnected. */
+  private down = new Set<string>();
+  /** Each channel's server (for checking the network before a restart). */
+  private endpointById = new Map<string, Endpoint>();
   private probes: Promise<{
     encoders: string[];
     protocols: string[];
@@ -137,6 +162,12 @@ export class Session {
     this.request = { destinations: req.destinations, settings: req.settings };
     const next = { stream: this.want.stream || req.stream, record: this.want.record || req.record };
     if (next.stream === this.want.stream && next.record === this.want.record && this.child) return;
+    // A new session (nothing running): forget the last one's outage.
+    if (!this.child && this.status.state === 'idle') {
+      this.everLive = false;
+      this.outageSince = null;
+      this.down.clear();
+    }
     this.want = next;
     this.part = 1;
     this.restarts = 0;
@@ -185,7 +216,13 @@ export class Session {
     if (this.child) await new Promise<void>((r) => this.endEncoder(r));
     if (seq !== this.seq) return;
     this.set(
-      { state: 'starting', error: null, streaming: this.want.stream, recording: this.want.record },
+      {
+        state: 'starting',
+        // Restarting to reconnect: still reconnecting until it's on air again.
+        error: this.outageSince !== null ? 'reconnecting' : null,
+        streaming: this.want.stream,
+        recording: this.want.record,
+      },
       true,
     );
 
@@ -235,6 +272,10 @@ export class Session {
     this.outputs = this.status.destinations
       .filter((x) => x.state === 'connecting')
       .map((x) => x.id);
+    this.outputs.forEach((id, i) => {
+      const e = streams[i] ? endpointOf(streams[i]) : null;
+      if (e) this.endpointById.set(id, e);
+    });
 
     let record: string | null = null;
     if (this.want.record) {
@@ -339,7 +380,13 @@ export class Session {
     const p = parseProgress(line);
     if (p) {
       const live = this.status.state === 'starting' && p.time > 1;
-      if (live) this.droppedAtLive = this.pump?.dropped ?? 0;
+      // Back after a drop or a catch-up restart: the timer keeps counting from the first time.
+      const since =
+        this.everLive && this.status.since ? this.status.since : new Date().toISOString();
+      if (live) {
+        this.droppedAtLive = this.pump?.dropped ?? 0;
+        if (this.want.stream) this.onAir();
+      }
       // How far behind live the stream leaves this computer: real time (the sound's clock)
       // against the time ffmpeg has got out. An upload that can't keep up makes it grow.
       const delayMs = this.audio?.started
@@ -357,7 +404,7 @@ export class Session {
           ...(live
             ? {
                 state: 'live',
-                since: new Date().toISOString(),
+                since,
                 destinations: this.status.destinations.map((x) =>
                   x.state === 'connecting' ? { ...x, state: 'ok' as const } : x,
                 ),
@@ -368,21 +415,27 @@ export class Session {
       );
       return;
     }
-    // One channel failed; the others carry on.
+    // One channel failed; the others (and the recording) carry on.
     const slave = /Slave muxer #(\d+) failed/i.exec(line);
     if (slave) {
       const id = this.outputs[Number(slave[1])];
       const reason = destinationFailure(line, this.tail);
       this.d.log.warn('destination failed', { id, reason });
       if (id) {
-        this.set(
-          {
-            destinations: this.status.destinations.map((x) =>
-              x.id === id ? { ...x, state: 'failed' as const, reason } : x,
-            ),
-          },
-          true,
-        );
+        // Live before, and the connection went: reconnect it quietly.
+        if (this.want.stream && this.everLive) {
+          this.down.add(id);
+          this.reconnectLater();
+        } else {
+          this.set(
+            {
+              destinations: this.status.destinations.map((x) =>
+                x.id === id ? { ...x, state: 'failed' as const, reason } : x,
+              ),
+            },
+            true,
+          );
+        }
       }
     }
     this.tail.push(line);
@@ -425,12 +478,14 @@ export class Session {
     this.d.program.onPcm(null);
     this.child = null;
     if (seq !== this.seq || (!this.want.stream && !this.want.record)) return;
-    // It stopped on its own: try again, with backoff (a recording continues as a new part).
     this.d.log.warn('encoder stopped', {
       code,
       signal,
       last: this.tail.slice(-3).join(' | '),
     });
+    // It had been live and the connection went (an outage): keep trying, quietly, for a while.
+    if (this.want.stream && this.everLive) return this.reconnectLater();
+    // Otherwise try again, with backoff (a recording continues as a new part).
     if (Date.now() - started > STEADY_MS) this.restarts = 0;
     if (this.restarts >= MAX_RESTARTS) return this.fail('encoderStopped');
     const wait = BACKOFF_MS[Math.min(this.restarts, BACKOFF_MS.length - 1)] ?? 30_000;
@@ -504,6 +559,117 @@ export class Session {
   private clearRestart(): void {
     if (this.restartTimer) clearTimeout(this.restartTimer);
     this.restartTimer = null;
+    this.reconnecting = false;
+  }
+
+  /** On air (first time, or back after a drop). */
+  private onAir(): void {
+    if (this.outageSince !== null)
+      this.d.log.info('stream reconnected', {
+        afterSeconds: Math.round((Date.now() - this.outageSince) / 1000),
+      });
+    this.everLive = true;
+    this.outageSince = null;
+    this.checks = 0;
+    this.reconnectTries = 0;
+    this.down.clear();
+    if (this.status.error === 'reconnecting') this.status.error = null;
+  }
+
+  /**
+   * The stream dropped after it had been live (a network blip, a router restart): stay on and
+   * try again, quietly, for a while, instead of ending it. Before each restart it checks that
+   * the dropped channels' servers answer, so nothing restarts while the internet is still down
+   * (a recording, or a channel that's still fine, carries on untouched meanwhile).
+   */
+  private reconnectLater(): void {
+    if (this.reconnecting) return;
+    const now = Date.now();
+    const first = this.outageSince === null;
+    if (first) {
+      this.outageSince = now;
+      this.checks = 0;
+      this.reconnectTries = 0;
+    }
+    if (now - (this.outageSince ?? now) > RECONNECT_WINDOW_MS) return this.giveUpReconnecting();
+    const steps = this.reconnectTries > 0 ? RECONNECT_TRY_MS : RECONNECT_CHECK_MS;
+    const n = this.reconnectTries > 0 ? this.reconnectTries - 1 : this.checks++;
+    const wait = steps[Math.min(n, steps.length - 1)] ?? 5_000;
+    const encoding = this.child !== null;
+    this.set(
+      {
+        ...(encoding ? {} : { state: 'starting' as const }),
+        error: 'reconnecting',
+        // The dropped ones show as reconnecting (all of them if the encoder stopped).
+        destinations: this.status.destinations.map((x) =>
+          !encoding || this.down.has(x.id) ? { ...x, state: 'connecting' as const } : x,
+        ),
+      },
+      true,
+    );
+    if (first) this.d.log.warn('stream dropped; reconnecting', { down: this.down.size });
+    this.reconnecting = true;
+    const seq = this.seq;
+    this.restartTimer = setTimeout(() => {
+      this.restartTimer = null;
+      void this.tryReconnect(seq);
+    }, wait);
+  }
+
+  /** One attempt: check the network, then (if it's back) restart the encoder. */
+  private async tryReconnect(seq: number): Promise<void> {
+    const current = (): boolean => seq === this.seq && this.want.stream;
+    if (!current()) {
+      this.reconnecting = false;
+      return;
+    }
+    // Only the dropped channels (one that's still streaming answers anyway); with the encoder
+    // gone, all of them.
+    const ids = this.child ? [...this.down] : [...this.endpointById.keys()];
+    const endpoints = ids
+      .map((id) => this.endpointById.get(id))
+      .filter((e): e is Endpoint => e !== undefined);
+    const back = endpoints.length === 0 || (await anyReachable(endpoints));
+    if (!current()) {
+      this.reconnecting = false;
+      return;
+    }
+    this.reconnecting = false;
+    if (!back) return this.reconnectLater(); // still offline: no restart, no new recording part
+    this.reconnectTries += 1;
+    this.part += 1;
+    void this.spawnEncoder();
+  }
+
+  /**
+   * Reconnecting went on too long. The channels that couldn't come back are marked failed;
+   * whatever is still going (a recording, another channel) carries on. With nothing left, the
+   * session ends.
+   */
+  private giveUpReconnecting(): void {
+    this.d.log.warn('stream could not reconnect; giving up', {
+      minutes: RECONNECT_WINDOW_MS / 60_000,
+    });
+    this.outageSince = null;
+    this.reconnectTries = 0;
+    const encoding = this.child !== null;
+    const otherLive =
+      encoding && this.status.destinations.some((x) => !this.down.has(x.id) && x.state === 'ok');
+    if (encoding && (this.want.record || otherLive)) {
+      if (!otherLive) this.want.stream = false;
+      this.set(
+        {
+          error: 'reconnectFailed',
+          streaming: otherLive,
+          destinations: this.status.destinations.map((x) =>
+            this.down.has(x.id) ? { ...x, state: 'failed' as const } : x,
+          ),
+        },
+        true,
+      );
+      return;
+    }
+    this.fail('reconnectFailed');
   }
 
   private set(patch: Partial<StreamStatus>, now = false): void {

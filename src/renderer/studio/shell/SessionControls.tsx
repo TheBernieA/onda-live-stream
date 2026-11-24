@@ -29,15 +29,17 @@ export function SessionState() {
   const elapsed = useElapsed(status?.state === 'live' ? status.since : null);
   const state = status?.state ?? 'idle';
   const [label, tone] =
-    state === 'starting'
-      ? ['CONNECTING…', 'warn']
-      : state === 'stopping'
-        ? ['ENDING…', 'muted']
-        : state === 'live' && status?.streaming
-          ? [`LIVE ${elapsed}`, 'live']
-          : state === 'live'
-            ? [`REC ${elapsed}`, 'live']
-            : ['OFFLINE', 'muted'];
+    status?.error === 'reconnecting'
+      ? ['RECONNECTING…', 'warn']
+      : state === 'starting'
+        ? ['CONNECTING…', 'warn']
+        : state === 'stopping'
+          ? ['ENDING…', 'muted']
+          : state === 'live' && status?.streaming
+            ? [`LIVE ${elapsed}`, 'live']
+            : state === 'live'
+              ? [`REC ${elapsed}`, 'live']
+              : ['OFFLINE', 'muted'];
   return (
     <div className="flex items-center gap-1.5">
       <Pill label={label} tone={tone} pulse={state === 'live'} />

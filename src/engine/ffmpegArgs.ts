@@ -45,12 +45,12 @@ export const redactKeys = (line: string): string =>
 export function destinationFailure(line: string, before: readonly string[]): string {
   const after = line.split(/failed:/i)[1] ?? '';
   const own = after.split(', continuing')[0]?.trim() ?? '';
-  const server = [...before]
-    .reverse()
-    .find(
-      (l) =>
-        /rtmp|server|error|denied|refused|unauthor|reset|timed out/i.test(l) && !/^frame=/.test(l),
-    );
+  const server = [...before].reverse().find(
+    (l) =>
+      /rtmp|server|error|denied|refused|unauthor|reset|timed out/i.test(l) &&
+      // Not progress lines, nor ffmpeg's headers (which name every output's address).
+      !/^frame=|^\s*(Output|Input) #\d|^\s*Stream #/.test(l),
+  );
   const text = [server?.replace(/^\[[^\]]+\]\s*/, ''), own].filter(Boolean).join(' — ');
   return redactKeys(text).slice(0, 300);
 }
@@ -286,10 +286,20 @@ export function videoCodecArgs(
  * MPEG-TS (H.264 in the form it needs, timestamps only 0.1 s ahead of the clock so the receiver
  * has no reason to wait). Each may fail on its own.
  */
+/**
+ * Each stream output gets its own thread and queue (`use_fifo`), about 4 s of packets: a short
+ * network stall (Wi-Fi with a long round trip) then waits in that queue instead of holding up
+ * the encoder, which would stop taking frames and make the picture stutter (measured: a relay
+ * pausing 400 ms every 2 s gave 61 late frames in 40 s and a ticker that froze and jumped).
+ * The queue blocks when full rather than dropping packets, so a lasting shortfall still shows
+ * as delay (the upload guard's cue), and `rw_timeout` still fails a dead connection.
+ */
+export const STREAM_QUEUE_PACKETS = 300;
+const FIFO = `use_fifo=1:fifo_options=queue_size=${STREAM_QUEUE_PACKETS}`;
 const STREAM_OPTIONS = {
-  flv: 'f=flv:onfail=ignore:flvflags=no_duration_filesize:flush_packets=1:tcp_nodelay=1',
+  flv: `f=flv:onfail=ignore:${FIFO}:flvflags=no_duration_filesize:flush_packets=1:tcp_nodelay=1`,
   // pes_payload_size=0: each sound frame goes out on its own (not gathered for up to 50 ms).
-  ts: 'f=mpegts:onfail=ignore:flush_packets=1:max_delay=100000:pes_payload_size=0:bsfs/v=h264_mp4toannexb',
+  ts: `f=mpegts:onfail=ignore:${FIFO}:flush_packets=1:max_delay=100000:pes_payload_size=0:bsfs/v=h264_mp4toannexb`,
 } as const;
 
 /**
