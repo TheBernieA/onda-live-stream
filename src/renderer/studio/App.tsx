@@ -15,6 +15,7 @@ import { usePrefsStore } from './state/prefs';
 import { useUiStore } from './state/ui';
 import { Workspace } from './studio/Workspace';
 import { guardSelection } from './state/selectionGuard';
+import { useApplyLiveInfo } from './shell/useApplyLiveInfo';
 import { useSessionProblems } from './shell/useSessionProblems';
 import { followSession } from './state/session';
 import { startProgramFeed } from './program/feed';
@@ -31,6 +32,7 @@ export function App() {
   useEffect(() => startProgramFeed(window.onda.program.push), []);
   useEffect(() => followSession(), []);
   useSessionProblems();
+  useApplyLiveInfo();
 
   return (
     <div className="flex h-full flex-col">

@@ -7,6 +7,7 @@ import type { Logger } from '../engine/logger';
 import { STREAM_ENCODERS, type StreamEncoderId } from '../engine/types';
 import type { Accounts } from './accounts/accounts';
 import type { ChatHub } from './chat/chatHub';
+import type { LiveInfoService } from './liveInfo/liveInfo';
 import type { Session } from './session';
 import { SessionRequestSchema, SessionStopSchema } from './sessionPlan';
 import {
@@ -56,6 +57,7 @@ interface IpcDeps {
   accounts: Accounts;
   chat: ChatHub;
   session: Session;
+  liveInfo: LiveInfoService;
   log: Logger;
 }
 
@@ -70,6 +72,7 @@ export function registerIpc({
   accounts,
   chat,
   session,
+  liveInfo,
   log,
 }: IpcDeps): void {
   const handle = <S extends z.ZodType, R>(
@@ -160,6 +163,20 @@ export function registerIpc({
     session.stop(what);
     return Promise.resolve(true);
   });
+
+  // The stream's title, description and thumbnail onto every connected channel (tokens stay here).
+  handle(
+    Channels.liveInfoApply,
+    z.object({
+      info: z.object({
+        title: z.string().max(500),
+        description: z.string().max(5000),
+        thumbnailId: z.string().max(64).nullable(),
+      }),
+      waitForBroadcast: z.boolean(),
+    }),
+    ({ info, waitForBroadcast }) => liveInfo.apply(info, { waitForBroadcast }),
+  );
 
   handle(Channels.forgetStreamKey, DestinationId, async (id) => {
     await secrets.delete(streamKeyName(id));

@@ -59,11 +59,11 @@ export const FEATURES = {
     status: 'available',
   },
   title: {
-    title: 'One live title, every platform',
+    title: 'Stream info, every platform',
     description:
-      'Write your title once in the top bar; Onda checks it against each platform’s limit and applies it everywhere you stream.',
+      'Title, description and thumbnail, set once from the top bar. Onda checks each platform’s limits and puts them on your YouTube broadcast as you go live (Twitch, Facebook and Kick follow with their sign-ins).',
     icon: Captions,
-    status: 'preview',
+    status: 'available',
   },
   logo: {
     title: 'Logo and watermark',

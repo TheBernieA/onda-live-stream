@@ -41,6 +41,8 @@ export const Channels = {
   sessionStart: 'onda:session:start',
   sessionStop: 'onda:session:stop',
   sessionStatus: 'onda:session:status',
+  /** studio → main: put the stream's title, description and thumbnail on every channel. */
+  liveInfoApply: 'onda:live-info:apply',
 } as const;
 
 /** Platforms Onda can sign in to so far. */
@@ -121,3 +123,21 @@ export type ChatEvent =
   | { type: 'status'; platform: AccountPlatform; status: ChatStatus | null };
 
 export type ChatSendResult = Partial<Record<AccountPlatform, boolean>>;
+
+/** The stream's information, set once in Onda for every channel. */
+export interface LiveInfo {
+  title: string;
+  description: string;
+  /** A picture from the media library, or none. */
+  thumbnailId: string | null;
+}
+
+/** What happened on one account when the information was applied. */
+export interface LiveInfoResult {
+  platform: AccountPlatform;
+  state: 'applied' | 'partly' | 'noBroadcast' | 'notConnected' | 'failed';
+  /** Which parts went through. */
+  applied: ('title' | 'description' | 'thumbnail')[];
+  /** Why something didn't (in words for the creator). */
+  reason?: string;
+}

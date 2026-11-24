@@ -48,6 +48,9 @@ export type Logo = z.infer<typeof LogoSchema>;
 
 const StudioSchema = z.object({
   title: z.string().max(500),
+  /** The stream's description and thumbnail (a library picture), set once for every channel. */
+  description: z.string().max(5000).prefault(''),
+  thumbnailId: z.string().max(64).nullable().prefault(null),
   destinations: z.array(DestinationSchema).max(8),
   scenes: z.array(SceneSchema).min(1).max(scenes.MAX_SCENES),
   activeSceneId: z.string(),
@@ -71,6 +74,8 @@ interface StudioState extends Studio {
   /** Live's copy of its scene in studio mode (scenes/liveView.ts); null outside studio mode. */
   live: LiveView | null;
   setTitle: (title: string) => void;
+  setDescription: (description: string) => void;
+  setThumbnail: (mediaId: string | null) => void;
   /** Add an item to the Edit scene (studio mode) or the Live one; its scene's id. */
   addItem: (to: scenes.StageTarget, item: SceneItem) => string;
   updateItem: (sceneId: string, id: string, patch: Partial<SceneItem>) => void;
@@ -108,6 +113,8 @@ export const useStudioStore = create<StudioState>()(
   persist(
     (set, get) => ({
       title: '',
+      description: '',
+      thumbnailId: null,
       destinations: [],
       scenes: firstScenes,
       activeSceneId: firstScenes[0]?.id ?? '',
@@ -131,6 +138,8 @@ export const useStudioStore = create<StudioState>()(
         margin: 0.025,
       },
       setTitle: (title) => set({ title }),
+      setDescription: (description) => set({ description }),
+      setThumbnail: (thumbnailId) => set({ thumbnailId }),
       addDestination: (d) => {
         const id = newId();
         set((s) => ({ destinations: [...s.destinations, { ...d, id, enabled: true }] }));
@@ -190,6 +199,7 @@ export const useStudioStore = create<StudioState>()(
           items: items.removeMedia(s.items, mediaId),
           backgrounds: bgs.withoutMedia(s.backgrounds, mediaId),
           live: liveView.liveWithoutMedia(s.live, mediaId),
+          thumbnailId: s.thumbnailId === mediaId ? null : s.thumbnailId,
         })),
       setBackground: (sceneIds, bg) =>
         set((s) => ({ backgrounds: bgs.setBackground(s.backgrounds, sceneIds, bg) })),
@@ -233,6 +243,8 @@ export const useStudioStore = create<StudioState>()(
       StudioSchema,
       (s) => ({
         title: s.title,
+        description: s.description,
+        thumbnailId: s.thumbnailId,
         destinations: s.destinations,
         scenes: s.scenes,
         activeSceneId: s.activeSceneId,

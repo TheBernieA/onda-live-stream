@@ -7,6 +7,8 @@ import {
   type ChatEvent,
   type ChatSendResult,
   type ConnectResult,
+  type LiveInfo,
+  type LiveInfoResult,
   type EncoderSupport,
 } from '../ipcContract';
 import type { MediaItem } from '../mediaTypes';
@@ -82,6 +84,13 @@ const api = {
     stop: (what: { stream: boolean; record: boolean }): Promise<boolean | null> =>
       ipcRenderer.invoke(Channels.sessionStop, what) as Promise<boolean | null>,
     onStatus: (cb: (s: StreamStatus) => void): (() => void) => listen(Channels.sessionStatus, cb),
+  },
+  /** The stream's title, description and thumbnail onto every connected channel. */
+  liveInfo: {
+    apply: (info: LiveInfo, waitForBroadcast = false): Promise<LiveInfoResult[] | null> =>
+      ipcRenderer.invoke(Channels.liveInfoApply, { info, waitForBroadcast }) as Promise<
+        LiveInfoResult[] | null
+      >,
   },
   /** Live chat from every connected account. */
   chat: {

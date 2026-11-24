@@ -18,6 +18,8 @@ export {
   type ConnectFailure,
   type ConnectResult,
   type EncoderSupport,
+  type LiveInfo,
+  type LiveInfoResult,
 } from '../../electron/ipcContract';
 export type { SessionStartRequest } from '../../electron/sessionPlan';
 export type { StreamStatus } from '../../engine/types';

@@ -6,6 +6,8 @@ import { Accounts } from './accounts/accounts';
 import { GOOGLE } from './accounts/google';
 import { openLoopback } from './accounts/loopback';
 import { ChatHub } from './chat/chatHub';
+import { LiveInfoService } from './liveInfo/liveInfo';
+import { thumbnailFrom } from './liveInfo/thumbnail';
 import { ProgramWindow } from './programWindow';
 import { Session } from './session';
 import { registerIpc, streamKeyName } from './ipc';
@@ -122,7 +124,25 @@ void app.whenReady().then(() => {
     post: (status) => postToPages(Channels.sessionStatus, status),
     log: log.child('session'),
   });
-  registerIpc({ isOurPage, media, secrets, accounts, chat, session, log: log.child('ipc') });
+  const liveInfo = new LiveInfoService({
+    accessToken: (p) => accounts.accessToken(p),
+    fetch: (input, init) => fetch(input, init),
+    thumbnail: async (id) => {
+      const found = await media.resolve(id);
+      return found ? thumbnailFrom(found.path) : null;
+    },
+    log: log.child('live-info'),
+  });
+  registerIpc({
+    isOurPage,
+    media,
+    secrets,
+    accounts,
+    chat,
+    session,
+    liveInfo,
+    log: log.child('ipc'),
+  });
   // The page stops following chat when its panel closes; if the window closes or its page
   // crashes first, main stops it (the API allowance is spent per poll).
   const stopChat = (): void => void chat.watch(false);

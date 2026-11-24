@@ -17,6 +17,18 @@ export interface PlatformInfo {
   titleLimit?: number;
   /** The title can be set from Onda once the platform is signed in (custom servers have none). */
   hasTitle: boolean;
+  /**
+   * What of the stream info Onda can put on this platform through its account (title is
+   * hasTitle), and the account that does it ('youtube' works now; the rest arrive with their
+   * sign-ins).
+   */
+  info: {
+    description: boolean;
+    thumbnail: boolean;
+    signIn: 'youtube' | 'twitch' | 'facebook' | 'kick' | null;
+  };
+  /** Longest description the platform takes. */
+  descriptionLimit?: number;
   /** One line for the "add destination" list. */
   blurb: string;
   /**
@@ -32,6 +44,8 @@ export interface PlatformInfo {
 
 export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
   youtube: {
+    info: { description: true, thumbnail: true, signIn: 'youtube' },
+    descriptionLimit: 5000,
     name: 'YouTube',
     color: '#ff0033',
     titleLimit: 100,
@@ -41,6 +55,7 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
     keyPage: { label: 'YouTube Studio › Go live › Stream', url: 'https://studio.youtube.com' },
   },
   twitch: {
+    info: { description: false, thumbnail: false, signIn: 'twitch' },
     name: 'Twitch',
     color: '#9146ff',
     titleLimit: 140,
@@ -54,6 +69,7 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
     },
   },
   facebook: {
+    info: { description: true, thumbnail: false, signIn: 'facebook' },
     name: 'Facebook',
     color: '#0866ff',
     hasTitle: true,
@@ -65,6 +81,7 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
     },
   },
   kick: {
+    info: { description: false, thumbnail: false, signIn: 'kick' },
     name: 'Kick',
     color: '#53fc18',
     hasTitle: true,
@@ -76,6 +93,7 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
     },
   },
   custom: {
+    info: { description: false, thumbnail: false, signIn: null },
     name: 'Custom RTMP',
     color: '#a1a1aa',
     hasTitle: false,
@@ -83,6 +101,7 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
     server: 'required',
   },
   srt: {
+    info: { description: false, thumbnail: false, signIn: null },
     name: 'SRT / UDP',
     color: '#38bdf8',
     hasTitle: false,

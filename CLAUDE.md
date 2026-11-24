@@ -211,7 +211,7 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   uppercase only on tallies. No continuous animations except the LIVE dot.
 - **Shell**: `shell/TopBar` (brand; `ChannelsStrip` from `shell/ChannelsBar.tsx`: a summary
   button whose channels slide out to the right, each with on/off, viewers and likes, open state in
-  the layout store; the live title as a compact chip whose popover holds the input; OFFLINE/LIVE
+  the layout store; the stream info chip (`shell/LiveTitle.tsx`: a dialog with thumbnail, title, description and each channel's status; `state/liveInfo.ts` applies through main's `LiveInfoService`, `src/electron/liveInfo/`, to the YouTube broadcast; `shell/useApplyLiveInfo` applies once when the stream goes live); OFFLINE/LIVE
   state; Record; Go live), `shell/NavRail` (Studio, Channels; Chat and Guests show/hide; Panels,
   Guide and Settings at the bottom), `shell/StatusBar`
   (output summary from `lib/outputSummary.ts`; a monitor of the stream and Onda's real CPU and
