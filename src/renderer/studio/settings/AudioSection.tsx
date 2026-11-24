@@ -10,7 +10,6 @@ import { requestMicAccess, useAudioDevices, type AudioDevices } from '../lib/dev
 import { playTestTone } from '../lib/testTone';
 import { DesktopAudioNote } from '../mixer/ChannelRow';
 import { useMixerStore } from '../state/mixer';
-import { Switch } from '../components/Switch';
 import { usePrefsStore } from '../state/prefs';
 import { useUiStore } from '../state/ui';
 import { Card, PageHeader } from './parts';
@@ -172,7 +171,15 @@ function Monitoring({ devices }: { devices: AudioDevices | null }) {
   );
 }
 
-/** Desktop audio: a mixer channel that's always there; on here means it isn't muted. */
+const DESKTOP_OPTIONS: DropdownOption<string>[] = [
+  { value: 'on', label: 'On' },
+  { value: 'off', label: 'Disabled' },
+];
+
+/**
+ * Desktop audio: a mixer channel that's always there; on here means it isn't muted. Shaped like
+ * the Mic/Aux rows (a dropdown in the same column) so the card reads as one list.
+ */
 function DesktopAudioRow() {
   const channel = useMixerStore((s) => s.channels.find((c) => c.kind === 'desktop'));
   const update = useMixerStore((s) => s.update);
@@ -180,14 +187,12 @@ function DesktopAudioRow() {
   const on = !channel.muted;
   return (
     <>
-      <Row
-        label="Desktop audio"
-        hint="Sound from this computer: games, music, calls (not Onda’s own media, which has its own channel). Its level and processing are in the mixer."
-      >
-        <Switch
-          checked={on}
+      <Row label="Desktop audio" hint="Everything this computer plays: games, music, calls.">
+        <Dropdown
           label="Desktop audio"
-          onChange={(v) => update(channel.id, { muted: !v })}
+          value={on ? 'on' : 'off'}
+          options={DESKTOP_OPTIONS}
+          onChange={(v) => update(channel.id, { muted: v !== 'on' })}
         />
       </Row>
       {on && <DesktopAudioNote />}
