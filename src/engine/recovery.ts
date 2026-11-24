@@ -83,8 +83,11 @@ export class Recovery {
     if (this.advised || o.uploadBound || !isStruggling(samples)) return null;
     this.advised = true;
     this.advisedAt = o.now;
-    this.struggles += 1;
+    // A new struggle only after having come back (one that goes on through a restart is one).
+    if (!this.easeOff) this.struggles += 1;
     this.easeOff = true;
+    // Going back up is offered again once it's earned again.
+    this.offered = false;
     if (this.restoredAt !== null && o.now - this.restoredAt < RESTORE_HELD_MS)
       this.stayLight = true;
     return 'advise';
@@ -115,7 +118,8 @@ export class Recovery {
     const steady =
       o.lightened > 0 &&
       !this.advised &&
-      !this.easeOff &&
+      // Still recovering (a latched ease-off after a second struggle doesn't hold this back).
+      !(this.easeOff && this.struggles < 2) &&
       !this.stayLight &&
       !o.uploadBound &&
       o.now - this.lastChange >= RESTORE_AFTER_MS;

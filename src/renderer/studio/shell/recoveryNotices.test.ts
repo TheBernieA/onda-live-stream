@@ -26,6 +26,23 @@ describe('notices while coping with a computer that can’t keep up', () => {
     ]);
     // A restart clears the warning too, through 'starting': not "keeping up".
     expect(titles(s({ advice: 'computer' }), s({ state: 'starting' }))).toEqual([]);
+    expect(titles(s({ state: 'starting', advice: 'computer' }), s({}))).toEqual([]);
+    // Eased off through a lighten restart (warning already gone): the preview's return is told.
+    expect(titles(s({ easeOff: true }), s({ easeOff: false }))).toEqual(['Keeping up again']);
+  });
+
+  it('struggling on after a lighter mode says so, rather than repeating the first warning', () => {
+    expect(
+      titles(
+        s({ easeOff: true, height: 720 }),
+        s({ easeOff: true, height: 720, advice: 'computer' }),
+      ),
+    ).toEqual(['Still can’t keep up at this mode']);
+  });
+
+  it('a size change that isn’t Onda’s doing (new settings, a restart) says nothing', () => {
+    expect(titles(s({ height: 1080 }), s({ height: 720 }))).toEqual([]);
+    expect(titles(s({ height: 720 }), s({ height: 1080 }))).toEqual([]);
   });
 
   it('names a step down, a step back up, and the offer to go back', () => {

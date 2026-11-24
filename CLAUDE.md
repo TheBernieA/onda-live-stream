@@ -317,12 +317,13 @@ the target (`kbpsSource`), since ffmpeg reports N/A when tee'ing or writing MP4.
 (every 2 s) → `advice: 'computer'`; one burst of late frames doesn't count. **Can't keep up**: `engine/recovery.ts`
 (`Recovery`, tested) decides each 2 s sample: warn and ease off the studio (status `easeOff` →
 `state/relief.ts`: Edit preview paused with "Show preview", studio camera effects at every
-other frame; the stream window never follows it); clear after 30 s keeping up (`isKeepingUp`;
-a second struggle keeps the ease-off for the session); `autoLighten` steps down 30 s after the
+other frame via `effects/frameStride.ts`, which only the studio sets); clear after 30 s keeping
+up (`isKeepingUp`; a struggle after having come back keeps the ease-off for the session); `autoLighten` steps down 30 s after the
 warning; lightened and 2 minutes steady → back up one mode (by itself with `autoLighten`, else
 offered: `canRestore`, `restoreTo`); struggling within 5 minutes of going back up → stays light.
 Mode changes ≥ 60 s apart. `Session.lighten` / `restore` (stack `heavier`; `lighterProfile`;
-settings unchanged; each a new recording part). Notices: `shell/recoveryNotices.ts` (tested). A recording started with the stream
+settings unchanged; each a new recording part; the stream window is resized in place, never
+reloaded, so its videos, music and effects carry on). Notices: `shell/recoveryNotices.ts` (tested). A recording started with the stream
 (`recordingWithStream`) ends with it. YouTube readings: `src/electron/youtube/` (shared
 `findLiveBroadcast` with the "Stream now" fallback, `broadcastStats`, `channelStreams`;
 `keyChannels.ts`: which connected channel a destination's key opens (each channel's own key

@@ -101,8 +101,35 @@ describe('recovering from a computer that can’t keep up', () => {
     t.change('lighter');
     t.restart();
     t.input.lightened = 1;
-    // Steady for 4 minutes: no going back up, and the studio stays eased off (second struggle).
+    // Steady for 4 minutes: going back up didn't hold, so no more of it; the studio stays
+    // eased off (second struggle).
     expect(t.feed(GOOD, 120)).toEqual([]);
+    expect(r.easeOff).toBe(true);
+  });
+
+  it('struggling on through a lighter mode is one struggle: the studio still comes back', () => {
+    const r = new Recovery(false);
+    const t = run(r);
+    t.feed(BAD, 8);
+    t.change('lighter');
+    t.restart();
+    expect(t.feed(BAD, 8)).toEqual(['advise']);
+    t.change('lighter');
+    t.restart();
+    expect(t.feed(GOOD, 15)).toEqual(['clear']);
+    expect(r.easeOff).toBe(false);
+  });
+
+  it('offers going back again after a new struggle has been overcome', () => {
+    const r = new Recovery(false);
+    const t = run(r, { lightened: 1 });
+    t.feed(BAD, 8);
+    t.change('lighter');
+    t.restart();
+    expect(t.feed(GOOD, 60)).toEqual(['clear', 'offerRestore']);
+    expect(t.feed(BAD, 8)).toEqual(['advise']);
+    // Second struggle: the studio stays eased off, but the stream's mode can still go back.
+    expect(t.feed(GOOD, 90)).toEqual(['clear', 'offerRestore']);
     expect(r.easeOff).toBe(true);
   });
 

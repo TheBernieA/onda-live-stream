@@ -3,6 +3,7 @@ import { StreamSettingsSchema } from '../../../engine/types';
 import type { StreamStatus } from '../contract';
 import { usePrefsStore } from './prefs';
 import { useStudioStore } from './studio';
+import { useUiStore } from './ui';
 
 interface SessionState {
   /** The session as main reports it; null until the first report. */
@@ -45,6 +46,17 @@ function request(what: { stream: boolean; record: boolean }) {
   };
 }
 
+/** A mode change main couldn't make (a stale button): say so rather than nothing. */
+function said(ok: boolean): boolean {
+  if (!ok)
+    useUiStore.getState().notify({
+      tone: 'info',
+      title: 'Can’t change the stream’s mode right now',
+      body: 'It’s starting or reconnecting, or already at that mode. Try again in a moment.',
+    });
+  return ok;
+}
+
 /** The live session: going live and recording run in main; this is the page's view of them. */
 export const useSessionStore = create<SessionState>()((set, get) => ({
   status: null,
@@ -61,8 +73,8 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
     if (what.record) set({ recordingWithStream: false });
     await window.onda.session.stop(what);
   },
-  lighten: async () => (await window.onda.session.lighten()) ?? false,
-  restore: async () => (await window.onda.session.restore()) ?? false,
+  lighten: async () => said((await window.onda.session.lighten()) ?? false),
+  restore: async () => said((await window.onda.session.restore()) ?? false),
 }));
 
 /** Listen for the session's status (App does, for the page's life). */

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { StreamStatus } from '../contract';
+import { setFrameStride } from '../effects/frameStride';
 import { useSessionStore } from './session';
 
 export interface Relief {
@@ -41,6 +42,8 @@ export function followRelief(): () => void {
   return useSessionStore.subscribe((s) => {
     const prev = useReliefStore.getState();
     const next = reliefAfter(prev, s.status);
-    if (next !== prev) useReliefStore.setState(next);
+    if (next === prev) return;
+    useReliefStore.setState(next);
+    setFrameStride(next.active ? 2 : 1);
   });
 }

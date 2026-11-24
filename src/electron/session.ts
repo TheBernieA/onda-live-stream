@@ -709,11 +709,18 @@ export class Session {
             speed: this.status.speed,
             lateFrames: pump.dropped,
           });
-          this.set({ advice: 'computer', easeOff: true }, true);
+          this.set({ advice: 'computer', easeOff: true, canRestore: false }, true);
           break;
         case 'clear':
           this.d.log.info('computer keeping up again', { easeOff: this.recovery.easeOff });
-          this.set({ advice: null, easeOff: this.recovery.easeOff }, true);
+          this.set(
+            {
+              // Only the computer's warning (an upload one stays until the upload recovers).
+              advice: this.status.advice === 'computer' ? null : this.status.advice,
+              easeOff: this.recovery.easeOff,
+            },
+            true,
+          );
           break;
         case 'lighten':
           this.lighten('auto');

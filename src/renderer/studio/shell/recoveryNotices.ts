@@ -20,28 +20,36 @@ export function recoveryNotices(
   status: StreamStatus,
 ): RecoveryNotice[] {
   const out: RecoveryNotice[] = [];
+  const live = status.state === 'live';
   if (status.advice === 'computer' && before?.advice !== 'computer') {
+    // Already eased off: it went on struggling through a restart (a lighter mode).
+    const still = before?.easeOff === true;
+    const lighter = status.canLighten
+      ? 'lighten the stream further (a 2–3 second pause), or close other busy apps.'
+      : 'the stream is as light as it goes: close other busy apps.';
     out.push({
       tone: 'error',
-      title: 'This computer can’t keep up with the stream',
-      body: status.canLighten
-        ? 'Onda paused the Edit preview to free it up. If viewers still see stutter, lighten the stream (a 2–3 second pause), or close other busy apps.'
-        : 'Onda paused the Edit preview to free it up. The stream is already as light as it goes: close other busy apps.',
+      title: still
+        ? 'Still can’t keep up at this mode'
+        : 'This computer can’t keep up with the stream',
+      body: still
+        ? `Viewers may see stutter: ${lighter}`
+        : `Onda paused the Edit preview to free it up. If viewers still see stutter, ${status.canLighten ? 'lighten the stream (a 2–3 second pause), or close other busy apps.' : lighter}`,
       ...(status.canLighten
         ? { action: { label: 'Lighten stream', does: 'lighten' as const } }
         : {}),
     });
-  } else if (before?.advice === 'computer' && !status.advice && status.state === 'live') {
-    // Cleared while live (a restart clears it too, but goes through 'starting' first).
-    out.push(
-      before.easeOff && !status.easeOff
-        ? { tone: 'info', title: 'Keeping up again', body: 'The Edit preview is back.' }
-        : { tone: 'info', title: 'This computer is keeping up again' },
-    );
+  } else if (live && before?.easeOff && !status.easeOff) {
+    // The ease-off ended (the warning may have gone already, with a restart).
+    out.push({ tone: 'info', title: 'Keeping up again', body: 'The Edit preview is back.' });
+  } else if (live && before?.state === 'live' && before.advice === 'computer' && !status.advice) {
+    out.push({ tone: 'info', title: 'This computer is keeping up again' });
   }
+  // A mode change Onda made for the computer (other restarts can change size too: not these).
   const was = before?.height ? before.height * (before.frameRate ?? 30) : 0;
   const now = status.height ? status.height * (status.frameRate ?? 30) : 0;
-  if (was && now && status.height && now < was) {
+  const changed = was > 0 && now > 0 && before?.state !== 'idle';
+  if (changed && status.height && status.lightened && now < was) {
     out.push({
       tone: 'info',
       title: `Stream lightened to ${mode(status.height, status.frameRate)}`,
@@ -51,7 +59,7 @@ export function recoveryNotices(
           : 'Until you go back up (offered once the computer has kept up for 2 minutes). ') +
         UNCHANGED,
     });
-  } else if (was && now && status.height && now > was) {
+  } else if (changed && status.height && before?.lightened && now > was) {
     out.push({
       tone: 'info',
       title: `Stream back up to ${mode(status.height, status.frameRate)}`,

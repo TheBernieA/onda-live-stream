@@ -1,16 +1,10 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ImageSegmenter } from '@mediapipe/tasks-vision';
 import { LINGER_MS, RefPool, realSchedule } from '../lib/refPool';
-import { useReliefStore } from '../state/relief';
+import { frameStride } from './frameStride';
 import { needsSegmentation, type CameraEffect } from './effect';
 import { EffectRenderer, type Mask } from './renderer';
 import { loadSegmenter, MaskSmoother } from './segmenter';
-
-/**
- * Camera frames to process: every one, or every other one while the studio eases off for a
- * struggling stream (state/relief.ts; only the studio follows it, never the stream window).
- */
-const frameStride = (): number => (useReliefStore.getState().active ? 2 : 1);
 
 /** Plays a camera stream in a hidden video and calls `onFrame` for each new camera frame. */
 class FrameSource {
@@ -27,6 +21,7 @@ class FrameSource {
       if (!this.running) return;
       // Work only when the camera has a new frame (no busy loop).
       this.video.requestVideoFrameCallback(() => {
+        // Every frame, or every other one while the studio eases off (effects/frameStride.ts).
         if (n++ % frameStride() === 0) onFrame();
         next();
       });

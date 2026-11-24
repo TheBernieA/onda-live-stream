@@ -83,15 +83,21 @@ export class ProgramWindow {
     this.paintListener = fn;
   }
 
-  /** Open (or reopen at a new size) and start painting at `fps`. */
+  /**
+   * Open, or resize the open window, and paint at `fps`. Resizing keeps the page (a mode
+   * change mid-stream mustn't restart its videos, music or camera effects).
+   */
   start(o: { width: number; height: number; fps: number }): void {
     if (this.open && this.win) {
       const [w, h] = this.win.getContentSize();
-      if (w === o.width && h === o.height) {
-        this.win.webContents.setFrameRate(o.fps);
-        return;
-      }
-      this.close();
+      this.win.webContents.setFrameRate(o.fps);
+      if (w === o.width && h === o.height) return;
+      this.d.log.info('stream window resized', { size: `${o.width}x${o.height}` });
+      this.size = { width: o.width, height: o.height };
+      this.frame = null;
+      this.win.setContentSize(o.width, o.height);
+      this.win.webContents.invalidate();
+      return;
     }
     this.size = { width: o.width, height: o.height };
     const win = new BrowserWindow({
@@ -138,8 +144,10 @@ export class ProgramWindow {
     });
     win.webContents.on('render-process-gone', (_e, details) => {
       this.d.log.warn('stream window crashed; reopening', { reason: details.reason });
+      // At the size it had then (a resize since doesn't reopen).
+      const size = this.size;
       this.close();
-      this.start(o);
+      this.start({ ...size, fps: o.fps });
     });
     win.on('closed', () => {
       if (this.win === win) this.win = null;
