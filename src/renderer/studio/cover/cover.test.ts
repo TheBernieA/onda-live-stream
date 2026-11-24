@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { countdownText, CoverSettingsSchema, DEFAULT_COVER, fadeLevel, micsToMute } from './cover';
+import {
+  countdownText,
+  coverUses,
+  coverWithoutMedia,
+  CoverSettingsSchema,
+  DEFAULT_COVER,
+  fadeLevel,
+  micsToMute,
+} from './cover';
 
 describe('cover', () => {
   it('the defaults are valid settings', () => {
@@ -29,5 +37,12 @@ describe('cover', () => {
         { id: 'c', kind: 'desktop', muted: false },
       ]),
     ).toEqual(['a']);
+  });
+
+  it('forgets a file that left Media, and only that one', () => {
+    const c = { ...DEFAULT_COVER, musicId: 'm1', image: { kind: 'media', mediaId: 'p1' } as const };
+    expect(coverWithoutMedia(c, 'm1')).toEqual({ musicId: null });
+    expect(coverWithoutMedia(c, 'p1')).toEqual({ image: DEFAULT_COVER.image });
+    expect(coverUses(c, 'x')).toBe(false);
   });
 });

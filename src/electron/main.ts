@@ -26,7 +26,8 @@ const rendererDir = join(here, '../renderer');
 const isOurPage = (url: string | undefined): boolean =>
   isTrustedPageUrl(url, process.env.ELECTRON_RENDERER_URL, `${APP_ORIGIN}/`);
 
-function createStudioWindow(): BrowserWindow {
+/** The studio window; `onGone` runs when it closes or its page crashes. */
+function createStudioWindow(onGone: () => void): BrowserWindow {
   const mac = process.platform === 'darwin';
   const win = new BrowserWindow({
     width: 1480,
@@ -46,6 +47,8 @@ function createStudioWindow(): BrowserWindow {
     webPreferences: secureWebPreferences(join(here, '../preload/studio.cjs')),
   });
   win.once('ready-to-show', () => win.show());
+  win.on('closed', onGone);
+  win.webContents.on('render-process-gone', onGone);
 
   const dev = process.env.ELECTRON_RENDERER_URL;
   if (dev) void win.loadURL(`${dev}/studio/index.html`);
@@ -54,9 +57,9 @@ function createStudioWindow(): BrowserWindow {
 }
 
 /** main → page events, only to Onda's own pages. */
-function postToPages(e: ChatEvent): void {
+function postToPages(channel: string, payload?: unknown): void {
   for (const win of BrowserWindow.getAllWindows())
-    if (isOurPage(win.webContents.getURL())) win.webContents.send(Channels.chatEvent, e);
+    if (isOurPage(win.webContents.getURL())) win.webContents.send(channel, payload);
 }
 
 /** Back to Onda after signing in in the browser. */
@@ -99,13 +102,17 @@ void app.whenReady().then(() => {
   const chat = new ChatHub({
     accounts,
     fetch: (input, init) => fetch(input, init),
-    post: postToPages,
+    post: (e: ChatEvent) => postToPages(Channels.chatEvent, e),
     log: log.child('chat'),
   });
+  accounts.onChange(() => postToPages(Channels.accountsChanged));
   registerIpc({ isOurPage, media, secrets, accounts, chat, log: log.child('ipc') });
-  createStudioWindow();
+  // The page stops following chat when its panel closes; if the window closes or its page
+  // crashes first, main stops it (the API allowance is spent per poll).
+  const stopChat = (): void => void chat.watch(false);
+  createStudioWindow(stopChat);
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createStudioWindow();
+    if (BrowserWindow.getAllWindows().length === 0) createStudioWindow(stopChat);
   });
 });
 

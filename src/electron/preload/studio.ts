@@ -66,6 +66,8 @@ const api = {
       ipcRenderer.invoke(Channels.accountStatus) as Promise<AccountStatus | null>,
     disconnect: (platform: AccountPlatform): Promise<boolean | null> =>
       ipcRenderer.invoke(Channels.accountDisconnect, platform) as Promise<boolean | null>,
+    /** Told when an account is connected, disconnected or dropped by its platform. */
+    onChange: (cb: () => void): (() => void) => listen(Channels.accountsChanged, cb),
   },
   /** Live chat from every connected account. */
   chat: {

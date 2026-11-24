@@ -3,6 +3,7 @@ import { ArrowDown, BadgeCheck, LogIn, MessagesSquare, Send } from 'lucide-react
 import {
   CHAT_MAX_LENGTH,
   type AccountPlatform,
+  type ChatSendResult,
   type ChatMessage,
   type ChatStatus,
 } from '../../../electron/ipcContract';
@@ -211,8 +212,10 @@ function Composer() {
     const clean = text.trim();
     if (!clean || !ready || sending) return;
     setSending(true);
-    const result = await send(clean);
-    setSending(false);
+    // A failed call (network gone) counts as nobody taking it; the box is usable again either way.
+    const result = await send(clean)
+      .catch((): ChatSendResult => ({}))
+      .finally(() => setSending(false));
     const failed = (Object.keys(result) as AccountPlatform[]).filter((p) => !result[p]);
     if (failed.length === 0 && Object.keys(result).length > 0) setText('');
     else

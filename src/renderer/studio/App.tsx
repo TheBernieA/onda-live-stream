@@ -14,6 +14,7 @@ import { TopBar } from './shell/TopBar';
 import { usePrefsStore } from './state/prefs';
 import { useUiStore } from './state/ui';
 import { Workspace } from './studio/Workspace';
+import { guardSelection } from './state/selectionGuard';
 
 export function App() {
   const view = useUiStore((s) => s.view);
@@ -22,6 +23,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.accent = accent;
   }, [accent]);
+  useEffect(() => guardSelection(), []);
 
   return (
     <div className="flex h-full flex-col">

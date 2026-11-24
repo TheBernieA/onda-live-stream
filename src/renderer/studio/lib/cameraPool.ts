@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { RefPool, realSchedule, type Schedule } from './refPool';
 
 /**
@@ -100,10 +100,14 @@ const pool = new CameraPool((c) => navigator.mediaDevices.getUserMedia(c), realS
 export function useCamera(
   deviceId: string | null,
   quality: CameraQuality,
-): { stream: MediaStream | null; problem: CameraProblem | null } {
+): { stream: MediaStream | null; problem: CameraProblem | null; retry: () => void } {
   const [state, setState] = useState<{ stream: MediaStream | null; problem: CameraProblem | null }>(
     { stream: null, problem: null },
   );
+  /** Bumped to ask for the camera again (a "Try again", or devices changed while it was out). */
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((a) => a + 1), []);
+
   useEffect(() => {
     if (!deviceId) return;
     let alive = true;
@@ -129,8 +133,17 @@ export function useCamera(
       lease.release();
       setState({ stream: null, problem: null });
     };
-  }, [deviceId, quality]);
-  return state;
+  }, [deviceId, quality, attempt]);
+
+  // While the camera is out, plugging something in (or back in) asks for it again.
+  const out = state.problem !== null;
+  useEffect(() => {
+    if (!out) return;
+    navigator.mediaDevices.addEventListener('devicechange', retry);
+    return () => navigator.mediaDevices.removeEventListener('devicechange', retry);
+  }, [out, retry]);
+
+  return { ...state, retry };
 }
 
 /** A camera problem as the creator should read it, with what to do. */

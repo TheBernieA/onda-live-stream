@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { MediaItem } from '../../../electron/mediaTypes';
+import { useCoverStore } from './cover';
 import { useStudioStore } from './studio';
 import { useUiStore } from './ui';
 
@@ -50,6 +51,7 @@ export const useMediaStore = create<MediaState>()((set, get) => {
       await window.onda.media.remove(id);
       set((s) => ({ items: s.items.filter((i) => i.id !== id) }));
       useStudioStore.getState().removeMedia(id);
+      useCoverStore.getState().forgetMedia(id);
     },
   };
 });

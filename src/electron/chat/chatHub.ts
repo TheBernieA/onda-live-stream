@@ -51,9 +51,19 @@ export class ChatHub {
     return this.sync();
   }
 
+  /** Send to every live chat; a platform that fails (or can't be reached) answers false. */
   async send(text: string): Promise<ChatSendResult> {
     const sent = await Promise.all(
-      [...this.providers].map(async ([p, provider]) => [p, await provider.send(text)] as const),
+      [...this.providers].map(async ([p, provider]) => {
+        const ok = await provider.send(text).catch((err: unknown) => {
+          this.d.log.warn('chat send failed', {
+            platform: p,
+            reason: err instanceof Error ? err.message : 'unknown',
+          });
+          return false;
+        });
+        return [p, ok] as const;
+      }),
     );
     return Object.fromEntries(sent);
   }

@@ -38,6 +38,20 @@ export const DEFAULT_COVER: CoverSettings = {
   muteMics: true,
 };
 
+/** The cover without a file that left Media (its music, or its picture). */
+export function coverWithoutMedia(c: CoverSettings, mediaId: string): Partial<CoverSettings> {
+  return {
+    ...(c.musicId === mediaId ? { musicId: null } : {}),
+    ...(c.image.kind === 'media' && c.image.mediaId === mediaId
+      ? { image: DEFAULT_COVER.image }
+      : {}),
+  };
+}
+
+/** The cover uses this file. */
+export const coverUses = (c: CoverSettings, mediaId: string): boolean =>
+  Object.keys(coverWithoutMedia(c, mediaId)).length > 0;
+
 /** "4:05" left until `endsAt`, never below 0:00. */
 export function countdownText(endsAt: number, now: number): string {
   const s = Math.max(0, Math.ceil((endsAt - now) / 1000));

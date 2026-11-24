@@ -1,10 +1,12 @@
 import { createJSONStorage, type PersistOptions } from 'zustand/middleware';
 import type { z } from 'zod';
+import { salvage } from './salvage';
 
 /**
  * Persistence for a UI store (per-computer preferences in localStorage). What comes back is
- * checked against a schema; anything damaged or from an incompatible version is ignored and the
- * defaults are used, so a bad save can never break the studio.
+ * checked against a schema. A damaged part (a bad item, a value out of range, something from an
+ * older version) is dropped or takes its default and the rest is kept (lib/salvage.ts); only
+ * when nothing usable is left do the defaults return. A bad save can never break the studio.
  */
 export function persisted<T, S extends z.ZodType>(
   name: string,
@@ -18,8 +20,8 @@ export function persisted<T, S extends z.ZodType>(
     storage: createJSONStorage(() => localStorage),
     partialize: pick,
     merge: (saved, current) => {
-      const parsed = schema.safeParse(saved);
-      return parsed.success ? { ...current, ...restore(parsed.data) } : current;
+      const kept = salvage(schema, saved);
+      return kept === undefined ? current : { ...current, ...restore(kept as z.infer<S>) };
     },
   };
 }

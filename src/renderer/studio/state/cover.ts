@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { CoverSettingsSchema, DEFAULT_COVER, micsToMute, type CoverSettings } from '../cover/cover';
+import {
+  coverWithoutMedia,
+  CoverSettingsSchema,
+  DEFAULT_COVER,
+  micsToMute,
+  type CoverSettings,
+} from '../cover/cover';
 import { persisted } from '../lib/persisted';
 import { useMixerStore } from './mixer';
 
@@ -13,6 +19,8 @@ interface CoverState extends CoverSettings {
   muted: string[];
   toggle: () => void;
   setCover: (patch: Partial<CoverSettings>) => void;
+  /** A file left Media: the cover stops using it. */
+  forgetMedia: (mediaId: string) => void;
 }
 
 export const useCoverStore = create<CoverState>()(
@@ -40,6 +48,7 @@ export const useCoverStore = create<CoverState>()(
         });
       },
       setCover: (patch) => set(patch),
+      forgetMedia: (mediaId) => set((s) => coverWithoutMedia(s, mediaId)),
     }),
     persisted<CoverState, typeof CoverSettingsSchema>('cover', CoverSettingsSchema, (s) => ({
       image: s.image,

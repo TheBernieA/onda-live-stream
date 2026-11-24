@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, CameraOff, Smartphone, Webcam } from 'lucide-react';
 import { Button } from '../components/Button';
+import { CameraProblemView } from '../components/CameraProblemView';
 import { EmptyState } from '../components/EmptyState';
 import { DEFAULT_EFFECT } from '../effects/effect';
 import { Segmented } from '../components/Segmented';
@@ -67,7 +68,7 @@ function Chooser({ cameras }: { cameras: MediaDeviceInfo[] }) {
   const setPrefs = usePrefsStore((s) => s.setCamera);
   const place = usePlaceItem();
   const chosen = cameras.find((c) => c.deviceId === prefs.deviceId) ?? cameras[0];
-  const { stream, problem } = useCamera(chosen?.deviceId ?? null, prefs.quality);
+  const { stream, problem, retry } = useCamera(chosen?.deviceId ?? null, prefs.quality);
   const [aspect, setAspect] = useState(9 / 16);
 
   const add = (to: PlaceTarget): void => {
@@ -99,7 +100,7 @@ function Chooser({ cameras }: { cameras: MediaDeviceInfo[] }) {
         {stream ? (
           <StreamVideo stream={stream} mirror={prefs.mirror} onAspect={setAspect} />
         ) : problem ? (
-          <Problem problem={problem} />
+          <CameraProblemView problem={problem} onRetry={retry} />
         ) : null}
       </div>
 
@@ -162,17 +163,6 @@ function Chooser({ cameras }: { cameras: MediaDeviceInfo[] }) {
 
       <PlaceButtons onPlace={add} disabled={!stream} />
       <PhoneTip />
-    </div>
-  );
-}
-
-function Problem({ problem }: { problem: Parameters<typeof describeCameraProblem>[0] }) {
-  const { title, body } = describeCameraProblem(problem);
-  return (
-    <div className="flex size-full flex-col items-center justify-center gap-1 px-6 text-center">
-      <CameraOff size={20} className="mb-1 text-ink-3" />
-      <div className="text-[12.5px] font-medium">{title}</div>
-      <div className="text-[11px] leading-relaxed text-ink-3">{body}</div>
     </div>
   );
 }

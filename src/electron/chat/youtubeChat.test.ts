@@ -253,3 +253,27 @@ describe('ChatHub', () => {
     expect(await hub.send('hi')).toEqual({});
   });
 });
+
+describe('ChatHub.send', () => {
+  it('a platform that throws (network gone) answers false instead of failing the send', async () => {
+    let online = true;
+    const acc: AccountsLike = {
+      status: () => Promise.resolve({ youtube: { name: 'ch' } }),
+      accessToken: () => (online ? Promise.resolve('at') : Promise.reject(new Error('offline'))),
+      dropAccess: () => undefined,
+      onChange: () => () => undefined,
+    };
+    const c = clock();
+    const hub = new ChatHub({
+      accounts: acc,
+      fetch: youtube({}).fetchFn,
+      post: () => undefined,
+      log: quiet,
+      schedule: c.schedule,
+    });
+    await hub.watch(true);
+    await c.tick(); // live: the chat is found
+    online = false;
+    expect(await hub.send('hi')).toEqual({ youtube: false });
+  });
+});

@@ -11,7 +11,9 @@ describe('csp', () => {
 
   it('dev adds the dev server and its websocket', () => {
     const p = devCsp('http://localhost:5173');
-    expect(p).toContain("script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' http://localhost:5173");
+    expect(p).toContain(
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' http://localhost:5173",
+    );
     expect(p).toContain('ws://localhost:5173');
   });
 

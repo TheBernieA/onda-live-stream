@@ -5,13 +5,13 @@ import { IconButton } from '../components/Button';
 import { SceneBackdrop } from '../backgrounds/SceneBackdrop';
 import { editIsAhead, stageContent } from '../scenes/liveView';
 import { cn } from '../lib/cn';
-import { useDrag } from '../lib/useDrag';
-import { dropLogo, logoBox, type Box } from '../overlay/logoPlacement';
+import { logoBox } from '../overlay/logoPlacement';
 import { outputSummary } from '../lib/outputSummary';
 import { useUiStore, type StageKey } from '../state/ui';
 import { QuickLooks } from './QuickLooks';
 import { CoverLayer } from '../cover/CoverLayer';
 import { StageItems } from './StageItems';
+import { AnchorBadge, usePlacementDrag } from './usePlacementDrag';
 import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
 
@@ -254,35 +254,14 @@ function Stage({
   const logo = useStudioStore((s) => s.logo);
   const placeLogo = useStudioStore((s) => s.placeLogo);
   const stage = useRef<HTMLDivElement>(null);
-  const from = useRef<Box>({ x: 0, y: 0, w: 0, h: 0 });
   /** While dragging: where the logo would land. */
-  const [drag, setDrag] = useState<ReturnType<typeof dropLogo> | null>(null);
-  const landing = useRef(drag);
-
-  const placement = drag ?? logo;
-  const box = logoBox(placement, logo.aspect);
-
-  const onPointerDown = useDrag(
-    (dx, dy) => {
-      const r = stage.current?.getBoundingClientRect();
-      if (!r) return;
-      landing.current = dropLogo(
-        logo,
-        logo.aspect,
-        from.current.x + dx / r.width,
-        from.current.y + dy / r.height,
-      );
-      setDrag(landing.current);
-    },
-    () => {
-      from.current = logoBox(logo, logo.aspect);
-    },
-    () => {
-      if (landing.current) placeLogo(landing.current);
-      landing.current = null;
-      setDrag(null);
-    },
+  const { live: drag, onMove: onPointerDown } = usePlacementDrag(
+    logo,
+    logo.aspect,
+    stage,
+    placeLogo,
   );
+  const box = logoBox(drag ?? logo, logo.aspect);
 
   return (
     <div
@@ -365,11 +344,7 @@ function Stage({
           {editable && (
             <span className="pointer-events-none absolute -inset-1 rounded-md border border-white/0 transition group-hover:border-white/50" />
           )}
-          {drag?.anchor && (
-            <span className="accent-gradient absolute -top-6 left-1/2 -translate-x-1/2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-white">
-              {drag.anchor.replace('-', ' ')}
-            </span>
-          )}
+          <AnchorBadge placement={drag} />
         </div>
       )}
     </div>

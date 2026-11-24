@@ -90,11 +90,23 @@ export function liveWithoutMedia(live: LiveView | null, mediaId: string): LiveVi
   };
 }
 
-/** The store's view: Edit (in studio mode) holds changes Live doesn't show yet. */
-export const editIsAhead = (s: {
+type AheadInputs = {
   studioMode: boolean;
   live: LiveView | null;
   previewSceneId: string;
   items: SceneItems;
   backgrounds: SceneBackgrounds;
-}): boolean => s.studioMode && hasUnsentChanges(s.live, s.previewSceneId, s.items, s.backgrounds);
+};
+let lastAhead: { inputs: unknown[]; result: boolean } | null = null;
+
+/**
+ * The store's view: Preview (in studio mode) holds changes Live doesn't show yet. Remembered
+ * until one of its inputs changes, so typing a title (any other store change) costs nothing.
+ */
+export const editIsAhead = (s: AheadInputs): boolean => {
+  const inputs = [s.studioMode, s.live, s.previewSceneId, s.items, s.backgrounds];
+  if (lastAhead?.inputs.every((v, i) => v === inputs[i])) return lastAhead.result;
+  const result = s.studioMode && hasUnsentChanges(s.live, s.previewSceneId, s.items, s.backgrounds);
+  lastAhead = { inputs, result };
+  return result;
+};

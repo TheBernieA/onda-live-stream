@@ -33,8 +33,12 @@ export function selectScene(s: SceneState, id: string): SceneState {
   return s.studioMode ? { ...s, previewSceneId: id } : { ...s, activeSceneId: id };
 }
 
-/** A new scene is selected at once (so in studio mode it opens in Edit, not on air). */
+/** As many scenes as a studio keeps (the saved studio's limit). */
+export const MAX_SCENES = 50;
+
+/** A new scene is selected at once (so in studio mode it opens in Preview, not on air). */
 export function addScene(s: SceneState, scene: Scene): SceneState {
+  if (s.scenes.length >= MAX_SCENES) return s;
   return selectScene({ ...s, scenes: [...s.scenes, scene] }, scene.id);
 }
 

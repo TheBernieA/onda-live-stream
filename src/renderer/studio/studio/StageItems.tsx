@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import {
   ArrowUpToLine,
   Check,
-  CameraOff,
   FlipHorizontal2,
   Minus,
   Pencil,
@@ -16,19 +15,26 @@ import { mediaUrl } from '../../../electron/mediaTypes';
 import { StreamVideo } from '../components/StreamVideo';
 import { EffectCanvas } from '../effects/EffectCanvas';
 import { useEffectProcessor } from '../effects/processor';
-import { describeCameraProblem, useCamera } from '../lib/cameraPool';
+import { CameraProblemView } from '../components/CameraProblemView';
+import { useCamera } from '../lib/cameraPool';
 import { cn } from '../lib/cn';
 import { TOP_LAYER, useTopLayer } from '../lib/useTopLayer';
-import { useDrag } from '../lib/useDrag';
-import { ANCHORS, dropLogo, logoBox } from '../overlay/logoPlacement';
+import { useMonitorSink } from '../lib/useMonitorSink';
+import { ANCHORS, logoBox } from '../overlay/logoPlacement';
 import { itemAspect, visibilityAction } from '../scenes/itemInfo';
 import { stageContent } from '../scenes/liveView';
-import type { CameraSceneItem, MediaSceneItem, Placement, SceneItem } from '../scenes/sceneItems';
+import {
+  clampAspect,
+  type CameraSceneItem,
+  type MediaSceneItem,
+  type Placement,
+  type SceneItem,
+} from '../scenes/sceneItems';
 import { removeSceneItem } from '../state/deletions';
-import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
 import { useUiStore, type StageKey } from '../state/ui';
 import { TextGraphic } from '../text/TextGraphic';
+import { AnchorBadge, usePlacementDrag } from './usePlacementDrag';
 
 const NO_ITEMS: SceneItem[] = [];
 
@@ -96,60 +102,21 @@ function StageItem({
   );
   const select = useUiStore((s) => s.select);
   const aspect = itemAspect(item);
-  /** While dragging or resizing: where it would be (saved on release). */
-  const [live, setLive] = useState<Placement | null>(null);
-  const pending = useRef<Placement | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   useDeselectOutside(selected, boxRef, select);
-  const start = useRef<{ x: number; y: number; size: number }>({ x: 0, y: 0, size: 0 });
-  const placement = live ?? item.placement;
-  const box = logoBox(placement, aspect);
-
-  const stageSize = (): { w: number; h: number } => {
-    const r = stage.current?.getBoundingClientRect();
-    return { w: r?.width ?? 1, h: r?.height ?? 1 };
-  };
-  const commit = (): void => {
-    if (pending.current) update(sceneId, item.id, { placement: pending.current });
-    pending.current = null;
-    setLive(null);
-  };
-  const preview = (p: Placement): void => {
-    pending.current = p;
-    setLive(p);
-  };
-
-  const onMove = useDrag(
-    (dx, dy) => {
-      const { w, h } = stageSize();
-      preview(dropLogo(item.placement, aspect, start.current.x + dx / w, start.current.y + dy / h));
-    },
+  /** While dragging or resizing: where it would be (saved on release). */
+  const { live, onMove, onResize } = usePlacementDrag(
+    item.placement,
+    aspect,
+    stage,
+    (placement) => update(sceneId, item.id, { placement }),
     (e) => {
       e.stopPropagation();
       select({ sceneId, itemId: item.id, stage: stageKey });
-      const b = logoBox(item.placement, aspect);
-      start.current = { x: b.x, y: b.y, size: item.placement.size };
     },
-    commit,
   );
-  const onResize = useDrag(
-    (dx) => {
-      const { w } = stageSize();
-      const size = Math.min(1, Math.max(0.05, start.current.size + dx / w));
-      // Pinned items stay pinned (their corner holds); free ones keep their top-left.
-      preview(
-        item.placement.anchor
-          ? { ...item.placement, size }
-          : { ...item.placement, anchor: null, x: start.current.x, y: start.current.y, size },
-      );
-    },
-    (e) => {
-      e.stopPropagation();
-      const b = logoBox(item.placement, aspect);
-      start.current = { x: b.x, y: b.y, size: item.placement.size };
-    },
-    commit,
-  );
+  const placement = live ?? item.placement;
+  const box = logoBox(placement, aspect);
 
   return (
     <div
@@ -163,7 +130,7 @@ function StageItem({
       }}
       onPointerDown={editable ? onMove : undefined}
     >
-      <ItemView item={item} sceneId={sceneId} audible={audible} />
+      <ItemView item={item} sceneId={sceneId} audible={audible} stageKey={stageKey} />
       {editable && (
         <span
           className={cn(
@@ -183,11 +150,7 @@ function StageItem({
             aria-valuenow={Math.round(placement.size * 100)}
             className="absolute -right-1.5 -bottom-1.5 size-3 cursor-nwse-resize rounded-[3px] border-2 border-white bg-accent shadow"
           />
-          {live?.anchor && (
-            <span className="accent-gradient pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-white">
-              {live.anchor.replace('-', ' ')}
-            </span>
-          )}
+          <AnchorBadge placement={live} />
         </>
       )}
       {editable && selected && !live && (
@@ -228,57 +191,61 @@ function useDeselectOutside(
   }, [selected, box, select]);
 }
 
+/**
+ * Pictures and cameras tell their real shape once loaded; the item takes it (within what a
+ * saved item allows), and Live follows (scenes/liveView.ts › followFact).
+ */
+function useLearnAspect(sceneId: string, item: SceneItem): (aspect: number) => void {
+  const update = useStudioStore((s) => s.updateItem);
+  return (raw) => {
+    if (!Number.isFinite(raw) || raw <= 0 || item.type === 'text') return;
+    const a = clampAspect(raw);
+    if (Math.abs(a - item.aspect) > 0.005) update(sceneId, item.id, { aspect: a });
+  };
+}
+
 /** What an item shows, by kind. */
 function ItemView({
   item,
   sceneId,
   audible,
+  stageKey,
 }: {
   item: SceneItem;
   sceneId: string;
   audible: boolean;
+  stageKey: StageKey;
 }) {
   switch (item.type) {
     case 'media':
       return <MediaView item={item} sceneId={sceneId} audible={audible} />;
     case 'camera':
-      return <CameraView item={item} sceneId={sceneId} />;
+      return <CameraView item={item} sceneId={sceneId} stageKey={stageKey} />;
     case 'text':
       return <TextGraphic item={item} />;
   }
 }
 
 /** A camera's live picture; if it can't open, why (in the box, so the creator sees it). */
-function CameraView({ item, sceneId }: { item: CameraSceneItem; sceneId: string }) {
-  const update = useStudioStore((s) => s.updateItem);
-  const { stream, problem } = useCamera(item.deviceId, item.quality);
-  const processor = useEffectProcessor(item.id, stream, item.effect);
+function CameraView({
+  item,
+  sceneId,
+  stageKey,
+}: {
+  item: CameraSceneItem;
+  sceneId: string;
+  stageKey: StageKey;
+}) {
+  const learnAspect = useLearnAspect(sceneId, item);
+  const { stream, problem, retry } = useCamera(item.deviceId, item.quality);
+  // Each stage draws its own effect: Live keeps its copy's until the next send.
+  const processor = useEffectProcessor(stageKey, item.id, stream, item.effect);
   if (stream && processor) return <EffectCanvas processor={processor} mirror={item.mirror} />;
   if (stream) {
-    return (
-      <StreamVideo
-        stream={stream}
-        mirror={item.mirror}
-        onAspect={(a) => {
-          if (Math.abs(a - item.aspect) > 0.005) update(sceneId, item.id, { aspect: a });
-        }}
-      />
-    );
+    return <StreamVideo stream={stream} mirror={item.mirror} onAspect={learnAspect} />;
   }
   if (!problem) return <div className="size-full bg-black/40" />;
-  const { title } = describeCameraProblem(problem);
-  return (
-    // Sized against its own box, so the message fits a corner camera and a full-frame one alike.
-    <div className="size-full [container-type:size]">
-      <div className="flex size-full flex-col items-center justify-center gap-[2cqh] bg-black/70 p-[4cqw] text-center">
-        <CameraOff className="size-[clamp(10px,12cqh,28px)] text-ink-3" />
-        <span className="text-[clamp(8px,9cqh,15px)] font-medium text-ink-2">{title}</span>
-        <span className="max-w-full truncate text-[clamp(7px,7cqh,12px)] text-ink-3">
-          {item.name}
-        </span>
-      </div>
-    </div>
-  );
+  return <CameraProblemView problem={problem} name={item.name} onRetry={retry} />;
 }
 
 /** Pictures and videos from the library, in their box. */
@@ -291,17 +258,9 @@ function MediaView({
   sceneId: string;
   audible: boolean;
 }) {
-  const update = useStudioStore((s) => s.updateItem);
-  const monitor = usePrefsStore((s) => s.monitorDeviceId);
   const video = useRef<HTMLVideoElement>(null);
-  const learnAspect = (w: number, h: number): void => {
-    const a = w > 0 ? h / w : 0;
-    if (a > 0 && Math.abs(a - item.aspect) > 0.005) update(sceneId, item.id, { aspect: a });
-  };
-  useEffect(() => {
-    const v = video.current;
-    if (v && audible && monitor !== 'default') void v.setSinkId(monitor).catch(() => undefined);
-  }, [audible, monitor]);
+  const learnAspect = useLearnAspect(sceneId, item);
+  useMonitorSink(video, audible);
   const src = mediaUrl(item.mediaId);
   return item.kind === 'image' ? (
     <img
@@ -309,7 +268,7 @@ function MediaView({
       alt=""
       draggable={false}
       className="size-full object-contain select-none"
-      onLoad={(e) => learnAspect(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)}
+      onLoad={(e) => learnAspect(e.currentTarget.naturalHeight / e.currentTarget.naturalWidth)}
     />
   ) : (
     <video
@@ -320,7 +279,9 @@ function MediaView({
       loop={item.loop}
       muted={!audible || item.muted}
       className="size-full object-contain"
-      onLoadedMetadata={(e) => learnAspect(e.currentTarget.videoWidth, e.currentTarget.videoHeight)}
+      onLoadedMetadata={(e) =>
+        learnAspect(e.currentTarget.videoHeight / e.currentTarget.videoWidth)
+      }
     />
   );
 }

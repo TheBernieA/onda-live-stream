@@ -73,6 +73,9 @@ export type TextSceneItem = z.infer<typeof TextSceneItemSchema>;
 export type SceneItem = z.infer<typeof SceneItemSchema>;
 export type Placement = z.infer<typeof PlacementSchema>;
 
+/** Shapes an item may have (height / width), as its schema allows. */
+export const clampAspect = (a: number): number => Math.min(20, Math.max(0.05, a));
+
 /** Items per scene id, back to front. */
 export type SceneItems = Record<string, SceneItem[]>;
 

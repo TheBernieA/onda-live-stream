@@ -29,6 +29,8 @@ export const Channels = {
   chatSend: 'onda:chat:send',
   /** main → page: ChatEvent. */
   chatEvent: 'onda:chat:event',
+  /** main → page: an account was connected, disconnected or dropped by its platform. */
+  accountsChanged: 'onda:account:changed',
 } as const;
 
 /** Platforms Onda can sign in to so far. */

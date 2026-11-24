@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { mediaUrl } from '../../../electron/mediaTypes';
 import { useCoverStore } from '../state/cover';
-import { usePrefsStore } from '../state/prefs';
+import { useMonitorSink } from '../lib/useMonitorSink';
 import { fadeLevel } from './cover';
 
 /**
@@ -14,13 +14,8 @@ export function CoverMusic() {
   const musicId = useCoverStore((s) => s.musicId);
   const volume = useCoverStore((s) => s.volume);
   const fadeMs = useCoverStore((s) => s.fadeMs);
-  const monitor = usePrefsStore((s) => s.monitorDeviceId);
   const el = useRef<HTMLAudioElement>(null);
-
-  useEffect(() => {
-    const a = el.current;
-    if (a) void a.setSinkId(monitor === 'default' ? '' : monitor).catch(() => undefined);
-  }, [monitor, musicId]);
+  useMonitorSink(el, true, musicId);
 
   useEffect(() => {
     const a = el.current;

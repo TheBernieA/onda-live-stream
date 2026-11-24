@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { mediaUrl } from '../../../electron/mediaTypes';
 import { usePlayerStore } from '../state/player';
-import { usePrefsStore } from '../state/prefs';
+import { useMonitorSink } from '../lib/useMonitorSink';
 
 /** Plays the background track (Media › audio) on the monitoring device. */
 export function BackgroundAudio() {
@@ -10,18 +10,14 @@ export function BackgroundAudio() {
   const loop = usePlayerStore((s) => s.loop);
   const volume = usePlayerStore((s) => s.volume);
   const stop = usePlayerStore((s) => s.stop);
-  const monitor = usePrefsStore((s) => s.monitorDeviceId);
   const el = useRef<HTMLAudioElement>(null);
+  useMonitorSink(el, true, mediaId);
 
   useEffect(() => {
     const a = el.current;
     if (!a) return;
     a.volume = volume;
   }, [volume]);
-  useEffect(() => {
-    const a = el.current;
-    if (a) void a.setSinkId(monitor === 'default' ? '' : monitor).catch(() => undefined);
-  }, [monitor]);
   useEffect(() => {
     const a = el.current;
     if (!a || !mediaId) return;

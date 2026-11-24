@@ -1,7 +1,9 @@
 import { itemLabel } from '../scenes/itemInfo';
 import { PLATFORMS } from '../platforms/platforms';
 import { useAccountsStore } from './accounts';
+import { coverUses } from '../cover/cover';
 import { confirmThen } from './confirm';
+import { useCoverStore } from './cover';
 import { useMediaStore } from './media';
 import { useStreamKeysStore } from './streamKeys';
 import { useStudioStore } from './studio';
@@ -72,7 +74,13 @@ export function removeMediaFile(mediaId: string): Promise<void> {
   return confirmThen(
     {
       title: `Remove “${name}” from Media?`,
-      body: `${scenes.size ? `It also leaves ${plural(scenes.size, 'scene')} that show it. ` : ''}The file itself stays on your computer.`,
+      body: [
+        scenes.size ? `It also leaves ${plural(scenes.size, 'scene')} that show it.` : '',
+        coverUses(useCoverStore.getState(), mediaId) ? 'The cover stops using it.' : '',
+        'The file itself stays on your computer.',
+      ]
+        .filter(Boolean)
+        .join(' '),
       action: 'Remove',
     },
     () => useMediaStore.getState().remove(mediaId),

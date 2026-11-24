@@ -89,7 +89,8 @@ export function dropLogo(
   for (const anchor of ANCHORS) {
     const a = anchorPoint(anchor, w, h, p.margin);
     if (Math.abs(a.x - x) < SNAP && Math.abs(a.y - y) < SNAP * STAGE_ASPECT) {
-      return { ...p, anchor, x: a.x, y: a.y };
+      // Kept inside the picture even when the box is bigger than it (a tall phone camera).
+      return { ...p, anchor, x: clamp01(a.x, 1 - w), y: clamp01(a.y, 1 - h) };
     }
   }
   return { ...p, anchor: null, x: clamp01(x, 1 - w), y: clamp01(y, 1 - h) };

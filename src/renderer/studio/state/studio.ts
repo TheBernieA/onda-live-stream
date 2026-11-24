@@ -49,7 +49,7 @@ export type Logo = z.infer<typeof LogoSchema>;
 const StudioSchema = z.object({
   title: z.string().max(500),
   destinations: z.array(DestinationSchema).max(8),
-  scenes: z.array(SceneSchema).min(1).max(50),
+  scenes: z.array(SceneSchema).min(1).max(scenes.MAX_SCENES),
   activeSceneId: z.string(),
   /** How Edit goes live in studio mode. */
   transition: z

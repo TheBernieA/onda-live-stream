@@ -213,6 +213,14 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
 - **Logo and background** aren't docks: Settings › Logo & background, and the Logo / Background
   buttons in the preview header (`studio/QuickLooks.tsx`) open the same controls
   (`overlay/LogoControls.tsx`, `overlay/BackgroundOptions.tsx`) over the picture.
+- **Shared studio pieces**: `studio/usePlacementDrag.tsx` (move/resize/snap for items and the
+  logo, `AnchorBadge`), `lib/useMonitorSink.ts` (any player on the monitoring device),
+  `components/CameraProblemView.tsx` (why a camera isn't showing + Try again; `useCamera`
+  retries on devicechange), `state/selectionGuard.ts` (lets go of a selection that's no longer
+  on screen), `components/ErrorBoundary.tsx` (around App). Persisted stores load through
+  `lib/salvage.ts`: a bad saved value costs that value (item dropped, field defaulted), never
+  the whole store. Effects: one `EffectProcessor` per stage and item, one `MaskSource` per
+  camera stream (segmentation shared); no WebGL2 → the plain camera.
 - **Deleting asks first**: every delete or forget goes through `state/deletions.ts`
   (removeSceneItem, deleteScene, removeMediaFile, removeDestination, forgetStreamKey,
   disconnectAccount), which asks with `askConfirm` (`state/confirm.ts`, one `ConfirmDialog` in

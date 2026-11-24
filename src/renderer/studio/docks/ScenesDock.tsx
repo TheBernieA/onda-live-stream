@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Trash } from 'lucide-react';
 import { IconButton } from '../components/Button';
 import { cn } from '../lib/cn';
+import { MAX_SCENES } from '../scenes/sceneModel';
 import { deleteScene } from '../state/deletions';
 import { useStudioStore, type Scene } from '../state/studio';
 
@@ -11,6 +12,7 @@ const TINTS = ['#7c6cff', '#22d3ee', '#f472b6', '#fb923c', '#34d399', '#facc15']
 export function ScenesDock() {
   const scenes = useStudioStore((s) => s.scenes);
   const add = useStudioStore((s) => s.addScene);
+  const full = scenes.length >= MAX_SCENES;
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(116px,1fr))] gap-2 p-2.5">
       {scenes.map((scene, i) => (
@@ -19,7 +21,9 @@ export function ScenesDock() {
       <button
         type="button"
         onClick={add}
-        className="flex aspect-video flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line-strong text-[11.5px] text-ink-3 transition hover:border-accent/50 hover:bg-accent/[0.05] hover:text-ink"
+        disabled={full}
+        data-tip={full ? `A studio holds up to ${MAX_SCENES} scenes` : undefined}
+        className="flex aspect-video flex-col disabled:opacity-40 disabled:hover:bg-transparent items-center justify-center gap-1 rounded-xl border border-dashed border-line-strong text-[11.5px] text-ink-3 transition hover:border-accent/50 hover:bg-accent/[0.05] hover:text-ink"
       >
         <Plus size={16} />
         New scene
