@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Ban, Check, Copy, ImagePlus, Webcam } from 'lucide-react';
+import { ArrowRight, Ban, Check, Copy, ImagePlus, Webcam } from 'lucide-react';
 import { mediaUrl, type MediaItem } from '../../../electron/mediaTypes';
 import { Button } from '../components/Button';
 import { Segmented } from '../components/Segmented';
@@ -15,6 +15,7 @@ import {
 import { loadSegmenter, segmenterStatus, type SegmenterStatus } from '../effects/segmenter';
 import { cn } from '../lib/cn';
 import type { CameraSceneItem, SceneItem } from '../scenes/sceneItems';
+import { editIsAhead } from '../scenes/liveView';
 import { sceneFor } from '../scenes/sceneModel';
 import { useMediaStore } from '../state/media';
 import { useStudioStore } from '../state/studio';
@@ -33,9 +34,33 @@ export function BackgroundOptions() {
   const sceneId = useStudioStore((s) => sceneFor(s, 'edit'));
   const sceneName = useStudioStore((s) => s.scenes.find((x) => x.id === sceneId)?.name);
   return (
-    <div className="flex flex-col gap-5 p-3">
-      <SceneBackgroundPicker sceneId={sceneId} sceneName={sceneName ?? 'this scene'} />
-      <CameraEffects sceneId={sceneId} />
+    <div className="flex flex-col">
+      <div className="flex flex-col gap-5 p-3">
+        <SceneBackgroundPicker sceneId={sceneId} sceneName={sceneName ?? 'this scene'} />
+        <CameraEffects sceneId={sceneId} />
+      </div>
+      <SendLive />
+    </div>
+  );
+}
+
+/**
+ * In studio mode changes land in Edit; this sends them live from here, so the creator doesn't
+ * have to close the panel to find the arrow.
+ */
+function SendLive() {
+  const studioMode = useStudioStore((s) => s.studioMode);
+  const ahead = useStudioStore(editIsAhead);
+  const takeLive = useStudioStore((s) => s.takeLive);
+  if (!studioMode) return null;
+  return (
+    <div className="sticky bottom-0 flex items-center gap-2 border-t border-line bg-[#121219] px-3 py-2.5">
+      <span className="flex-1 text-[11.5px] text-ink-3">
+        {ahead ? 'Changes are in Edit, not live yet.' : 'Live shows what’s in Edit.'}
+      </span>
+      <Button size="sm" variant="live" icon={ArrowRight} disabled={!ahead} onClick={takeLive}>
+        Send live
+      </Button>
     </div>
   );
 }
@@ -69,7 +94,7 @@ function SceneBackgroundPicker({ sceneId, sceneName }: { sceneId: string; sceneN
           allScenes.length > 1 && (
             <button
               type="button"
-              data-tip="Give every scene this background"
+              data-tip="Give every scene this background (in Edit until sent live)"
               onClick={() => {
                 setBackground(
                   allScenes.map((s) => s.id),
@@ -79,7 +104,7 @@ function SceneBackgroundPicker({ sceneId, sceneName }: { sceneId: string; sceneN
               }}
               className="flex items-center gap-1 text-[11px] text-ink-3 hover:text-ink"
             >
-              <Copy size={11} /> All scenes
+              <Copy size={11} /> Use on all scenes
             </button>
           )
         }

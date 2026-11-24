@@ -21,6 +21,7 @@ import { cn } from '../lib/cn';
 import { useDrag } from '../lib/useDrag';
 import { ANCHORS, dropLogo, logoBox } from '../overlay/logoPlacement';
 import { itemAspect } from '../scenes/itemInfo';
+import { stageContent } from '../scenes/liveView';
 import type { CameraSceneItem, MediaSceneItem, Placement, SceneItem } from '../scenes/sceneItems';
 import { removeSceneItem } from '../state/deletions';
 import { usePrefsStore } from '../state/prefs';
@@ -48,7 +49,9 @@ export function StageItems({
   /** Videos play their sound here (the Live stage; Edit stays quiet). */
   audible: boolean;
 }) {
-  const items = useStudioStore((s) => s.items[sceneId] ?? NO_ITEMS);
+  const items = useStudioStore(
+    (s) => stageContent(s, sceneId, stageKey === 'live').items ?? NO_ITEMS,
+  );
   return (
     <>
       {items.map((it) =>

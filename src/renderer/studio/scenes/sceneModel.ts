@@ -56,10 +56,13 @@ export function setStudioMode(s: SceneState, on: boolean): SceneState {
     : { ...s, studioMode: false };
 }
 
-/** Send Edit live. Edit keeps its scene, ready to change for the next moment. */
+/**
+ * Send Edit live. Edit keeps its scene, ready to change for the next moment. Sending the scene
+ * that's already live sends its changes (the store refreshes Live's copy, scenes/liveView.ts).
+ */
 export function takeLive(s: SceneState): SceneState {
-  if (!s.studioMode || s.previewSceneId === s.activeSceneId || !has(s, s.previewSceneId)) return s;
-  return { ...s, activeSceneId: s.previewSceneId };
+  if (!s.studioMode || !has(s, s.previewSceneId)) return s;
+  return s.activeSceneId === s.previewSceneId ? s : { ...s, activeSceneId: s.previewSceneId };
 }
 
 /** Point Live and Edit at scenes that exist (after loading a saved studio). */

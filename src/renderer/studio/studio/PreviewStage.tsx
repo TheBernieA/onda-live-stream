@@ -3,6 +3,7 @@ import { ArrowRight, Check, ChevronDown, Columns2, Frame, MonitorPlay } from 'lu
 import { MenuItem, MenuLabel, Popover } from '../components/Popover';
 import { IconButton } from '../components/Button';
 import { SceneBackdrop } from '../backgrounds/SceneBackdrop';
+import { editIsAhead, stageContent } from '../scenes/liveView';
 import { cn } from '../lib/cn';
 import { useDrag } from '../lib/useDrag';
 import { dropLogo, logoBox, type Box } from '../overlay/logoPlacement';
@@ -85,7 +86,7 @@ function EditLive({ guides }: { guides: boolean }) {
   const live = useStudioStore((s) => s.scenes.find((x) => x.id === s.activeSceneId));
   const transition = useStudioStore((s) => s.transition);
   const takeLive = useStudioStore((s) => s.takeLive);
-  const same = edit?.id === live?.id;
+  const ahead = useStudioStore(editIsAhead);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col px-3 pb-3">
@@ -98,12 +99,22 @@ function EditLive({ guides }: { guides: boolean }) {
           <button
             type="button"
             onClick={takeLive}
-            disabled={same}
+            disabled={!ahead}
             aria-label="Send Edit live"
-            data-tip={same ? 'Edit and Live show the same scene' : 'Send Edit live'}
-            className="grid h-8 w-11 place-items-center rounded-lg border border-line-strong bg-white/[0.05] text-ink shadow-(--edge) transition hover:border-live/60 hover:bg-live/20 disabled:opacity-35 disabled:hover:border-line-strong disabled:hover:bg-white/[0.05]"
+            data-tip={ahead ? 'Send Edit live' : 'Live already shows what’s in Edit'}
+            className={cn(
+              'relative grid h-8 w-11 place-items-center rounded-lg border text-ink shadow-(--edge) transition disabled:opacity-35',
+              ahead
+                ? 'border-live/60 bg-live/20 hover:bg-live/35'
+                : 'border-line-strong bg-white/[0.05]',
+            )}
           >
             <ArrowRight size={17} />
+            {ahead && (
+              <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-[9.5px] font-medium whitespace-nowrap text-live">
+                Changes not live yet
+              </span>
+            )}
           </button>
           <TransitionMenu />
         </div>
@@ -228,7 +239,10 @@ function Stage({
   stageKey,
   audible = false,
 }: StageProps) {
-  const hasItems = useStudioStore((s) => (s.items[sceneId]?.length ?? 0) > 0);
+  const isLive = stageKey === 'live';
+  const hasItems = useStudioStore((s) => (stageContent(s, sceneId, isLive).items?.length ?? 0) > 0);
+  // Each send to Live plays the transition, even of the scene already live.
+  const take = useStudioStore((s) => (isLive && s.live?.sceneId === sceneId ? s.live.take : 0));
   const select = useUiStore((s) => s.select);
   const logo = useStudioStore((s) => s.logo);
   const placeLogo = useStudioStore((s) => s.placeLogo);
@@ -272,11 +286,11 @@ function Stage({
     >
       {/* Keyed by scene: a new scene on Live fades in over the transition's length. */}
       <div
-        key={sceneId}
+        key={`${sceneId}:${take}`}
         className="absolute inset-0"
         style={fadeMs ? { animation: `stage-in ${fadeMs}ms ease-out both` } : undefined}
       >
-        <SceneBackdrop sceneId={sceneId} />
+        <SceneBackdrop sceneId={sceneId} live={isLive} />
         <div className={cn('absolute inset-0 grid place-items-center', hasItems && 'hidden')}>
           <div className="flex flex-col items-center text-center">
             <span className="mb-[3cqw] grid size-[clamp(28px,7cqw,52px)] place-items-center rounded-[28%] border border-white/10 bg-white/[0.04] shadow-[inset_0_1px_0_rgb(255_255_255_/_0.08)]">

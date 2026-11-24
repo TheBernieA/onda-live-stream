@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
 import { mediaUrl } from '../../../electron/mediaTypes';
+import { stageContent } from '../scenes/liveView';
 import { useMediaStore } from '../state/media';
 import { useStudioStore } from '../state/studio';
 import { BACKGROUND_PRESETS } from './presets';
 import { NO_BACKGROUND } from './sceneBackground';
 
 /** What fills a scene behind its items: the chosen background, or Onda's canvas. */
-export function SceneBackdrop({ sceneId }: { sceneId: string }) {
-  const bg = useStudioStore((s) => s.backgrounds[sceneId] ?? NO_BACKGROUND);
+export function SceneBackdrop({ sceneId, live = false }: { sceneId: string; live?: boolean }) {
+  const bg = useStudioStore((s) => stageContent(s, sceneId, live).background ?? NO_BACKGROUND);
   const item = useMediaStore((s) =>
     bg.kind === 'media' ? s.items.find((m) => m.id === bg.mediaId) : undefined,
   );

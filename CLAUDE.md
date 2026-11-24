@@ -156,7 +156,10 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
 - **Scenes and studio mode** (`scenes/sceneModel.ts`): Onda always opens in studio mode (the
   switch and the Edit scene aren't saved; Edit starts on what's live). `activeSceneId` is Live (what the stream
   shows); in studio mode selecting a scene sets `previewSceneId` (Edit) and `takeLive` sends it
-  live with the store's `transition` (cut or fade).
+  live with the store's `transition` (cut or fade). Live shows a copy of its scene
+  taken at each send (`scenes/liveView.ts`, store `live`), so edits stay in Edit even when Edit
+  and Live are the same scene; "Go live" from a panel adds to the copy at once; the arrow and
+  the Background panel's Send live light up when `editIsAhead`.
 - **Cameras** (rail › Cameras, `drawers/CameraPanel.tsx`): pick a camera, quality (720p/1080p/4K)
   and mirror (saved in prefs), then Preview or Go live. `lib/cameraPool.ts` opens each camera
   once per quality for every view and closes it 1.5 s after the last; `lib/devices.ts` lists
@@ -210,7 +213,8 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   App) and says what goes with it. A new delete belongs there, not inline in a button.
 - **Reusable UI** in `components/` (Button, IconButton, Badge/StatusBadge/FeatureBadge, Switch,
   Slider, Segmented, Row/TextInput/Select, Popover/MenuItem, EmptyState, PlatformMark,
-  SoonPanel). Tooltips: put `data-tip` (and `data-tip-side`: top, right) on an element;
+  SoonPanel). Popovers open in the top layer (`popover` attribute, placed by
+  `lib/placePopover.ts`), so docks never cover them. Tooltips: put `data-tip` (and `data-tip-side`: top, right) on an element;
   `components/TooltipLayer.tsx` draws one tooltip in the top layer (never clipped by a panel,
   placed by `lib/placeTip.ts`). Design tokens are in `styles.css` (`@theme`); the
   accent is `data-accent` on `<html>`.

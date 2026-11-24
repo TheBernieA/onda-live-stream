@@ -7,6 +7,8 @@ import { SceneItemSchema, type SceneItem } from '../scenes/sceneItems';
 import * as scenes from '../scenes/sceneModel';
 import * as bgs from '../backgrounds/sceneBackground';
 import { SceneBackgroundSchema, type SceneBackground } from '../backgrounds/sceneBackground';
+import * as liveView from '../scenes/liveView';
+import type { LiveView } from '../scenes/liveView';
 import { ANCHORS, type LogoPlacement } from '../overlay/logoPlacement';
 import { PLATFORM_IDS } from '../platforms/platforms';
 
@@ -66,6 +68,8 @@ interface StudioState extends Studio {
   previewSceneId: string;
   /** Edit beside Live (not saved: Onda always opens in studio mode). */
   studioMode: boolean;
+  /** Live's copy of its scene in studio mode (scenes/liveView.ts); null outside studio mode. */
+  live: LiveView | null;
   setTitle: (title: string) => void;
   /** Add an item to the Edit scene (studio mode) or the Live one; its scene's id. */
   addItem: (to: 'edit' | 'live', item: SceneItem) => string;
@@ -110,6 +114,7 @@ export const useStudioStore = create<StudioState>()(
       previewSceneId: firstScenes[0]?.id ?? '',
       // Onda opens in studio mode: Edit beside Live (not saved, so every launch starts this way).
       studioMode: true,
+      live: { sceneId: firstScenes[0]?.id ?? '', items: [], background: null, take: 0 },
       transition: { kind: 'fade', ms: 300 },
       items: {},
       backgrounds: {},
@@ -146,34 +151,78 @@ export const useStudioStore = create<StudioState>()(
       removeScene: (id) =>
         set((s) => {
           const next = scenes.removeScene(s, id);
-          return next === s
-            ? s
-            : {
-                ...next,
-                items: items.dropScene(s.items, id),
-                backgrounds: bgs.withoutScene(s.backgrounds, id),
-              };
+          if (next === s) return s;
+          const rest = {
+            items: items.dropScene(s.items, id),
+            backgrounds: bgs.withoutScene(s.backgrounds, id),
+          };
+          // Live's scene was deleted: Live shows the scene that took over.
+          const live =
+            s.live && s.live.sceneId === id
+              ? liveView.captureLive(
+                  next.activeSceneId,
+                  rest.items,
+                  rest.backgrounds,
+                  s.live.take + 1,
+                )
+              : s.live;
+          return { ...next, ...rest, live };
         }),
       addItem: (to, item) => {
         const s = get();
         const sceneId = scenes.sceneFor(s, to);
-        set({ items: items.addItem(s.items, sceneId, item) });
+        set({
+          items: items.addItem(s.items, sceneId, item),
+          // "Go live" puts it on Live at once; "Preview" waits for the next send.
+          live: to === 'live' ? liveView.addToLive(s.live, sceneId, item) : s.live,
+        });
         return sceneId;
       },
       updateItem: (sceneId, id, patch) =>
-        set((s) => ({ items: items.updateItem(s.items, sceneId, id, patch) })),
+        set((s) => ({
+          items: items.updateItem(s.items, sceneId, id, patch),
+          live: liveView.followFact(s.live, sceneId, id, patch),
+        })),
       removeItem: (sceneId, id) => set((s) => ({ items: items.removeItem(s.items, sceneId, id) })),
       raiseItem: (sceneId, id) => set((s) => ({ items: items.raiseItem(s.items, sceneId, id) })),
       removeMedia: (mediaId) =>
         set((s) => ({
           items: items.removeMedia(s.items, mediaId),
           backgrounds: bgs.withoutMedia(s.backgrounds, mediaId),
+          live: liveView.liveWithoutMedia(s.live, mediaId),
         })),
       setBackground: (sceneIds, bg) =>
         set((s) => ({ backgrounds: bgs.setBackground(s.backgrounds, sceneIds, bg) })),
       selectScene: (id) => set((s) => scenes.selectScene(s, id)),
-      setStudioMode: (on) => set((s) => scenes.setStudioMode(s, on)),
-      takeLive: () => set((s) => scenes.takeLive(s)),
+      setStudioMode: (on) =>
+        set((s) => {
+          const next = scenes.setStudioMode(s, on);
+          return {
+            ...next,
+            live: on
+              ? liveView.captureLive(
+                  next.activeSceneId,
+                  s.items,
+                  s.backgrounds,
+                  (s.live?.take ?? 0) + 1,
+                )
+              : null,
+          };
+        }),
+      takeLive: () =>
+        set((s) => {
+          const next = scenes.takeLive(s);
+          if (next === s && !s.studioMode) return s;
+          return {
+            ...next,
+            live: liveView.captureLive(
+              next.activeSceneId,
+              s.items,
+              s.backgrounds,
+              (s.live?.take ?? 0) + 1,
+            ),
+          };
+        }),
       setTransition: (t) => set((s) => ({ transition: { ...s.transition, ...t } })),
       setLogo: (patch) => set((s) => ({ logo: { ...s.logo, ...patch } })),
       placeLogo: ({ anchor, x, y, size, margin }) =>
@@ -192,15 +241,19 @@ export const useStudioStore = create<StudioState>()(
         items: s.items,
         backgrounds: s.backgrounds,
       }),
-      // Edit starts on what's live.
-      (saved) => ({
-        ...saved,
-        ...scenes.normalizeScenes({
+      // Edit starts on what's live, and Live shows that scene as saved.
+      (saved) => {
+        const sceneState = scenes.normalizeScenes({
           ...saved,
           previewSceneId: saved.activeSceneId,
           studioMode: true,
-        }),
-      }),
+        });
+        return {
+          ...saved,
+          ...sceneState,
+          live: liveView.captureLive(sceneState.activeSceneId, saved.items, saved.backgrounds, 0),
+        };
+      },
     ),
   ),
 );
