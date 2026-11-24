@@ -30,6 +30,9 @@ export interface Selection {
 
 export type StageKey = 'single' | 'edit' | 'live';
 
+/** The stage where the scene being worked on is edited: Preview in studio mode, else the one picture. */
+export const editStage = (studioMode: boolean): StageKey => (studioMode ? 'edit' : 'single');
+
 export interface Toast {
   id: number;
   title: string;

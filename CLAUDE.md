@@ -218,7 +218,12 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   never imports src/electron directly), `lib/format.ts` (`percent`, `seconds`, `fileSize`),
   `components/SectionLabel.tsx` (the small uppercase group label), `scenes/sceneItems.ts`
   (`NO_ITEMS`, `cornerPlacement`, `FULL_FRAME`, `clampAspect`), `scenes/sceneModel.ts`
-  (`StageTarget`, `sceneFor`, `MAX_SCENES`), `lib/refPool.ts` (`LINGER_MS`).
+  (`StageTarget`, `sceneFor`, `MAX_SCENES`), `lib/refPool.ts` (`LINGER_MS`), `lib/keys.ts`
+  (`isTypingTarget`, for every shortcut), `lib/useDismiss.ts` (outside click / Escape, with
+  `within` and `keepWhileTyping`), `components/Divider`, `components/MediaThumb`,
+  `components/Field` (`Row` for settings pages, `SwitchRow` for panels and popups),
+  `IconButton` (`active`, `tone="danger"`), `state/media.useMediaItems` (loads the library),
+  `state/ui.editStage`, `scenes/useSendLive`.
 - **Shared studio pieces**: `studio/usePlacementDrag.tsx` (move/resize/snap for items and the
   logo, `AnchorBadge`), `lib/useMonitorSink.ts` (any player on the monitoring device),
   `components/CameraProblemView.tsx` (why a camera isn't showing + Try again; `useCamera`

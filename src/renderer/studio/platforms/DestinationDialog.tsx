@@ -1,10 +1,9 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowUpRight, Eye, EyeOff, KeyRound, Lock } from 'lucide-react';
 import { Button } from '../components/Button';
-import { TextInput } from '../components/Field';
+import { SwitchRow, TextInput } from '../components/Field';
 import { Modal } from '../components/Modal';
 import { PlatformMark } from '../components/PlatformMark';
-import { Switch } from '../components/Switch';
 import { cn } from '../lib/cn';
 import { forgetStreamKey } from '../state/deletions';
 import { useStreamKeysStore } from '../state/streamKeys';
@@ -291,15 +290,13 @@ function DestinationFormView({
         )}
 
         {info.hasTitle && (
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-line px-3 py-2.5">
-            <div>
-              <div className="text-[13px] font-medium">Use the live title</div>
-              <div className="text-xs text-ink-3">
-                Send the title from the top bar to this channel.
-              </div>
-            </div>
-            <Switch checked={syncTitle} label="Use the live title" onChange={setSyncTitle} />
-          </div>
+          <SwitchRow
+            boxed
+            label="Use the live title"
+            hint="Send the title from the top bar to this channel."
+            checked={syncTitle}
+            onChange={setSyncTitle}
+          />
         )}
         {/* Enter submits. */}
         <button type="submit" hidden />

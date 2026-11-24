@@ -1,10 +1,11 @@
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Ban, Check, ImagePlus } from 'lucide-react';
-import { mediaUrl, type MediaItem } from '../contract';
+import type { MediaItem } from '../contract';
 import { cn } from '../lib/cn';
-import { useMediaStore } from '../state/media';
+import { useMediaItems, useMediaStore } from '../state/media';
 import { BACKGROUND_PRESETS } from './presets';
 import { sameBackground, type SceneBackground } from './sceneBackground';
+import { MediaThumb } from '../components/MediaThumb';
 
 const isPicture = (m: MediaItem): boolean => m.kind === 'image' || m.kind === 'video';
 
@@ -21,12 +22,8 @@ export function BackgroundGrid({
   onChange: (bg: SceneBackground) => void;
   noneLabel?: string;
 }) {
-  const media = useMediaStore((s) => s.items);
-  const load = useMediaStore((s) => s.load);
+  const media = useMediaItems();
   const pick = useMediaStore((s) => s.pick);
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   const addOwn = async (): Promise<void> => {
     const added = (await pick()).find(isPicture);
@@ -105,14 +102,5 @@ function Tile({
         )}
       </button>
     </li>
-  );
-}
-
-function MediaThumb({ m }: { m: MediaItem }) {
-  const src = mediaUrl(m.id);
-  return m.kind === 'video' ? (
-    <video src={`${src}#t=1`} preload="metadata" muted className="size-full object-cover" />
-  ) : (
-    <img src={src} alt="" className="size-full object-cover" draggable={false} />
   );
 }

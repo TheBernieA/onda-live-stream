@@ -21,6 +21,7 @@ import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 import { SectionLabel } from '../components/SectionLabel';
+import { Divider } from '../components/Divider';
 
 /** The stream's readings (StreamStatus in src/engine/types.ts); filled in once the session is connected. */
 const STREAM_READINGS: { icon: LucideIcon; label: string; unit: string }[] = [
@@ -98,7 +99,7 @@ function HealthMonitor({ metrics }: { metrics: MetricsHistory }) {
           <Reading icon={Gauge} value="—" unit="kb/s" />
           <Reading icon={Activity} value="—" unit="fps" />
           <Reading icon={SkipForward} value="—" unit="dropped" />
-          <Sep />
+          <Divider className="h-3.5" />
           <span className="flex items-center gap-1.5">
             <Cpu size={13} />
             <Sparkline
@@ -231,8 +232,6 @@ function Reading({ icon: Icon, value, unit }: { icon: LucideIcon; value: string;
     </span>
   );
 }
-
-const Sep = () => <span className="h-3.5 w-px bg-line-strong" />;
 
 function Item({
   icon: Icon,

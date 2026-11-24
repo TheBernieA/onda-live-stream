@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useCallback, useRef, type RefObject } from 'react';
 import {
   ArrowUpToLine,
   Check,
@@ -17,7 +17,10 @@ import { EffectCanvas } from '../effects/EffectCanvas';
 import { useEffectProcessor } from '../effects/processor';
 import { CameraProblemView } from '../components/CameraProblemView';
 import { useCamera } from '../lib/cameraPool';
+import { IconButton } from '../components/Button';
+import { Divider } from '../components/Divider';
 import { cn } from '../lib/cn';
+import { useDismiss } from '../lib/useDismiss';
 import { TOP_LAYER, useTopLayer } from '../lib/useTopLayer';
 import { useMonitorSink } from '../lib/useMonitorSink';
 import { ANCHORS, logoBox } from '../overlay/logoPlacement';
@@ -103,7 +106,9 @@ function StageItem({
   const select = useUiStore((s) => s.select);
   const aspect = itemAspect(item);
   const boxRef = useRef<HTMLDivElement>(null);
-  useDeselectOutside(selected, boxRef, select);
+  // Let go on a click elsewhere in the preview, or Escape (panels and fields keep it).
+  const deselect = useCallback(() => select(null), [select]);
+  useDismiss(boxRef, selected, deselect, { within: '[data-preview-area]', keepWhileTyping: true });
   /** While dragging or resizing: where it would be (saved on release). */
   const { live, onMove, onResize } = usePlacementDrag(
     item.placement,
@@ -158,37 +163,6 @@ function StageItem({
       )}
     </div>
   );
-}
-
-/**
- * A selected item lets go when the creator clicks elsewhere in the preview (the other stage,
- * the space around the picture, its header) or presses Escape. Clicks in panels and popups keep
- * it, so its text can be edited in the Text panel. An item filling the whole picture can always
- * be let go this way.
- */
-function useDeselectOutside(
-  selected: boolean,
-  box: RefObject<HTMLElement | null>,
-  select: (s: null) => void,
-): void {
-  useEffect(() => {
-    if (!selected) return;
-    const onPointer = (e: PointerEvent): void => {
-      const t = e.target as Element | null;
-      if (t?.closest('[data-preview-area]') && !box.current?.contains(t)) select(null);
-    };
-    const onKey = (e: KeyboardEvent): void => {
-      const t = e.target as HTMLElement | null;
-      if (e.key !== 'Escape' || t?.closest('dialog, input, textarea, select')) return;
-      select(null);
-    };
-    document.addEventListener('pointerdown', onPointer, true);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointer, true);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [selected, box, select]);
 }
 
 /**
@@ -340,106 +314,77 @@ function ItemToolbar({
           </button>
         ))}
       </div>
-      <Sep />
-      <Tool
+      <Divider className="mx-0.5" />
+      <IconButton
+        size="sm"
+        icon={Minus}
         label="Smaller"
         onClick={() => place({ size: Math.max(0.05, Math.round((p.size - 0.05) * 100) / 100) })}
-      >
-        <Minus size={13} />
-      </Tool>
+      />
       <span className="w-9 text-center font-mono text-[10.5px] text-ink-2 tabular-nums">
         {percent(p.size)}
       </span>
-      <Tool
+      <IconButton
+        size="sm"
+        icon={Plus}
         label="Bigger"
         onClick={() => place({ size: Math.min(1, Math.round((p.size + 0.05) * 100) / 100) })}
-      >
-        <Plus size={13} />
-      </Tool>
-      <Sep />
+      />
+      <Divider className="mx-0.5" />
       {item.type === 'media' && item.kind === 'video' && (
         <>
-          <Tool
+          <IconButton
+            size="sm"
+            icon={item.muted ? VolumeX : Volume2}
             label={item.muted ? 'Unmute' : 'Mute'}
             onClick={() => update(sceneId, item.id, { muted: !item.muted })}
-          >
-            {item.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
-          </Tool>
-          <Tool
+          />
+          <IconButton
+            size="sm"
+            icon={Repeat}
             label={item.loop ? 'Play once' : 'Loop'}
-            on={item.loop}
+            active={item.loop}
             onClick={() => update(sceneId, item.id, { loop: !item.loop })}
-          >
-            <Repeat size={13} />
-          </Tool>
-          <Sep />
+          />
+          <Divider className="mx-0.5" />
         </>
       )}
       {item.type === 'camera' && (
         <>
-          <Tool
+          <IconButton
+            size="sm"
+            icon={FlipHorizontal2}
             label={item.mirror ? 'Don’t mirror' : 'Mirror'}
-            on={item.mirror}
+            active={item.mirror}
             onClick={() => update(sceneId, item.id, { mirror: !item.mirror })}
-          >
-            <FlipHorizontal2 size={13} />
-          </Tool>
-          <Sep />
+          />
+          <Divider className="mx-0.5" />
         </>
       )}
       {item.type === 'text' && (
-        <Tool label="Edit text" onClick={() => openDrawer('text')}>
-          <Pencil size={13} />
-        </Tool>
+        <IconButton size="sm" icon={Pencil} label="Edit text" onClick={() => openDrawer('text')} />
       )}
-      <Tool label="Done (Esc)" onClick={() => select(null)}>
-        <Check size={13} />
-      </Tool>
-      <Sep />
-      <Tool label="Bring to front" onClick={() => raise(sceneId, item.id)}>
-        <ArrowUpToLine size={13} />
-      </Tool>
-      <Tool label={hide.label} onClick={() => update(sceneId, item.id, { visible: false })}>
-        <hide.icon size={13} />
-      </Tool>
-      <Tool label="Remove" danger onClick={() => void removeSceneItem(sceneId, item.id)}>
-        <Trash size={13} />
-      </Tool>
+      <IconButton size="sm" icon={Check} label="Done (Esc)" onClick={() => select(null)} />
+      <Divider className="mx-0.5" />
+      <IconButton
+        size="sm"
+        icon={ArrowUpToLine}
+        label="Bring to front"
+        onClick={() => raise(sceneId, item.id)}
+      />
+      <IconButton
+        size="sm"
+        icon={hide.icon}
+        label={hide.label}
+        onClick={() => update(sceneId, item.id, { visible: false })}
+      />
+      <IconButton
+        size="sm"
+        icon={Trash}
+        label="Remove"
+        tone="danger"
+        onClick={() => void removeSceneItem(sceneId, item.id)}
+      />
     </div>
   );
 }
-
-function Tool({
-  label,
-  onClick,
-  on,
-  danger,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  on?: boolean;
-  danger?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      data-tip={label}
-      onClick={onClick}
-      className={cn(
-        'grid size-6 place-items-center rounded-md transition',
-        on
-          ? 'bg-accent/20 text-accent'
-          : danger
-            ? 'text-ink-2 hover:bg-live/15 hover:text-live'
-            : 'text-ink-2 hover:bg-white/10 hover:text-ink',
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-const Sep = () => <span className="mx-0.5 h-4 w-px bg-line-strong" />;

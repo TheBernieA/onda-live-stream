@@ -6,7 +6,7 @@ import { EmptyState } from '../components/EmptyState';
 import { DEFAULT_EFFECT } from '../effects/effect';
 import { Segmented } from '../components/Segmented';
 import { StreamVideo } from '../components/StreamVideo';
-import { Switch } from '../components/Switch';
+import { SwitchRow } from '../components/Field';
 import {
   CAMERA_QUALITIES,
   describeCameraProblem,
@@ -153,13 +153,13 @@ function Chooser({ cameras }: { cameras: MediaDeviceInfo[] }) {
         </p>
       </section>
 
-      <div className="flex items-center justify-between rounded-xl border border-line px-3 py-2.5">
-        <div>
-          <div className="text-[12.5px] font-medium">Mirror</div>
-          <div className="text-[11px] text-ink-3">Flip it, as you see yourself in a mirror.</div>
-        </div>
-        <Switch checked={prefs.mirror} label="Mirror" onChange={(mirror) => setPrefs({ mirror })} />
-      </div>
+      <SwitchRow
+        boxed
+        label="Mirror"
+        hint="Flip it, as you see yourself in a mirror."
+        checked={prefs.mirror}
+        onChange={(mirror) => setPrefs({ mirror })}
+      />
 
       <PlaceButtons onPlace={add} disabled={!stream} />
       <PhoneTip />

@@ -8,6 +8,7 @@ import { ChannelsStrip } from './ChannelsBar';
 import { GoLive } from './GoLive';
 import { LiveTitle } from './LiveTitle';
 import { Wordmark } from './Wordmark';
+import { Divider } from '../components/Divider';
 
 const mac = window.onda.platform === 'darwin';
 
@@ -26,7 +27,7 @@ export function TopBar() {
       )}
     >
       <Wordmark />
-      <span className="h-5 w-px shrink-0 bg-line" />
+      <Divider className="h-5 bg-line" />
       {/* The channels take what room there is; the rest of the bar is a handle to move the window. */}
       <div className="flex min-w-0 flex-1 items-center">
         <ChannelsStrip />

@@ -1,17 +1,6 @@
-import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
-import {
-  Eye,
-  FileAudio,
-  Pause,
-  Play,
-  Plus,
-  Radio,
-  Repeat,
-  Square,
-  Trash,
-  Upload,
-} from 'lucide-react';
-import { mediaUrl, type MediaItem, type MediaKind } from '../contract';
+import { useState, type DragEvent, type ReactNode } from 'react';
+import { Eye, Pause, Play, Plus, Radio, Repeat, Square, Trash, Upload } from 'lucide-react';
+import { type MediaItem, type MediaKind } from '../contract';
 import { Badge } from '../components/Badge';
 import { IconButton } from '../components/Button';
 import { Segmented } from '../components/Segmented';
@@ -20,26 +9,22 @@ import { cornerPlacement, type MediaSceneItem } from '../scenes/sceneItems';
 import { type StageTarget } from '../scenes/sceneModel';
 import { usePlaceItem } from '../scenes/usePlaceItem';
 import { removeMediaFile } from '../state/deletions';
-import { useMediaStore } from '../state/media';
+import { useMediaItems, useMediaStore } from '../state/media';
 import { usePlayerStore } from '../state/player';
 import { useStudioStore } from '../state/studio';
 import { DrawerFrame } from './Drawer';
 import { fileSize } from '../lib/format';
+import { MediaThumb } from '../components/MediaThumb';
 
 type Filter = 'all' | MediaKind;
 
 /** Media: the creator's videos, sounds and pictures, ready to preview or send live. */
 export function MediaPanel() {
-  const items = useMediaStore((s) => s.items);
-  const load = useMediaStore((s) => s.load);
+  const items = useMediaItems();
   const pick = useMediaStore((s) => s.pick);
   const addFiles = useMediaStore((s) => s.addFiles);
   const [filter, setFilter] = useState<Filter>('all');
   const [over, setOver] = useState(false);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   const shown = filter === 'all' ? items : items.filter((i) => i.kind === filter);
   const drop = (e: DragEvent): void => {
@@ -120,7 +105,6 @@ function MediaCard({ m }: { m: MediaItem }) {
   const placeItem = usePlaceItem();
   const play = usePlayerStore((s) => s.play);
   const playing = usePlayerStore((s) => s.mediaId === m.id && s.playing);
-  const src = mediaUrl(m.id);
 
   const place = (to: StageTarget): void => {
     const kind = m.kind;
@@ -145,17 +129,7 @@ function MediaCard({ m }: { m: MediaItem }) {
   return (
     <li className="group surface-raised overflow-hidden rounded-xl">
       <div className="relative aspect-video bg-black/40">
-        {m.kind === 'image' && (
-          <img src={src} alt="" className="size-full object-cover" draggable={false} />
-        )}
-        {m.kind === 'video' && (
-          <video src={`${src}#t=1`} preload="metadata" muted className="size-full object-cover" />
-        )}
-        {m.kind === 'audio' && (
-          <div className="grid size-full place-items-center bg-linear-to-br from-accent/25 to-transparent">
-            <FileAudio size={22} className="text-ink-2" />
-          </div>
-        )}
+        <MediaThumb m={m} />
         <span className="absolute top-1 left-1 rounded-[5px] bg-black/60 px-1 py-px text-[9.5px] font-semibold tracking-wide text-ink-2 uppercase backdrop-blur">
           {m.kind === 'image' ? 'picture' : m.kind}
         </span>

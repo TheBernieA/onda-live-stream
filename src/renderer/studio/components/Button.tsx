@@ -55,11 +55,23 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   size?: 'sm' | 'md';
   active?: boolean;
+  /** 'danger' reddens on hover (remove, delete). */
+  tone?: 'default' | 'danger';
   tipSide?: 'top' | 'bottom';
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon: Icon, label, size = 'md', active, tipSide, className, type = 'button', ...rest },
+  {
+    icon: Icon,
+    label,
+    size = 'md',
+    active,
+    tone = 'default',
+    tipSide,
+    className,
+    type = 'button',
+    ...rest
+  },
   ref,
 ) {
   return (
@@ -72,7 +84,11 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       className={cn(
         'no-drag inline-flex shrink-0 items-center justify-center rounded-lg transition duration-150 disabled:pointer-events-none disabled:opacity-40',
         size === 'sm' ? 'size-6' : 'size-8',
-        active ? 'bg-hover text-ink' : 'text-ink-3 hover:bg-hover hover:text-ink',
+        active
+          ? 'bg-accent/20 text-accent'
+          : tone === 'danger'
+            ? 'text-ink-3 hover:bg-live/15 hover:text-live'
+            : 'text-ink-3 hover:bg-hover hover:text-ink',
         className,
       )}
       {...rest}

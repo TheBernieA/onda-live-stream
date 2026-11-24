@@ -3,7 +3,8 @@ import { ArrowRight, Check, ChevronDown, Columns2, Frame, MonitorPlay } from 'lu
 import { MenuItem, MenuLabel, Popover } from '../components/Popover';
 import { IconButton } from '../components/Button';
 import { SceneBackdrop } from '../backgrounds/SceneBackdrop';
-import { editIsAhead, stageContent } from '../scenes/liveView';
+import { stageContent } from '../scenes/liveView';
+import { useSendLive } from '../scenes/useSendLive';
 import { cn } from '../lib/cn';
 import { logoBox } from '../overlay/logoPlacement';
 import { outputSummary } from '../lib/outputSummary';
@@ -15,6 +16,7 @@ import { AnchorBadge, usePlacementDrag } from './usePlacementDrag';
 import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
 import { useCoverStore } from '../state/cover';
+import { Divider } from '../components/Divider';
 
 /**
  * The picture. Normally one stage: what's live. In studio mode two: Edit, where the next scene
@@ -41,7 +43,7 @@ export function PreviewStage() {
         <QualityChip />
         <div className="ml-auto flex items-center gap-1">
           <QuickLooks />
-          <span className="mx-1 h-4 w-px bg-line" />
+          <Divider className="mx-1 bg-line" />
           <IconButton
             icon={Columns2}
             label={
@@ -88,8 +90,7 @@ function EditLive({ guides }: { guides: boolean }) {
   const edit = useStudioStore((s) => s.scenes.find((x) => x.id === s.previewSceneId));
   const live = useStudioStore((s) => s.scenes.find((x) => x.id === s.activeSceneId));
   const transition = useStudioStore((s) => s.transition);
-  const takeLive = useStudioStore((s) => s.takeLive);
-  const ahead = useStudioStore(editIsAhead);
+  const { ahead, send: takeLive } = useSendLive();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col px-3 pb-3">

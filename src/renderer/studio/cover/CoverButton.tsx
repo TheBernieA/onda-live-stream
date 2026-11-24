@@ -3,18 +3,18 @@ import { useShallow } from 'zustand/react/shallow';
 import { ChevronDown, EyeOff, Music, Plus } from 'lucide-react';
 import { BackgroundGrid } from '../backgrounds/BackgroundGrid';
 import { Dropdown } from '../components/Dropdown';
-import { TextInput } from '../components/Field';
+import { SwitchRow, TextInput } from '../components/Field';
 import { Popover } from '../components/Popover';
 import { Segmented } from '../components/Segmented';
 import { Slider } from '../components/Slider';
-import { Switch } from '../components/Switch';
 import { cn } from '../lib/cn';
 import { useCoverStore } from '../state/cover';
-import { useMediaStore } from '../state/media';
+import { useMediaItems, useMediaStore } from '../state/media';
 import { COVER_COUNTDOWNS } from './cover';
 import { CoverPicture } from './CoverLayer';
 import { percent, seconds } from '../lib/format';
 import { SectionLabel } from '../components/SectionLabel';
+import { isTypingTarget } from '../lib/keys';
 
 /** The cover's keyboard shortcut (⌘⇧B on a Mac, Ctrl+Shift+B elsewhere): "be right back". */
 export const COVER_SHORTCUT = window.onda.platform === 'darwin' ? '⌘ ⇧ B' : 'Ctrl ⇧ B';
@@ -77,8 +77,7 @@ function useCoverShortcut(toggle: () => void): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.key.toLowerCase() !== 'b') return;
-      const t = e.target as HTMLElement | null;
-      if (t?.closest('input, textarea, select, [contenteditable=true]')) return;
+      if (isTypingTarget(e.target)) return;
       e.preventDefault();
       toggle();
     };
@@ -103,7 +102,7 @@ function CoverSettingsPanel() {
     })),
   );
   const set = useCoverStore((x) => x.setCover);
-  const tracks = useMediaStore((x) => x.items).filter((m) => m.kind === 'audio');
+  const tracks = useMediaItems().filter((m) => m.kind === 'audio');
   const pick = useMediaStore((x) => x.pick);
 
   const addMusic = async (): Promise<void> => {
@@ -213,19 +212,12 @@ function CoverSettingsPanel() {
           format={seconds}
           onChange={(fadeMs) => set({ fadeMs })}
         />
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="text-[12.5px] font-medium">Mute microphones while covered</div>
-            <div className="text-[11px] text-ink-3">
-              They come back as they were when you uncover.
-            </div>
-          </div>
-          <Switch
-            checked={s.muteMics}
-            label="Mute microphones while covered"
-            onChange={(muteMics) => set({ muteMics })}
-          />
-        </div>
+        <SwitchRow
+          label="Mute microphones while covered"
+          hint="They come back as they were when you uncover."
+          checked={s.muteMics}
+          onChange={(muteMics) => set({ muteMics })}
+        />
       </section>
     </div>
   );

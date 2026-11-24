@@ -1,6 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { mediaUrl } from '../contract';
-import { useMediaStore } from '../state/media';
+import { useMediaItems } from '../state/media';
 import { BACKGROUND_PRESETS } from './presets';
 import type { SceneBackground } from './sceneBackground';
 
@@ -10,13 +10,8 @@ import type { SceneBackground } from './sceneBackground';
  * the cover both draw their pictures with it.
  */
 export function BackgroundView({ bg, fallback }: { bg: SceneBackground; fallback: ReactNode }) {
-  const item = useMediaStore((s) =>
-    bg.kind === 'media' ? s.items.find((m) => m.id === bg.mediaId) : undefined,
-  );
-  const load = useMediaStore((s) => s.load);
-  useEffect(() => {
-    if (bg.kind === 'media') void load();
-  }, [bg.kind, load]);
+  const items = useMediaItems();
+  const item = bg.kind === 'media' ? items.find((m) => m.id === bg.mediaId) : undefined;
 
   const cover = 'absolute inset-0 size-full object-cover select-none';
   if (bg.kind === 'preset') {

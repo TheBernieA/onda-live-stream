@@ -5,7 +5,7 @@ import { itemIcon, itemLabel, visibilityAction } from '../scenes/itemInfo';
 import { sceneFor } from '../scenes/sceneModel';
 import { removeSceneItem } from '../state/deletions';
 import { useStudioStore } from '../state/studio';
-import { useUiStore } from '../state/ui';
+import { editStage, useUiStore } from '../state/ui';
 import { SOURCE_KINDS } from './catalog';
 import { NO_ITEMS } from '../scenes/sceneItems';
 
@@ -24,7 +24,7 @@ export function SourcesDock() {
   const select = useUiStore((s) => s.select);
   const openPicker = useUiStore((s) => s.openSourcePicker);
   const openDrawer = useUiStore((s) => s.openDrawer);
-  const stage = studioMode ? 'edit' : 'single';
+  const stage = editStage(studioMode);
 
   if (items.length === 0) {
     return (

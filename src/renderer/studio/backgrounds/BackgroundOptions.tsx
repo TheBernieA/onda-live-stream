@@ -14,7 +14,7 @@ import {
 import { loadSegmenter, segmenterStatus, type SegmenterStatus } from '../effects/segmenter';
 import { cn } from '../lib/cn';
 import type { CameraSceneItem } from '../scenes/sceneItems';
-import { editIsAhead } from '../scenes/liveView';
+import { useSendLive } from '../scenes/useSendLive';
 import { sceneFor } from '../scenes/sceneModel';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
@@ -47,9 +47,7 @@ export function BackgroundOptions() {
  * have to close the panel to find the arrow.
  */
 function SendLive() {
-  const studioMode = useStudioStore((s) => s.studioMode);
-  const ahead = useStudioStore(editIsAhead);
-  const takeLive = useStudioStore((s) => s.takeLive);
+  const { studioMode, ahead, send: takeLive } = useSendLive();
   if (!studioMode) return null;
   return (
     <div className="sticky bottom-0 flex items-center gap-2 border-t border-line bg-[#121219] px-3 py-2.5">

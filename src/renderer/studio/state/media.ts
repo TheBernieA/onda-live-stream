@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { create } from 'zustand';
 import type { MediaItem } from '../contract';
 import { useCoverStore } from './cover';
@@ -21,6 +22,16 @@ const merge = (have: MediaItem[], added: MediaItem[]): MediaItem[] => [
   ...have,
   ...added.filter((a) => !have.some((h) => h.id === a.id)),
 ];
+
+/** The media library, loaded from main the first time something shows it. */
+export function useMediaItems(): MediaItem[] {
+  const items = useMediaStore((s) => s.items);
+  const load = useMediaStore((s) => s.load);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return items;
+}
 
 export const useMediaStore = create<MediaState>()((set, get) => {
   const took = (added: MediaItem[] | null, offered: number): void => {

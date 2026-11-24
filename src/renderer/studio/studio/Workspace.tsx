@@ -4,6 +4,7 @@ import { useConfirmStore } from '../state/confirm';
 import { removeSceneItem } from '../state/deletions';
 import { useUiStore } from '../state/ui';
 import { PreviewStage } from './PreviewStage';
+import { isTypingTarget } from '../lib/keys';
 
 /** The studio: the picture, docks under it, docks on the right (never the left). */
 export function Workspace() {
@@ -24,8 +25,7 @@ function useDeleteSelected(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Delete' && e.key !== 'Backspace') return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (isTypingTarget(e.target)) return;
       const sel = useUiStore.getState().selected;
       if (!sel || useConfirmStore.getState().pending) return;
       e.preventDefault();

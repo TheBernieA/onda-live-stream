@@ -1,5 +1,6 @@
 import { forwardRef, type InputHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '../lib/cn';
+import { Switch } from './Switch';
 
 /** A settings row: label and hint on the left, the control on the right. */
 export function Row({
@@ -20,6 +21,39 @@ export function Row({
         {hint && <div className="mt-0.5 text-xs leading-relaxed text-ink-3">{hint}</div>}
       </div>
       <div className="flex shrink-0 items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * A switch with its label and a line of help, in a panel (small) or boxed in a form. Settings
+ * pages use Row; popups and side panels use this.
+ */
+export function SwitchRow({
+  label,
+  hint,
+  checked,
+  onChange,
+  boxed = false,
+}: {
+  label: string;
+  hint?: ReactNode;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  boxed?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        'flex items-center justify-between gap-3',
+        boxed && 'rounded-xl border border-line px-3 py-2.5',
+      )}
+    >
+      <div className="min-w-0">
+        <div className="text-[12.5px] font-medium">{label}</div>
+        {hint && <div className="text-[11px] leading-relaxed text-ink-3">{hint}</div>}
+      </div>
+      <Switch checked={checked} label={label} onChange={onChange} />
     </div>
   );
 }

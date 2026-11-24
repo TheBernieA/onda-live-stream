@@ -6,7 +6,7 @@ import { Slider } from '../components/Slider';
 import { cn } from '../lib/cn';
 import type { TextSceneItem } from '../scenes/sceneItems';
 import { useStudioStore } from '../state/studio';
-import { useUiStore } from '../state/ui';
+import { editStage, useUiStore } from '../state/ui';
 import { PlaceButtons } from '../scenes/PlaceButtons';
 import { sceneFor } from '../scenes/sceneModel';
 import { type StageTarget } from '../scenes/sceneModel';
@@ -273,9 +273,7 @@ function InScene() {
           <li key={t.id}>
             <button
               type="button"
-              onClick={() =>
-                select({ sceneId, itemId: t.id, stage: studioMode ? 'edit' : 'single' })
-              }
+              onClick={() => select({ sceneId, itemId: t.id, stage: editStage(studioMode) })}
               className="flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left hover:bg-white/[0.05]"
             >
               <Type size={14} className="shrink-0 text-ink-3" />
