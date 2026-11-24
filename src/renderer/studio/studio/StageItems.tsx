@@ -18,6 +18,7 @@ import { EffectCanvas } from '../effects/EffectCanvas';
 import { useEffectProcessor } from '../effects/processor';
 import { describeCameraProblem, useCamera } from '../lib/cameraPool';
 import { cn } from '../lib/cn';
+import { TOP_LAYER, useTopLayer } from '../lib/useTopLayer';
 import { useDrag } from '../lib/useDrag';
 import { ANCHORS, dropLogo, logoBox } from '../overlay/logoPlacement';
 import { itemAspect } from '../scenes/itemInfo';
@@ -98,6 +99,7 @@ function StageItem({
   /** While dragging or resizing: where it would be (saved on release). */
   const [live, setLive] = useState<Placement | null>(null);
   const pending = useRef<Placement | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number; size: number }>({ x: 0, y: 0, size: 0 });
   const placement = live ?? item.placement;
   const box = logoBox(placement, aspect);
@@ -150,6 +152,7 @@ function StageItem({
 
   return (
     <div
+      ref={boxRef}
       className={cn('absolute', editable && 'cursor-move touch-none')}
       style={{
         left: `${box.x * 100}%`,
@@ -187,7 +190,7 @@ function StageItem({
         </>
       )}
       {editable && selected && !live && (
-        <ItemToolbar item={item} sceneId={sceneId} above={box.y > 0.12} />
+        <ItemToolbar item={item} sceneId={sceneId} anchor={boxRef} />
       )}
     </div>
   );
@@ -290,16 +293,24 @@ function MediaView({
   );
 }
 
-/** The selected item's controls, just above it (or inside its top edge near the stage's top). */
+/**
+ * The selected item's controls, just above it (below when there's no room). In the top layer,
+ * so an item at the stage's edge keeps its whole toolbar (the stage clips what's inside it).
+ */
 function ItemToolbar({
   item,
   sceneId,
-  above,
+  anchor,
 }: {
   item: SceneItem;
   sceneId: string;
-  above: boolean;
+  anchor: RefObject<HTMLDivElement | null>;
 }) {
+  const bar = useTopLayer<HTMLDivElement>(anchor, true, {
+    side: 'top',
+    align: 'start',
+    track: JSON.stringify(item.placement),
+  });
   const update = useStudioStore((s) => s.updateItem);
   const raise = useStudioStore((s) => s.raiseItem);
   const openDrawer = useUiStore((s) => s.openDrawer);
@@ -308,11 +319,10 @@ function ItemToolbar({
     update(sceneId, item.id, { placement: { ...p, ...patch } });
   return (
     <div
+      ref={bar}
+      popover="manual"
       onPointerDown={(e) => e.stopPropagation()}
-      className={cn(
-        'absolute left-0 z-10 flex cursor-default items-center gap-0.5 rounded-lg border border-line-strong bg-[#15161c]/95 p-0.5 shadow-(--shadow-float) backdrop-blur',
-        above ? 'bottom-[calc(100%+8px)]' : 'top-2 left-2',
-      )}
+      className={`${TOP_LAYER} flex cursor-default items-center gap-0.5 overflow-visible rounded-lg border border-line-strong bg-[#15161c]/95 p-0.5 text-ink shadow-(--shadow-float) backdrop-blur`}
     >
       <div
         className="grid grid-cols-3 gap-px rounded-md p-0.5"

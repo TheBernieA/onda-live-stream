@@ -1,8 +1,8 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '../lib/cn';
-import { placePopover } from '../lib/placePopover';
 import { useDismiss } from '../lib/useDismiss';
+import { TOP_LAYER, useTopLayer } from '../lib/useTopLayer';
 
 interface PopoverProps {
   /** The trigger; call `toggle` from its onClick. */
@@ -27,40 +27,11 @@ export function Popover({
 }: PopoverProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   const toggle = useCallback(() => setOpen((o) => !o), []);
   useDismiss(ref, open, close);
 
-  useLayoutEffect(() => {
-    const el = panel.current;
-    const anchor = ref.current;
-    if (!open || !el || !anchor) return;
-    el.showPopover();
-    const place = (): void => {
-      el.style.maxHeight = '';
-      const p = placePopover(
-        anchor.getBoundingClientRect(),
-        { width: el.offsetWidth, height: el.offsetHeight },
-        { side, align },
-        { width: window.innerWidth, height: window.innerHeight },
-      );
-      el.style.left = `${p.left}px`;
-      el.style.top = `${p.top}px`;
-      el.style.maxHeight = `${p.maxHeight}px`;
-    };
-    place();
-    const resized = new ResizeObserver(place);
-    resized.observe(el);
-    window.addEventListener('resize', place);
-    window.addEventListener('scroll', place, true);
-    return () => {
-      resized.disconnect();
-      window.removeEventListener('resize', place);
-      window.removeEventListener('scroll', place, true);
-      if (el.isConnected && el.matches(':popover-open')) el.hidePopover();
-    };
-  }, [open, side, align]);
+  const panel = useTopLayer<HTMLDivElement>(ref, open, { side, align });
 
   return (
     <div ref={ref} className="no-drag relative">
@@ -71,7 +42,7 @@ export function Popover({
           popover="manual"
           role="dialog"
           className={cn(
-            'animate-pop fixed inset-auto m-0 overflow-auto rounded-2xl border border-line-strong bg-[#121219]/95 p-1.5 text-ink shadow-(--shadow-float) backdrop-blur-xl',
+            `animate-pop ${TOP_LAYER} overflow-auto rounded-2xl border border-line-strong bg-[#121219]/95 p-1.5 text-ink shadow-(--shadow-float) backdrop-blur-xl`,
             className,
           )}
         >

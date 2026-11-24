@@ -213,8 +213,8 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   App) and says what goes with it. A new delete belongs there, not inline in a button.
 - **Reusable UI** in `components/` (Button, IconButton, Badge/StatusBadge/FeatureBadge, Switch,
   Slider, Segmented, Row/TextInput/Select, Popover/MenuItem, EmptyState, PlatformMark,
-  SoonPanel). Popovers open in the top layer (`popover` attribute, placed by
-  `lib/placePopover.ts`), so docks never cover them. Tooltips: put `data-tip` (and `data-tip-side`: top, right) on an element;
+  SoonPanel). Popovers and the stage items' toolbar open in the top layer (`lib/useTopLayer.ts`:
+  `popover` attribute, placed by `lib/placePopover.ts`), so no dock or stage edge covers or clips them. Tooltips: put `data-tip` (and `data-tip-side`: top, right) on an element;
   `components/TooltipLayer.tsx` draws one tooltip in the top layer (never clipped by a panel,
   placed by `lib/placeTip.ts`). Design tokens are in `styles.css` (`@theme`); the
   accent is `data-accent` on `<html>`.
