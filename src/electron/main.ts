@@ -6,7 +6,9 @@ import { Accounts } from './accounts/accounts';
 import { GOOGLE } from './accounts/google';
 import { openLoopback } from './accounts/loopback';
 import { ChatHub } from './chat/chatHub';
-import { registerIpc } from './ipc';
+import { ProgramWindow } from './programWindow';
+import { Session } from './session';
+import { registerIpc, streamKeyName } from './ipc';
 import { Channels, type ChatEvent } from './ipcContract';
 import { MediaLibrary } from './media/mediaLibrary';
 import { APP_ORIGIN, handleAppScheme, registerSchemes } from './appProtocol';
@@ -85,7 +87,7 @@ void app.whenReady().then(() => {
     shippedDir: app.isPackaged ? join(process.resourcesPath, 'resources', 'ffmpeg') : null,
   });
   const media = new MediaLibrary(join(app.getPath('userData'), 'media-library.json'));
-  handleMediaScheme(media);
+  handleMediaScheme(media, (origin) => isOurPage(`${origin}/`));
   const secrets = new SecretStore(join(app.getPath('userData'), 'secrets.json'));
   const accounts = new Accounts({
     secrets,
@@ -106,7 +108,21 @@ void app.whenReady().then(() => {
     log: log.child('chat'),
   });
   accounts.onChange(() => postToPages(Channels.accountsChanged));
-  registerIpc({ isOurPage, media, secrets, accounts, chat, log: log.child('ipc') });
+  const dev = process.env.ELECTRON_RENDERER_URL;
+  const program = new ProgramWindow({
+    preload: join(here, '../preload/program.cjs'),
+    url: dev ? `${dev}/program/index.html` : `${APP_ORIGIN}/program/index.html`,
+    isOurPage,
+    log: log.child('program'),
+  });
+  session = new Session({
+    program,
+    getKey: (id) => secrets.get(streamKeyName(id)),
+    videosDir: app.getPath('videos'),
+    post: (status) => postToPages(Channels.sessionStatus, status),
+    log: log.child('session'),
+  });
+  registerIpc({ isOurPage, media, secrets, accounts, chat, session, log: log.child('ipc') });
   // The page stops following chat when its panel closes; if the window closes or its page
   // crashes first, main stops it (the API allowance is spent per poll).
   const stopChat = (): void => void chat.watch(false);
@@ -114,6 +130,18 @@ void app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createStudioWindow(stopChat);
   });
+});
+
+/** The live session (set once the app is ready). */
+let session: Session | null = null;
+
+// Quitting while recording: let ffmpeg finish the file first.
+let finishing = false;
+app.on('before-quit', (e) => {
+  if (finishing || !session?.current.recording) return;
+  e.preventDefault();
+  finishing = true;
+  void session.shutdown().finally(() => app.quit());
 });
 
 app.on('window-all-closed', () => {

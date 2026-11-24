@@ -120,6 +120,13 @@
     font-feature-settings: 'cv11', 'ss01', 'tnum';
     letter-spacing: -0.003em;
   }
+  /* The stream window draws only the picture: no canvas glow or grain behind it. */
+  :root.program body {
+    background: #000;
+  }
+  :root.program body::before {
+    display: none;
+  }
   /* The canvas: a faint glow of the accent from the top, and a fine grain so large dark areas
      don't band. */
   body::before {

@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
-import { Check, Circle, Radio, X } from 'lucide-react';
+import { Check, Circle, Radio, Square, X } from 'lucide-react';
 import { Button } from '../components/Button';
-import { FeatureBadge } from '../components/Badge';
 import { Popover } from '../components/Popover';
 import { PlatformMark } from '../components/PlatformMark';
 import { Switch } from '../components/Switch';
@@ -10,21 +9,46 @@ import { PLATFORMS, titleFits } from '../platforms/platforms';
 import { usePrefsStore } from '../state/prefs';
 import { useStreamKeysStore } from '../state/streamKeys';
 import { useStudioStore } from '../state/studio';
-import { useUiStore } from '../state/ui';
+import { endStream } from './SessionControls';
+import { useSessionStore } from '../state/session';
 
 interface PreflightCheck {
   ok: boolean;
   label: string;
+  /** Advice only (going live doesn't need it). */
+  advice?: boolean;
 }
 
-/** Pre-flight checks and the Go live button. Going live itself arrives with the session. */
+/** Pre-flight checks and the Go live button; while live, End stream. */
 export function GoLive() {
+  const streaming = useSessionStore((s) => s.status?.streaming ?? false);
+  const start = useSessionStore((s) => s.start);
+  if (streaming) {
+    return (
+      <Button
+        variant="live"
+        size="md"
+        icon={Square}
+        onClick={() => void endStream()}
+        className="px-4"
+      >
+        End stream
+      </Button>
+    );
+  }
+  return <GoLivePopover start={start} />;
+}
+
+function GoLivePopover({
+  start,
+}: {
+  start: (what: { stream: boolean; record: boolean }) => Promise<void>;
+}) {
   const title = useStudioStore((s) => s.title);
   const destinations = useStudioStore((s) => s.destinations);
   const enabled = destinations.filter((d) => d.enabled);
   const record = usePrefsStore((s) => s.recordWhileStreaming);
   const setRecord = usePrefsStore((s) => s.setRecordWhileStreaming);
-  const notify = useUiStore((s) => s.notify);
   const saved = useStreamKeysStore((s) => s.saved);
   const refreshKeys = useStreamKeysStore((s) => s.refresh);
   const ids = enabled.map((d) => d.id).join(',');
@@ -52,8 +76,16 @@ export function GoLive() {
         : 'Turn on at least one destination',
     },
     ...keysCheck,
-    { ok: title.trim().length > 0, label: title.trim() ? 'Title set' : 'Add a live title' },
-    { ok: !titleFits(title, titled).some((f) => f.over), label: 'Title fits every platform' },
+    {
+      ok: title.trim().length > 0,
+      label: title.trim() ? 'Title set' : 'Add a live title (set it on each platform for now)',
+      advice: true,
+    },
+    {
+      ok: !titleFits(title, titled).some((f) => f.over),
+      label: 'Title fits every platform',
+      advice: true,
+    },
   ];
 
   return (
@@ -70,7 +102,6 @@ export function GoLive() {
         <div>
           <div className="flex items-center gap-2 border-b border-line px-4 py-3">
             <span className="text-[13px] font-semibold">Ready to go live?</span>
-            <FeatureBadge id="golive" />
           </div>
           <ul className="flex flex-col gap-2 px-4 py-3">
             {checks.map((c) => (
@@ -78,7 +109,11 @@ export function GoLive() {
                 <span
                   className={cn(
                     'grid size-4.5 place-items-center rounded-full',
-                    c.ok ? 'bg-ok/15 text-ok' : 'bg-warn/15 text-warn',
+                    c.ok
+                      ? 'bg-ok/15 text-ok'
+                      : c.advice
+                        ? 'bg-white/10 text-ink-3'
+                        : 'bg-warn/15 text-warn',
                   )}
                 >
                   {c.ok ? <Check size={11} strokeWidth={3} /> : <X size={11} strokeWidth={3} />}
@@ -118,14 +153,10 @@ export function GoLive() {
               size="lg"
               icon={Radio}
               className="w-full"
-              disabled={!checks.every((c) => c.ok)}
+              disabled={!checks.every((c) => c.ok || c.advice)}
               onClick={() => {
                 close();
-                notify({
-                  tone: 'soon',
-                  title: 'Going live is almost here',
-                  body: 'The streaming engine is ready; its controls connect in the next update.',
-                });
+                void start({ stream: true, record });
               }}
             >
               Start streaming

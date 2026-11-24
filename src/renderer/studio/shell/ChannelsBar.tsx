@@ -6,6 +6,7 @@ import { MAX_DESTINATIONS, PLATFORMS } from '../platforms/platforms';
 import { useLayoutStore } from '../state/layout';
 import { useStudioStore, type Destination } from '../state/studio';
 import { useUiStore } from '../state/ui';
+import { useSessionStore } from '../state/session';
 
 /** Viewers and likes come from each platform once it's signed in (platform sign-in is planned). */
 const SIGN_IN_HINT = 'Viewers and likes appear once Onda can sign in to this platform (soon)';
@@ -89,8 +90,21 @@ export function ChannelsStrip() {
   );
 }
 
+/** The dot on a channel's mark: off, on, or (while streaming) connecting, live or failed. */
+const DOT = {
+  off: 'bg-ink-3',
+  on: 'bg-ok/60',
+  connecting: 'bg-warn',
+  ok: 'bg-ok shadow-[0_0_6px_var(--color-ok)]',
+  failed: 'bg-live',
+} as const;
+
 function ChannelChip({ d, tabbable }: { d: Destination; tabbable: boolean }) {
   const update = useStudioStore((s) => s.updateDestination);
+  const live = useSessionStore((s) =>
+    s.status?.streaming ? s.status.destinations.find((x) => x.id === d.id) : undefined,
+  );
+  const dot = !d.enabled ? 'off' : (live?.state ?? 'on');
   const openDialog = useUiStore((s) => s.openDestinationDialog);
   return (
     <div
@@ -104,14 +118,18 @@ function ChannelChip({ d, tabbable }: { d: Destination; tabbable: boolean }) {
         tabIndex={tabbable ? 0 : -1}
         onClick={() => openDialog({ id: d.id })}
         className="flex items-center gap-2 text-left"
-        title="Edit channel"
+        title={
+          live?.state === 'failed'
+            ? `Didn’t connect: ${live.reason ?? 'check its key'}`
+            : 'Edit channel'
+        }
       >
         <span className="relative">
           <PlatformMark platform={d.platform} size={22} />
           <span
             className={cn(
               'absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2 ring-panel',
-              d.enabled ? 'bg-ok' : 'bg-ink-3',
+              DOT[dot],
             )}
           />
         </span>

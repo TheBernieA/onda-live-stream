@@ -32,7 +32,7 @@ import {
  * and "Soon" badges all read from here, so a feature's status is changed in one place.
  *
  * - available: works now.
- * - preview: designed and usable in the studio; it reaches the stream when the engine connects.
+ * - preview: usable, with parts still to come (said in its description).
  * - soon: on the way.
  */
 export type FeatureStatus = 'available' | 'preview' | 'soon';
@@ -70,12 +70,12 @@ export const FEATURES = {
     description:
       'Upload your logo, pin it to any corner or drag it anywhere on the picture, and set its size and opacity.',
     icon: Image,
-    status: 'preview',
+    status: 'available',
   },
   mixer: {
     title: 'Pro audio mixer',
     description:
-      'Faders in dB, mute and solo, buses (stream, monitor, guests), trim, pan, sync delay, EQ, compressor, gate, noise suppression and a master limiter.',
+      'In the stream now: each microphone’s fader, trim, pan and mute, the Media channel on videos and music, and the master fader with its limiter. Coming: EQ, compressor, gate and noise suppression on the stream, desktop audio, solo and the monitor and guest buses.',
     icon: AudioLines,
     status: 'preview',
   },
@@ -84,27 +84,27 @@ export const FEATURES = {
     description:
       'Simple or Advanced output: pick the video encoder (Onda tests which work on this computer), resolution, frame rate, bitrate, rate control (CBR, VBR, constant quality), keyframe interval, preset, profile, B-frames, look-ahead, psycho-visual tuning, and the AAC encoder and bitrate.',
     icon: SlidersHorizontal,
-    status: 'preview',
+    status: 'available',
   },
   audioDevices: {
     title: 'Audio devices and meters',
     description:
       'Up to four microphones or audio interfaces, each a mixer input; live levels with sample or true peak meters and your choice of decay; a monitoring device with a test sound.',
     icon: Mic,
-    status: 'preview',
+    status: 'available',
   },
   scenes: {
     title: 'Scenes',
     description: 'Build scenes for each moment of your show and switch between them.',
     icon: Clapperboard,
-    status: 'preview',
+    status: 'available',
   },
   multistream: {
     title: 'Multistream',
     description:
       'YouTube, Twitch, Facebook, Kick, any RTMP(S) server and direct SRT links at once, each with its own status.',
     icon: Radio,
-    status: 'preview',
+    status: 'available',
   },
   accounts: {
     title: 'Connect your channels',
@@ -116,30 +116,30 @@ export const FEATURES = {
   cover: {
     title: 'Cover',
     description:
-      'One press (or ⌘⇧B) hides Live behind a picture of yours or Onda’s, with a title, an optional “Back in” countdown and music that fades in and out; microphones can go quiet while covered. Preview keeps working underneath. Reaches the stream with the compositor.',
+      'One press (or ⌘⇧B) hides Live behind a picture of yours or Onda’s, with a title, an optional “Back in” countdown and music that fades in and out; microphones can go quiet while covered. Preview keeps working underneath.',
     icon: EyeOff,
-    status: 'preview',
+    status: 'available',
   },
   golive: {
     title: 'Go live and record',
     description:
-      'GPU-first encoding, about 0.2 s of added delay, adaptive bitrate and automatic reconnects on weak connections.',
+      'Go live to every channel at once (YouTube, Twitch, Facebook, Kick, any RTMP(S) server, SRT/UDP links), record to Movies › Onda, or both. What Live shows and the mixer’s levels are what goes out; Onda restarts the encoder by itself if it stops, and keeps recording in parts.',
     icon: Tv,
-    status: 'soon',
+    status: 'available',
   },
   studioMode: {
     title: 'Preview / Live (studio mode)',
     description:
       'Onda opens in studio mode: prepare the next scene in Preview while Live keeps showing, then send it live with the arrow, as a cut or a fade. Changes stay in Preview until sent. Scenes show PREVIEW and LIVE badges; turn it off from the preview header.',
     icon: Columns2,
-    status: 'preview',
+    status: 'available',
   },
   phoneCamera: {
     title: 'Phone as a camera',
     description:
       'Continuity Camera (iPhone and Mac) and Windows connected cameras appear in the Cameras panel like any camera; Onda’s own phone link (scan a QR code, any phone, over Wi-Fi) is coming.',
     icon: Smartphone,
-    status: 'preview',
+    status: 'available',
   },
   plugins: {
     title: 'Plugins and OBS compatibility',
@@ -153,21 +153,21 @@ export const FEATURES = {
     description:
       'Cameras and capture cards (Cameras panel: pick one, its quality and mirroring), video, music and pictures, and text work now. On the way: desktop and app audio, screens, screen regions, windows, games (Windows), NDI, Spout and Syphon, slideshows, web pages and colour panels. Sources › + shows them all.',
     icon: ScreenShare,
-    status: 'preview',
+    status: 'available',
   },
   media: {
     title: 'Media library',
     description:
-      'Keep your videos, music and pictures in Media (rail). Preview a clip or picture or send it straight live, in a box you can drag anywhere, pin to a corner and resize; music plays in the background with loop and volume. Reaches the stream with the compositor and sound engine.',
+      'Keep your videos, music and pictures in Media (rail). Preview a clip or picture or send it straight live, in a box you can drag anywhere, pin to a corner and resize; music plays in the background with loop and volume.',
     icon: Images,
-    status: 'preview',
+    status: 'available',
   },
   text: {
     title: 'Text and lower thirds',
     description:
       'Text (rail): news lower thirds, name and role, a news ticker and scrolling text with adjustable speed, and title cards. Edit the words and colour as you go; move and resize them on the picture.',
     icon: Type,
-    status: 'preview',
+    status: 'available',
   },
   widgets: {
     title: 'Overlays and widgets',
@@ -193,9 +193,9 @@ export const FEATURES = {
   background: {
     title: 'Green screen and backgrounds',
     description:
-      'Scene backgrounds (six of Onda’s, or your own pictures and videos), and for each camera: blur, remove (only you, over the scene background) or a green or blue screen keyed out, with similarity, smoothness and spill controls. Person detection runs on this computer’s GPU. Reaches the stream with the compositor.',
+      'Scene backgrounds (six of Onda’s, or your own pictures and videos), and for each camera: blur, remove (only you, over the scene background) or a green or blue screen keyed out, with similarity, smoothness and spill controls. Person detection runs on this computer’s GPU.',
     icon: Sparkles,
-    status: 'preview',
+    status: 'available',
   },
   health: {
     title: 'Stream health',

@@ -11,7 +11,10 @@ import {
 } from '../audio/mixerModel';
 import { persisted } from '../lib/persisted';
 
-const MixerSchema = z.object({ channels: z.array(ChannelSchema).max(32), master: MasterSchema });
+export const MixerSchema = z.object({
+  channels: z.array(ChannelSchema).max(32),
+  master: MasterSchema,
+});
 
 interface MixerState {
   channels: Channel[];

@@ -2,26 +2,22 @@ import { useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, ChevronDown, Columns2, Frame, MonitorPlay } from 'lucide-react';
 import { MenuItem, MenuLabel, Popover } from '../components/Popover';
 import { IconButton } from '../components/Button';
-import { SceneBackdrop } from '../backgrounds/SceneBackdrop';
 import { stageContent } from '../scenes/liveView';
 import { useSendLive } from '../scenes/useSendLive';
 import { cn } from '../lib/cn';
-import { logoBox } from '../overlay/logoPlacement';
 import { outputSummary } from '../lib/outputSummary';
 import { useUiStore, type StageKey } from '../state/ui';
 import { QuickLooks } from './QuickLooks';
-import { CoverLayer } from '../cover/CoverLayer';
-import { StageItems } from './StageItems';
-import { AnchorBadge, usePlacementDrag } from './usePlacementDrag';
+import { Picture } from './Picture';
+import { usePlacementDrag } from './usePlacementDrag';
 import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
-import { useCoverStore } from '../state/cover';
 import { Divider } from '../components/Divider';
 
 /**
- * The picture. Normally one stage: what's live. In studio mode two: Edit, where the next scene
- * is prepared, and Live, with the transition between them. Until the scene compositor lands the
- * stages show the overlays creators place (the logo) at the stream's 16:9 shape.
+ * The picture. Normally one stage: what's live. In studio mode two: Preview, where the next
+ * scene is prepared, and Live, with the transition between them. Both draw with Picture, as the
+ * stream window does, so Live is what goes out.
  */
 export function PreviewStage() {
   const studioMode = useStudioStore((s) => s.studioMode);
@@ -241,11 +237,8 @@ function Stage({
   caption,
   fadeMs = 0,
   stageKey,
-  audible: audibleProp = false,
+  audible = false,
 }: StageProps) {
-  // A covered Live is silent too (its videos), not just hidden.
-  const covered = useCoverStore((s) => s.on);
-  const audible = audibleProp && !(covered && stageKey !== 'edit');
   const isLive = stageKey === 'live';
   // The placeholder shows only on a truly empty picture: no background and nothing showing
   // (a hidden, i.e. switched-off, camera leaves its scene's background in view).
@@ -260,13 +253,7 @@ function Stage({
   const placeLogo = useStudioStore((s) => s.placeLogo);
   const stage = useRef<HTMLDivElement>(null);
   /** While dragging: where the logo would land. */
-  const { live: drag, onMove: onPointerDown } = usePlacementDrag(
-    logo,
-    logo.aspect,
-    stage,
-    placeLogo,
-  );
-  const box = logoBox(drag ?? logo, logo.aspect);
+  const { live: drag, onMove } = usePlacementDrag(logo, logo.aspect, stage, placeLogo);
 
   return (
     <div
@@ -275,83 +262,56 @@ function Stage({
       className="relative aspect-video overflow-hidden rounded-lg bg-black shadow-[0_30px_80px_-30px_rgb(0_0_0_/_0.9)] ring-1 ring-white/[0.06]"
       style={{ width: 'min(100cqw, calc(100cqh * 16 / 9))' }}
     >
-      {/* Keyed by scene: a new scene on Live fades in over the transition's length. */}
-      <div
-        key={`${sceneId}:${take}`}
-        className="absolute inset-0"
-        style={fadeMs ? { animation: `stage-in ${fadeMs}ms ease-out both` } : undefined}
-      >
-        <SceneBackdrop sceneId={sceneId} live={isLive} />
-        <div className={cn('absolute inset-0 grid place-items-center', !empty && 'hidden')}>
-          <div className="flex flex-col items-center text-center">
-            <span className="mb-[3cqw] grid size-[clamp(28px,7cqw,52px)] place-items-center rounded-[28%] border border-white/10 bg-white/[0.04] shadow-[inset_0_1px_0_rgb(255_255_255_/_0.08)]">
-              <svg viewBox="0 0 24 24" className="size-1/2 text-white/70" aria-hidden>
-                <path
-                  d="M3 14c2.5 0 2.5-5 5-5s2.5 7 5 7 2.5-9 5-9 2 4 3 4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </span>
-            <div className="text-[clamp(12px,3.2cqw,20px)] font-semibold tracking-tight text-white/85">
-              {caption ?? 'Your picture appears here'}
-            </div>
-            <div className="mt-1 text-[clamp(10px,1.7cqw,12.5px)] text-white/40">
-              Add a camera, media or text from the rail on the left
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <StageItems
+      <Picture
         sceneId={sceneId}
-        stage={stage}
         stageKey={stageKey}
+        stage={stage}
         editable={editable}
         audible={audible}
+        fadeMs={fadeMs}
+        take={take}
+        logoDrag={{ live: drag, onPointerDown: onMove }}
+        under={empty && <EmptyPicture caption={caption} />}
+        over={(guides || drag) && <Guides />}
       />
+    </div>
+  );
+}
 
-      {/* The cover hides what Live shows (the scene, not the logo) while it's on. */}
-      {stageKey !== 'edit' && <CoverLayer />}
-
-      {(guides || drag) && (
-        <div aria-hidden className="pointer-events-none absolute inset-0">
-          <div className="absolute inset-[5%] rounded-sm border border-dashed border-white/25" />
-          <div className="absolute inset-[10%] rounded-sm border border-dashed border-white/12" />
-          <div className="absolute top-0 left-1/2 h-full w-px bg-white/10" />
-          <div className="absolute top-1/2 left-0 h-px w-full bg-white/10" />
+function EmptyPicture({ caption }: { caption: string | undefined }) {
+  return (
+    <div className="absolute inset-0 grid place-items-center">
+      <div className="flex flex-col items-center text-center">
+        <span className="mb-[3cqw] grid size-[clamp(28px,7cqw,52px)] place-items-center rounded-[28%] border border-white/10 bg-white/[0.04] shadow-[inset_0_1px_0_rgb(255_255_255_/_0.08)]">
+          <svg viewBox="0 0 24 24" className="size-1/2 text-white/70" aria-hidden>
+            <path
+              d="M3 14c2.5 0 2.5-5 5-5s2.5 7 5 7 2.5-9 5-9 2 4 3 4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
+        <div className="text-[clamp(12px,3.2cqw,20px)] font-semibold tracking-tight text-white/85">
+          {caption ?? 'Your picture appears here'}
         </div>
-      )}
-
-      {logo.src && logo.visible && (
-        <div
-          role="img"
-          aria-label={editable ? 'Logo: drag to move' : 'Logo'}
-          onPointerDown={editable ? onPointerDown : undefined}
-          className={cn(
-            'group absolute touch-none',
-            editable && 'cursor-move',
-            drag && 'outline-2 outline-offset-2',
-            drag && (drag.anchor ? 'outline-accent' : 'outline-white/60'),
-          )}
-          style={{
-            left: `${box.x * 100}%`,
-            top: `${box.y * 100}%`,
-            width: `${box.w * 100}%`,
-            height: `${box.h * 100}%`,
-            opacity: logo.opacity,
-          }}
-        >
-          <img src={logo.src} alt="" draggable={false} className="size-full object-contain" />
-          {editable && (
-            <span className="pointer-events-none absolute -inset-1 rounded-md border border-white/0 transition group-hover:border-white/50" />
-          )}
-          <AnchorBadge placement={drag} />
+        <div className="mt-1 text-[clamp(10px,1.7cqw,12.5px)] text-white/40">
+          Add a camera, media or text from the rail on the left
         </div>
-      )}
+      </div>
+    </div>
+  );
+}
+
+function Guides() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0">
+      <div className="absolute inset-[5%] rounded-sm border border-dashed border-white/25" />
+      <div className="absolute inset-[10%] rounded-sm border border-dashed border-white/12" />
+      <div className="absolute top-0 left-1/2 h-full w-px bg-white/10" />
+      <div className="absolute top-1/2 left-0 h-px w-full bg-white/10" />
     </div>
   );
 }

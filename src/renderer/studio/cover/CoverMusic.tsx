@@ -3,6 +3,8 @@ import { mediaUrl } from '../contract';
 import { useCoverStore } from '../state/cover';
 import { useMonitorSink } from '../lib/useMonitorSink';
 import { fadeLevel } from './cover';
+import { streamMediaProps } from '../lib/streamMix';
+import { useStreamMix } from '../lib/useStreamMix';
 
 /**
  * The cover's music on the monitoring device: from the start, fading in when the cover goes on,
@@ -16,6 +18,7 @@ export function CoverMusic() {
   const fadeMs = useCoverStore((s) => s.fadeMs);
   const el = useRef<HTMLAudioElement>(null);
   useMonitorSink(el, true, musicId);
+  useStreamMix(el, musicId);
 
   useEffect(() => {
     const a = el.current;
@@ -40,5 +43,5 @@ export function CoverMusic() {
   }, [on, volume, fadeMs, musicId]);
 
   if (!musicId) return null;
-  return <audio ref={el} src={mediaUrl(musicId)} loop preload="auto" />;
+  return <audio ref={el} {...streamMediaProps} src={mediaUrl(musicId)} loop preload="auto" />;
 }

@@ -19,9 +19,16 @@ export function registerSchemes(): void {
       privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true },
     },
     {
-      // Media streams and seeks like any web media.
+      // Media streams and seeks like any web media; CORS-capable so the stream window's sound
+      // mix (WebAudio) may hear it (the handler only allows Onda's own origins).
       scheme: MEDIA_SCHEME,
-      privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true },
+      privileges: {
+        standard: true,
+        secure: true,
+        stream: true,
+        supportFetchAPI: true,
+        corsEnabled: true,
+      },
     },
   ]);
 }

@@ -15,6 +15,9 @@ import { usePrefsStore } from './state/prefs';
 import { useUiStore } from './state/ui';
 import { Workspace } from './studio/Workspace';
 import { guardSelection } from './state/selectionGuard';
+import { useSessionProblems } from './shell/useSessionProblems';
+import { followSession } from './state/session';
+import { startProgramFeed } from './program/feed';
 
 export function App() {
   const view = useUiStore((s) => s.view);
@@ -24,6 +27,10 @@ export function App() {
     document.documentElement.dataset.accent = accent;
   }, [accent]);
   useEffect(() => guardSelection(), []);
+  // The stream window is told what Live shows and plays; the session's status comes back.
+  useEffect(() => startProgramFeed(window.onda.program.push), []);
+  useEffect(() => followSession(), []);
+  useSessionProblems();
 
   return (
     <div className="flex h-full flex-col">

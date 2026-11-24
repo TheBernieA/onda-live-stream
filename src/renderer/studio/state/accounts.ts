@@ -16,13 +16,18 @@ interface AccountsState {
   disconnect: (platform: AccountPlatform) => Promise<void>;
 }
 
+let listening = false;
+
 export const useAccountsStore = create<AccountsState>()((set, get) => {
-  // Main says when accounts change behind the page's back (Google revoked access).
-  window.onda.accounts.onChange(() => void get().refresh());
   return {
     accounts: {},
     connecting: null,
     refresh: async () => {
+      // Main says when accounts change behind the page's back (Google revoked access).
+      if (!listening) {
+        listening = true;
+        window.onda.accounts.onChange(() => void get().refresh());
+      }
       const accounts = await window.onda.accounts.status();
       if (accounts) set({ accounts });
     },

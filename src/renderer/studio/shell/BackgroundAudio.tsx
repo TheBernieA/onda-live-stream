@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { mediaUrl } from '../contract';
 import { usePlayerStore } from '../state/player';
 import { useMonitorSink } from '../lib/useMonitorSink';
+import { streamMediaProps } from '../lib/streamMix';
+import { useStreamMix } from '../lib/useStreamMix';
 
 /** Plays the background track (Media › audio) on the monitoring device. */
 export function BackgroundAudio() {
@@ -12,6 +14,7 @@ export function BackgroundAudio() {
   const stop = usePlayerStore((s) => s.stop);
   const el = useRef<HTMLAudioElement>(null);
   useMonitorSink(el, true, mediaId);
+  useStreamMix(el, mediaId);
 
   useEffect(() => {
     const a = el.current;
@@ -29,6 +32,7 @@ export function BackgroundAudio() {
   return (
     <audio
       ref={el}
+      {...streamMediaProps}
       src={mediaUrl(mediaId)}
       loop={loop}
       autoPlay={playing}

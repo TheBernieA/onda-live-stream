@@ -5,8 +5,15 @@ import type { MediaLibrary } from './mediaLibrary';
 
 /* The scheme is registered with the app's own in appProtocol.ts (registerSchemes). */
 
-/** `onda-media://item/<id>`: a file in the media library, with byte ranges; nothing else. */
-export function handleMediaScheme(library: MediaLibrary): void {
+/**
+ * `onda-media://item/<id>`: a file in the media library, with byte ranges; nothing else. Onda's
+ * own pages may read it cross-origin (CORS), so the stream window's sound mix (WebAudio) can
+ * hear videos and music; no other origin can.
+ */
+export function handleMediaScheme(
+  library: MediaLibrary,
+  isOurOrigin: (origin: string) => boolean,
+): void {
   protocol.handle(MEDIA_SCHEME, async (req) => {
     const url = new URL(req.url);
     const id = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
@@ -15,6 +22,12 @@ export function handleMediaScheme(library: MediaLibrary): void {
     }
     const found = await library.resolve(id);
     if (!found) return new Response('Not found', { status: 404 });
-    return fileResponse(found.path, found.mime, req.headers.get('range'));
+    const res = await fileResponse(found.path, found.mime, req.headers.get('range'));
+    const origin = req.headers.get('origin');
+    if (origin && isOurOrigin(origin)) {
+      res.headers.set('Access-Control-Allow-Origin', origin);
+      res.headers.set('Vary', 'Origin');
+    }
+    return res;
   });
 }

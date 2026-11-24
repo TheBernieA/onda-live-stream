@@ -30,7 +30,7 @@ export type Scene = z.infer<typeof SceneSchema>;
 /** Logo files are kept small: they're saved with the studio and drawn on every frame. */
 export const LOGO_MAX_BYTES = 1_500_000;
 
-const LogoSchema = z.object({
+export const LogoSchema = z.object({
   /** The image as a data: URL, or null for none yet. */
   src: z.string().max(2_100_000).startsWith('data:image/').nullable(),
   name: z.string().max(200),

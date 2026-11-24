@@ -1,0 +1,52 @@
+import { useEffect, useRef } from 'react';
+import type { StreamStatus } from '../contract';
+import { useSessionStore } from '../state/session';
+import { useUiStore } from '../state/ui';
+
+/** The session's problems, in words (status.error keys from src/electron/session.ts). */
+const ERRORS: Record<string, { title: string; body: string }> = {
+  noFfmpeg: {
+    title: 'Onda can’t find its encoder',
+    body: 'ffmpeg is missing from this copy of Onda. Reinstall Onda, or run pnpm ffmpeg:prepare when developing.',
+  },
+  noDestinations: {
+    title: 'No channel could start',
+    body: 'Check each channel’s stream key and server in Channels, then go live again.',
+  },
+  encoderStopped: {
+    title: 'The stream stopped',
+    body: 'The encoder kept stopping, so Onda ended the session. Check your connection and go live again.',
+  },
+  recordFolder: {
+    title: 'Can’t record',
+    body: 'Onda couldn’t write to your Movies/Videos folder.',
+  },
+};
+
+/** Tells the creator, once, when the session stops with a problem or a channel fails. */
+export function useSessionProblems(): void {
+  const status = useSessionStore((s) => s.status);
+  const notify = useUiStore((s) => s.notify);
+  const seen = useRef<StreamStatus | null>(null);
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = status;
+    if (!status) return;
+    if (status.error && status.error !== before?.error) {
+      notify({
+        tone: 'error',
+        ...(ERRORS[status.error] ?? { title: 'The stream stopped', body: status.error }),
+      });
+    }
+    for (const d of status.destinations) {
+      const was = before?.destinations.find((x) => x.id === d.id);
+      if (d.state === 'failed' && was?.state !== 'failed') {
+        notify({
+          tone: 'error',
+          title: `${d.name} didn’t connect`,
+          body: d.reason ?? 'Check its stream key (Channels › edit). The other channels carry on.',
+        });
+      }
+    }
+  }, [status, notify]);
+}

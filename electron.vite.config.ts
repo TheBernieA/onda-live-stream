@@ -34,7 +34,10 @@ export default defineConfig({
       externalizeDeps: false,
       isolatedEntries: true,
       rolldownOptions: {
-        input: { studio: resolve(root, 'src/electron/preload/studio.ts') },
+        input: {
+          studio: resolve(root, 'src/electron/preload/studio.ts'),
+          program: resolve(root, 'src/electron/preload/program.ts'),
+        },
         output: { format: 'cjs', entryFileNames: '[name].cjs' },
       },
     },
@@ -48,7 +51,12 @@ export default defineConfig({
       minify: true,
       // Fonts and images stay files: the CSP allows them from 'self', not data: URIs.
       assetsInlineLimit: 0,
-      rolldownOptions: { input: { studio: resolve(root, 'src/renderer/studio/index.html') } },
+      rolldownOptions: {
+        input: {
+          studio: resolve(root, 'src/renderer/studio/index.html'),
+          program: resolve(root, 'src/renderer/program/index.html'),
+        },
+      },
     },
   },
 });

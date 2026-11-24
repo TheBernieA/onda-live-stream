@@ -1,7 +1,6 @@
 import { useState, type DragEvent, type ReactNode } from 'react';
 import { Eye, Pause, Play, Plus, Radio, Repeat, Square, Trash, Upload } from 'lucide-react';
 import { type MediaItem, type MediaKind } from '../contract';
-import { Badge } from '../components/Badge';
 import { IconButton } from '../components/Button';
 import { Segmented } from '../components/Segmented';
 import { cn } from '../lib/cn';
@@ -91,10 +90,6 @@ export function MediaPanel() {
         {items.length > 0 && shown.length === 0 && (
           <p className="py-6 text-center text-xs text-ink-3">Nothing here yet.</p>
         )}
-        <p className="mt-auto flex items-start gap-1.5 text-[11px] leading-relaxed text-ink-3">
-          <Badge>Soon</Badge> Media sound and pictures reach the stream when the compositor and
-          sound engine land.
-        </p>
       </div>
     </DrawerFrame>
   );

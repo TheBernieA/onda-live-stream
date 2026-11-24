@@ -40,6 +40,8 @@ import { TextGraphic } from '../text/TextGraphic';
 import { AnchorBadge, usePlacementDrag } from './usePlacementDrag';
 import { percent } from '../lib/format';
 import { NO_ITEMS } from '../scenes/sceneItems';
+import { streamMediaProps } from '../lib/streamMix';
+import { useStreamMix } from '../lib/useStreamMix';
 
 /**
  * A scene's items on a stage, back to front. On an editable stage they can be selected, dragged
@@ -237,6 +239,7 @@ function MediaView({
   const video = useRef<HTMLVideoElement>(null);
   const learnAspect = useLearnAspect(sceneId, item);
   useMonitorSink(video, audible);
+  useStreamMix(video);
   const src = mediaUrl(item.mediaId);
   return item.kind === 'image' ? (
     <img
@@ -249,6 +252,7 @@ function MediaView({
   ) : (
     <video
       ref={video}
+      {...streamMediaProps}
       src={src}
       autoPlay
       playsInline

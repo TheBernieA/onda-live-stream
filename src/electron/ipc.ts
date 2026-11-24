@@ -7,6 +7,8 @@ import type { Logger } from '../engine/logger';
 import { STREAM_ENCODERS, type StreamEncoderId } from '../engine/types';
 import type { Accounts } from './accounts/accounts';
 import type { ChatHub } from './chat/chatHub';
+import type { Session } from './session';
+import { SessionRequestSchema, SessionStopSchema } from './sessionPlan';
 import {
   ACCOUNT_PLATFORMS,
   CHAT_MAX_LENGTH,
@@ -53,6 +55,7 @@ interface IpcDeps {
   media: MediaLibrary;
   accounts: Accounts;
   chat: ChatHub;
+  session: Session;
   log: Logger;
 }
 
@@ -60,7 +63,15 @@ interface IpcDeps {
  * Every IPC handler. Each checks the sender is Onda's page and parses its arguments with Zod;
  * a refused or malformed call gets null. Stream keys go in and are never sent back out.
  */
-export function registerIpc({ isOurPage, secrets, media, accounts, chat, log }: IpcDeps): void {
+export function registerIpc({
+  isOurPage,
+  secrets,
+  media,
+  accounts,
+  chat,
+  session,
+  log,
+}: IpcDeps): void {
   const handle = <S extends z.ZodType, R>(
     channel: string,
     schema: S,
@@ -139,6 +150,16 @@ export function registerIpc({ isOurPage, secrets, media, accounts, chat, log }: 
   handle(Channels.chatSend, z.string().trim().min(1).max(CHAT_MAX_LENGTH), (text) =>
     chat.send(text),
   );
+
+  // Going live and recording: the studio asks, main runs ffmpeg (keys never leave main).
+  handle(Channels.sessionStart, SessionRequestSchema, (req) => {
+    session.start(req);
+    return Promise.resolve(session.current);
+  });
+  handle(Channels.sessionStop, SessionStopSchema, (what) => {
+    session.stop(what);
+    return Promise.resolve(true);
+  });
 
   handle(Channels.forgetStreamKey, DestinationId, async (id) => {
     await secrets.delete(streamKeyName(id));

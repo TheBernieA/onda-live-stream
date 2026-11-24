@@ -22,6 +22,7 @@ import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 import { SectionLabel } from '../components/SectionLabel';
 import { Divider } from '../components/Divider';
+import { useSessionStore } from '../state/session';
 
 /** The stream's readings (StreamStatus in src/engine/types.ts); filled in once the session is connected. */
 const STREAM_READINGS: { icon: LucideIcon; label: string; unit: string }[] = [
@@ -76,6 +77,8 @@ export function StatusBar() {
 
 /** The always-visible readings; a click opens the Health panel. */
 function HealthMonitor({ metrics }: { metrics: MetricsHistory }) {
+  const stream = useSessionStore((s) => s.status);
+  const live = stream?.state === 'live' ? stream : null;
   const cpu = last(metrics.cpu);
   const mem = last(metrics.memoryMB);
   return (
@@ -96,9 +99,13 @@ function HealthMonitor({ metrics }: { metrics: MetricsHistory }) {
               : 'border-transparent hover:border-line hover:bg-white/[0.03]',
           )}
         >
-          <Reading icon={Gauge} value="—" unit="kb/s" />
-          <Reading icon={Activity} value="—" unit="fps" />
-          <Reading icon={SkipForward} value="—" unit="dropped" />
+          <Reading
+            icon={Gauge}
+            value={live?.kbps ? String(Math.round(live.kbps)) : '—'}
+            unit="kb/s"
+          />
+          <Reading icon={Activity} value={live ? String(Math.round(live.fps)) : '—'} unit="fps" />
+          <Reading icon={SkipForward} value={live ? String(live.dropped) : '—'} unit="dropped" />
           <Divider className="h-3.5" />
           <span className="flex items-center gap-1.5">
             <Cpu size={13} />

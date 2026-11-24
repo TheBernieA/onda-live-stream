@@ -1,0 +1,53 @@
+import { create } from 'zustand';
+import { StreamSettingsSchema } from '../../../engine/types';
+import type { StreamStatus } from '../contract';
+import { usePrefsStore } from './prefs';
+import { useStudioStore } from './studio';
+
+interface SessionState {
+  /** The session as main reports it; null until the first report. */
+  status: StreamStatus | null;
+  /** Go live (stream: true) and/or record. */
+  start: (what: { stream: boolean; record: boolean }) => Promise<void>;
+  stop: (what: { stream: boolean; record: boolean }) => Promise<void>;
+}
+
+/** What main needs to go live: the channels and the stream settings, as the studio has them. */
+function request(what: { stream: boolean; record: boolean }) {
+  const { destinations } = useStudioStore.getState();
+  const p = usePrefsStore.getState();
+  return {
+    ...what,
+    destinations: destinations.map(({ id, platform, name, url, enabled }) => ({
+      id,
+      platform,
+      name,
+      url,
+      enabled,
+    })),
+    settings: StreamSettingsSchema.parse({
+      performance: p.performance,
+      outputMode: p.outputMode,
+      quality: p.quality,
+      encoding: p.encoding,
+      recording: { folder: null, recordWhileStreaming: p.recordWhileStreaming },
+    }),
+  };
+}
+
+/** The live session: going live and recording run in main; this is the page's view of them. */
+export const useSessionStore = create<SessionState>()((set) => ({
+  status: null,
+  start: async (what) => {
+    const status = await window.onda.session.start(request(what));
+    if (status) set({ status });
+  },
+  stop: async (what) => {
+    await window.onda.session.stop(what);
+  },
+}));
+
+/** Listen for the session's status (App does, for the page's life). */
+export function followSession(): () => void {
+  return window.onda.session.onStatus((status) => useSessionStore.setState({ status }));
+}

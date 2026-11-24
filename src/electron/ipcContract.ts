@@ -31,6 +31,16 @@ export const Channels = {
   chatEvent: 'onda:chat:event',
   /** main → page: an account was connected, disconnected or dropped by its platform. */
   accountsChanged: 'onda:account:changed',
+  /** studio → main → stream window: a part of what Live shows and plays (ProgramPart). */
+  programPush: 'onda:program:push',
+  programPart: 'onda:program:part',
+  /** stream window → main: its page is ready for parts; a batch of the stream's sound. */
+  programReady: 'onda:program:ready',
+  programPcm: 'onda:program:pcm',
+  /** studio → main: go live / record, stop; main → studio: the session's status. */
+  sessionStart: 'onda:session:start',
+  sessionStop: 'onda:session:stop',
+  sessionStatus: 'onda:session:status',
 } as const;
 
 /** Platforms Onda can sign in to so far. */

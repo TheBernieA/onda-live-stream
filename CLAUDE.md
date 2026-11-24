@@ -11,9 +11,11 @@ around it.
 Electron helpers and the hardware encoder are ported (`src/electron/`, `src/renderer/encoder/`);
 ffmpeg build scripts and binaries are in place. The **app shell and studio UI** exist (hardened
 window, dockable workspace, live title, logo overlay, mixer, settings with guide and feature list;
-see "The studio" below). **Not built yet:** the session controller (going live), scenes'
-compositor and sources, the sound engine behind the mixer, platform sign-in. Next steps are in
-`docs/roadmap.md`.
+see "The studio" below). **Going live works** (CPU pipeline): `src/electron/session.ts` +
+`programWindow.ts` + the stream page (`src/renderer/program`, drawing `studio/Picture` and mixing
+in `program/ProgramSound` + `lib/streamMix.ts`). **Not built yet:** the GPU pipeline, adaptive
+bitrate and the full reconnect logic below, EQ/comp/gate on the stream, desktop audio, platform
+title sync. Next steps are in `docs/roadmap.md`.
 
 Read `docs/engine.md` before touching streaming: it explains every behaviour below and why.
 
@@ -285,7 +287,19 @@ each offscreen paint's shared texture and sends it to the encoding page and prev
 (`StreamEncoder`, talks over an `EncoderChannel`), `encoder.worker.ts` (frame clock + WebCodecs
 `VideoEncoder`, caps probe, stats, keyframes, on-the-fly bitrate), `pcmTap.worklet.js`.
 
-## The session (to build: `src/electron/session.ts`)
+## The session (`src/electron/session.ts`; built: CPU pipeline, restarts with backoff)
+
+**As built:** the studio sends `ProgramPart`s (`studio/program/feed.ts`: Live's copy, logo, cover,
+background track, mixer) through main (`programWindow.ts`) to a hidden offscreen window at the
+stream size (`onda://app/program/`), which draws `Picture` and mixes sound (mics at their faders,
+media through the Media channel, master + limiter) into the PCM tap. `Session` writes its paints
+(BGRA, `FramePump`) to ffmpeg stdin and the PCM (`AudioClock`) to fd 3, `buildArgs` to every
+channel (`sessionPlan.toEngineDestination`; keys from `SecretStore` in main) and the recording
+(Movies/Onda). Status to the studio (`state/session.ts`). The window is audio-muted; media loads
+with CORS (`onda-media` is `corsEnabled`, allowed for Onda's origins only).
+
+**Still to port from the blueprint below:** the GPU pipeline, ABR, reachability-checked
+reconnects and fallback ingests, the stuck-first-start switch, health sampling, preview frames.
 
 Lampstand's `StreamController` (`reference/lampstand/main/streamController.ts`, 1,678 lines) is
 the blueprint. It's coupled to Lampstand's settings, windows and IPC, so it wasn't copied into

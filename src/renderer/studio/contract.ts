@@ -19,4 +19,6 @@ export {
   type ConnectResult,
   type EncoderSupport,
 } from '../../electron/ipcContract';
+export type { SessionStartRequest } from '../../electron/sessionPlan';
+export type { StreamStatus } from '../../engine/types';
 export { mediaUrl, MEDIA_KINDS, type MediaItem, type MediaKind } from '../../electron/mediaTypes';

@@ -11,6 +11,8 @@ import {
 } from '../ipcContract';
 import type { MediaItem } from '../mediaTypes';
 import { listen } from './listen';
+import type { SessionStartRequest } from '../sessionPlan';
+import type { StreamStatus } from '../../engine/types';
 
 /**
  * The studio window's API. Verbs only, never `ipcRenderer` (CLAUDE.md › Working rules). It grows
@@ -68,6 +70,18 @@ const api = {
       ipcRenderer.invoke(Channels.accountDisconnect, platform) as Promise<boolean | null>,
     /** Told when an account is connected, disconnected or dropped by its platform. */
     onChange: (cb: () => void): (() => void) => listen(Channels.accountsChanged, cb),
+  },
+  /** The stream window: what Live shows and plays, part by part, as it changes. */
+  program: {
+    push: (part: unknown): void => ipcRenderer.send(Channels.programPush, part),
+  },
+  /** Going live and recording. Keys stay in main; the page sends which channels and settings. */
+  session: {
+    start: (req: SessionStartRequest): Promise<StreamStatus | null> =>
+      ipcRenderer.invoke(Channels.sessionStart, req) as Promise<StreamStatus | null>,
+    stop: (what: { stream: boolean; record: boolean }): Promise<boolean | null> =>
+      ipcRenderer.invoke(Channels.sessionStop, what) as Promise<boolean | null>,
+    onStatus: (cb: (s: StreamStatus) => void): (() => void) => listen(Channels.sessionStatus, cb),
   },
   /** Live chat from every connected account. */
   chat: {
