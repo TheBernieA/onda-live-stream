@@ -230,7 +230,10 @@ export interface StreamStatus {
   /** When it started (ISO), for the timer. */
   since: string | null;
   fps: number;
+  /** The bitrate going out (kb/s): ffmpeg's reading, else the recording's growth, else the target. */
   kbps: number;
+  /** Where `kbps` came from: ffmpeg gives none when sending to several outputs or into an MP4. */
+  kbpsSource?: 'measured' | 'target';
   /** Encoding speed: 1 = keeping up; below 0.95 the computer is struggling. */
   speed: number;
   /** Frames the encoder couldn't take in time. */
@@ -250,8 +253,11 @@ export interface StreamStatus {
   error: string | null;
   /** 'gpu': shared textures + WebCodecs hardware encoder (ffmpeg only packages); 'cpu': raw frames to ffmpeg. */
   pipeline: 'gpu' | 'cpu';
-  /** 'upload': the upload can't carry even the lowest bitrate at this size (try Light). */
-  advice?: 'upload' | null;
+  /**
+   * 'upload': the upload can't carry even the lowest bitrate at this size (try Light);
+   * 'computer': this computer can't encode fast enough (try Light, close other apps).
+   */
+  advice?: 'upload' | 'computer' | null;
 }
 
 /** A picture on the GPU as a page receives it (a WebCodecs VideoFrame; close it when done). */

@@ -3,6 +3,7 @@ import { cpus } from 'node:os';
 import { z } from 'zod';
 import { cleanStreamKey, isStreamKey } from '../engine/addresses';
 import { findFfmpeg, probeAacEncoder, probeEncoders } from '../engine/ffmpeg';
+import { sampleProcess } from '../engine/health';
 import type { Logger } from '../engine/logger';
 import { STREAM_ENCODERS, type StreamEncoderId } from '../engine/types';
 import type { Accounts } from './accounts/accounts';
@@ -44,12 +45,24 @@ async function detectEncoders(): Promise<EncoderSupport> {
   return { ffmpeg: true, video: video.filter(isEncoder), appleAac: aac === 'aac_at' };
 }
 
-/** Onda's processes (main, pages, GPU) added up; CPU as a share of every core. */
-function appMetrics(): Promise<AppMetrics> {
+const round1 = (n: number): number => Math.round(n * 10) / 10;
+
+/**
+ * Onda's processes (main, pages, GPU) and the encoder (ffmpeg, a separate program Electron
+ * doesn't count) added up; CPU as a share of every core.
+ */
+async function appMetrics(encoderPid: number | null): Promise<AppMetrics> {
   const all = app.getAppMetrics();
-  const cpu = all.reduce((sum, p) => sum + p.cpu.percentCPUUsage, 0) / Math.max(1, cpus().length);
-  const kb = all.reduce((sum, p) => sum + p.memory.workingSetSize, 0);
-  return Promise.resolve({ cpu: Math.round(cpu * 10) / 10, memoryMB: Math.round(kb / 1024) });
+  const cores = Math.max(1, cpus().length);
+  const cpu = all.reduce((sum, p) => sum + p.cpu.percentCPUUsage, 0) / cores;
+  const mb = all.reduce((sum, p) => sum + p.memory.workingSetSize, 0) / 1024;
+  const ff = encoderPid ? await sampleProcess(encoderPid) : null;
+  const encoder = ff ? { cpu: round1(ff.cpu / cores), memoryMB: ff.memMB } : null;
+  return {
+    cpu: round1(cpu + (encoder?.cpu ?? 0)),
+    memoryMB: Math.round(mb + (encoder?.memoryMB ?? 0)),
+    encoder,
+  };
 }
 
 interface IpcDeps {
@@ -99,7 +112,7 @@ export function registerIpc({
   };
 
   handle(Channels.detectEncoders, z.undefined(), detectEncoders);
-  handle(Channels.appMetrics, z.undefined(), appMetrics);
+  handle(Channels.appMetrics, z.undefined(), () => appMetrics(session.encoderPid));
   handle(Channels.openSoundPrivacy, z.undefined(), async () => {
     const url = SOUND_PRIVACY[process.platform];
     if (url) await shell.openExternal(url);

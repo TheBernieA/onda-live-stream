@@ -71,6 +71,13 @@ export function useSessionProblems(): void {
         body: 'Even at the lowest bitrate the stream falls behind. Choose Light (720p) in Settings › Output, or use a wired connection.',
       });
     }
+    if (status.advice === 'computer' && before?.advice !== 'computer') {
+      notify({
+        tone: 'error',
+        title: 'This computer can’t keep up with the stream',
+        body: 'Frames are reaching the encoder late, so viewers see stutter. Choose Light in Settings › Output, or close other busy apps.',
+      });
+    }
     for (const d of status.destinations) {
       const was = before?.destinations.find((x) => x.id === d.id);
       if (d.state === 'failed' && was?.state !== 'failed') {

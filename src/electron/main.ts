@@ -5,6 +5,7 @@ import { consoleLogger } from '../engine/logger';
 import { Accounts } from './accounts/accounts';
 import { GOOGLE } from './accounts/google';
 import { KeyChannels } from './youtube/keyChannels';
+import { LogFile } from './logFile';
 import { openLoopback } from './accounts/loopback';
 import { ChatHub } from './chat/chatHub';
 import { LiveInfoService } from './liveInfo/liveInfo';
@@ -25,7 +26,9 @@ import { isTrustedPageUrl } from './security/trust';
 const TITLE_BAR_HEIGHT = 52;
 const BACKGROUND = '#07070a';
 
-const log = consoleLogger('main');
+/** The log on disk too (redacted lines only), so a stream can be looked into afterwards. */
+const logFile = new LogFile();
+const log = consoleLogger('main', (line) => logFile.write(line));
 const here = import.meta.dirname;
 const rendererDir = join(here, '../renderer');
 
@@ -81,6 +84,10 @@ function focusApp(): void {
 app.setName('Onda');
 registerSchemes();
 void app.whenReady().then(() => {
+  log.info('Onda started', {
+    version: app.getVersion(),
+    log: logFile.open(join(app.getPath('userData'), 'logs')),
+  });
   handleAppScheme(rendererDir);
   installGuards(log, isOurPage);
   installDevCsp();

@@ -23,5 +23,9 @@ describe('stream health', () => {
     expect(isStruggling(Array<typeof ok>(8).fill(slow))).toBe(true);
     expect(isStruggling([...Array<typeof slow>(7).fill(slow), ok])).toBe(false);
     expect(isStruggling(Array<typeof ok>(8).fill(dropping))).toBe(true);
+    // One burst of late frames, at full speed: a hiccup, not a struggling computer.
+    expect(
+      isStruggling([...Array<typeof ok>(7).fill(ok), { speed: 1, sent: 60, dropped: 11 }]),
+    ).toBe(false);
   });
 });

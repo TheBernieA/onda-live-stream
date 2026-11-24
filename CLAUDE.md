@@ -307,7 +307,13 @@ with CORS (`onda-media` is `corsEnabled`, allowed for Onda's origins only).
 **CPU pipeline upload guard**: `delayMs` = sound clock − ffmpeg's time; `engine/uploadGuard.ts`
 restarts lower (×0.7, floor 35 %) after 6 s behind, at most every 30 s, after `anyReachable`;
 `adaptedKbps`/`advice: 'upload'` reach the status bar and a notice. A "stream health" line every
-10 s (paint cost, delay, late frames, audio). A recording started with the stream
+10 s (paint cost, delay, late frames, audio, `loopMaxMs`: main-process stalls). The log is also
+on disk: `logs/onda.log` in userData (`src/electron/logFile.ts`, redacted lines, 5 MB + one old
+file). **Health panel** (status bar): stream tiles with 2 minutes of history
+(`lib/streamHistory.ts`, sampled in `HealthMonitor` even while closed), ffmpeg's CPU/memory added
+to Onda's (`appMetrics` + `session.encoderPid`); `kbps` falls back to the recording's growth, else
+the target (`kbpsSource`), since ffmpeg reports N/A when tee'ing or writing MP4. `isStruggling`
+(every 2 s) → `advice: 'computer'`; one burst of late frames doesn't count. A recording started with the stream
 (`recordingWithStream`) ends with it. YouTube readings: `src/electron/youtube/` (shared
 `findLiveBroadcast` with the "Stream now" fallback, `broadcastStats`, `channelStreams`;
 `keyChannels.ts`: which connected channel a destination's key opens (each channel's own key

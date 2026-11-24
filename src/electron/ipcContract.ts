@@ -98,10 +98,12 @@ export type ConnectResult =
   { ok: true; account: ConnectedAccount } | { ok: false; reason: ConnectFailure };
 
 export interface AppMetrics {
-  /** Share of the whole computer's CPU used by Onda's processes, 0–100. */
+  /** Share of the whole computer's CPU used by Onda's processes (encoder included), 0–100. */
   cpu: number;
-  /** Memory in use by Onda's processes, in MB. */
+  /** Memory in use by Onda's processes (encoder included), in MB. */
   memoryMB: number;
+  /** The encoder's (ffmpeg's) part of those, while it runs. */
+  encoder: { cpu: number; memoryMB: number } | null;
 }
 
 export interface EncoderSupport {

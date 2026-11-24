@@ -19,22 +19,19 @@ import { BEHIND_MS } from '../../../engine/uploadGuard';
 import { cn } from '../lib/cn';
 import { outputSummary } from '../lib/outputSummary';
 import { HISTORY, useAppMetrics, type MetricsHistory } from '../lib/useAppMetrics';
+import {
+  connectionSummary,
+  sentKbps,
+  STREAM_HISTORY,
+  type StreamHistory,
+} from '../lib/streamHistory';
+import { useStreamHistory } from '../lib/useStreamHistory';
 import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 import { SectionLabel } from '../components/SectionLabel';
 import { Divider } from '../components/Divider';
 import { useSessionStore } from '../state/session';
-
-/** The stream's readings (StreamStatus in src/engine/types.ts); filled in once the session is connected. */
-const STREAM_READINGS: { icon: LucideIcon; label: string; unit: string }[] = [
-  { icon: Gauge, label: 'Bitrate', unit: 'kb/s' },
-  { icon: Activity, label: 'Frame rate', unit: 'fps' },
-  { icon: SkipForward, label: 'Dropped', unit: 'frames' },
-  { icon: Clock, label: 'Delay', unit: 's' },
-  { icon: Cpu, label: 'Encoder speed', unit: '×' },
-  { icon: Wifi, label: 'Connection', unit: '' },
-];
 
 const last = (list: number[]): number | undefined => list[list.length - 1];
 
@@ -80,6 +77,8 @@ export function StatusBar() {
 /** The always-visible readings; a click opens the Health panel. */
 function HealthMonitor({ metrics }: { metrics: MetricsHistory }) {
   const stream = useSessionStore((s) => s.status);
+  // Sampled all the time (not only while the panel is open), so it shows the last 2 minutes.
+  const history = useStreamHistory();
   const live = stream?.state === 'live' ? stream : null;
   const cpu = last(metrics.cpu);
   const mem = last(metrics.memoryMB);
@@ -156,34 +155,190 @@ function HealthMonitor({ metrics }: { metrics: MetricsHistory }) {
         </button>
       )}
     >
-      {() => <HealthPanel metrics={metrics} />}
+      {() => <HealthPanel metrics={metrics} history={history} />}
     </Popover>
   );
 }
 
-function HealthPanel({ metrics }: { metrics: MetricsHistory }) {
+const STATE_BADGE: Record<string, { label: string; tone: string }> = {
+  live: { label: 'LIVE', tone: 'border-live/40 text-live' },
+  rec: { label: 'REC', tone: 'border-live/40 text-live' },
+  reconnecting: { label: 'RECONNECTING', tone: 'border-warn/40 text-warn' },
+  starting: { label: 'STARTING', tone: 'border-warn/40 text-warn' },
+  off: { label: 'OFFLINE', tone: 'border-line text-ink-3' },
+};
+
+const ADVICE = {
+  upload:
+    'Your upload can’t carry this picture size even at the lowest bitrate. Choose Light in Settings › Output, or use a wired connection.',
+  computer:
+    'This computer can’t encode fast enough: frames reach the encoder late. Choose Light in Settings › Output, or close other busy apps.',
+} as const;
+
+function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: StreamHistory }) {
+  const status = useSessionStore((s) => s.status);
   const cpu = last(metrics.cpu);
   const mem = last(metrics.memoryMB);
+  const running = status !== null && status.state !== 'idle';
+  const live = status?.state === 'live' ? status : null;
+  const badge = !running
+    ? STATE_BADGE.off
+    : status.error === 'reconnecting'
+      ? STATE_BADGE.reconnecting
+      : status.state === 'starting'
+        ? STATE_BADGE.starting
+        : status.streaming
+          ? STATE_BADGE.live
+          : STATE_BADGE.rec;
+  const conn = connectionSummary(status);
+  const kbps = live && sentKbps(live) > 0 ? sentKbps(live) : undefined;
+  const targetOnly = live?.kbpsSource === 'target' && !live.adaptedKbps;
+  const target = Math.max(1000, ...history.kbps) * 1.15;
+
   return (
     <div className="p-4">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-[14px] font-semibold">Health</h2>
-        <span className="flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-[10.5px] font-semibold tracking-wider text-ink-3">
-          <span className="size-1.5 rounded-full bg-ink-3" /> OFFLINE
+        <span
+          className={cn(
+            'flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold tracking-wider',
+            badge?.tone,
+          )}
+        >
+          <span className={cn('size-1.5 rounded-full bg-current', running && 'animate-pulse')} />
+          {badge?.label}
         </span>
       </div>
-      <Group title="Stream" note="Live readings appear when you go live.">
+      {live?.advice && (
+        <p className="mb-3 rounded-lg bg-warn/10 px-3 py-2 text-[12px] text-warn">
+          {ADVICE[live.advice]}
+        </p>
+      )}
+      <Group
+        title={status?.streaming === false && running ? 'Recording' : 'Stream'}
+        note={
+          running
+            ? 'Every 2 seconds, for the last 2 minutes.'
+            : history.fps.length
+              ? 'The last stream’s final 2 minutes.'
+              : 'Live readings appear when you go live.'
+        }
+      >
         <div className="grid grid-cols-3 gap-2">
-          {STREAM_READINGS.map((r) => (
-            <Tile key={r.label} icon={r.icon} label={r.label} value="—" unit={r.unit}>
-              <Sparkline values={[]} slots={HISTORY} className="h-6 w-full" />
-            </Tile>
-          ))}
+          <Tile
+            icon={Gauge}
+            label="Bitrate"
+            value={kbps === undefined ? '—' : kbps.toLocaleString()}
+            unit={targetOnly ? 'kb/s target' : 'kb/s'}
+            warn={Boolean(live?.adaptedKbps)}
+            tip={
+              live?.adaptedKbps
+                ? 'Lowered so your upload keeps up; it climbs back when it can.'
+                : targetOnly
+                  ? 'The rate the stream is set to. ffmpeg doesn’t report what it sends to several outputs; Delay shows whether the upload keeps up.'
+                  : 'What the stream sends.'
+            }
+          >
+            <Sparkline
+              values={history.kbps}
+              slots={STREAM_HISTORY}
+              max={target}
+              className="h-6 w-full"
+            />
+          </Tile>
+          <Tile
+            icon={Activity}
+            label="Frame rate"
+            value={live ? String(Math.round(live.fps)) : '—'}
+            unit="fps"
+            tip="Frames the encoder turns out each second."
+          >
+            <Sparkline
+              values={history.fps}
+              slots={STREAM_HISTORY}
+              max={Math.max(30, ...history.fps) * 1.1}
+              className="h-6 w-full"
+            />
+          </Tile>
+          <Tile
+            icon={SkipForward}
+            label="Late frames"
+            value={live ? String(live.dropped) : '—'}
+            unit="in all"
+            warn={(last(history.late) ?? 0) > 2}
+            tip="Frames the encoder couldn’t take on time, sent as a repeat of the picture. A few now and then are fine; a steady stream means the computer or the upload can’t keep up."
+          >
+            <Sparkline
+              values={history.late}
+              slots={STREAM_HISTORY}
+              max={Math.max(4, ...history.late)}
+              className="h-6 w-full"
+            />
+          </Tile>
+          <Tile
+            icon={Clock}
+            label="Delay"
+            value={live?.delayMs != null ? (live.delayMs / 1000).toFixed(1) : '—'}
+            unit="s behind"
+            warn={(live?.delayMs ?? 0) > BEHIND_MS}
+            tip="How far behind live the stream leaves this computer. It grows when the upload can’t keep up."
+          >
+            <Sparkline
+              values={history.delay}
+              slots={STREAM_HISTORY}
+              max={Math.max(2, ...history.delay)}
+              className="h-6 w-full"
+            />
+          </Tile>
+          <Tile
+            icon={Cpu}
+            label="Encoder speed"
+            value={live ? live.speed.toFixed(2) : '—'}
+            unit="×"
+            warn={live !== null && live.speed > 0 && live.speed < 0.95}
+            tip="1.00× keeps up with real time; below 0.95× the computer is falling behind."
+          >
+            <Sparkline
+              values={history.speed}
+              slots={STREAM_HISTORY}
+              max={1.2}
+              className="h-6 w-full"
+            />
+          </Tile>
+          <Tile
+            icon={Wifi}
+            label="Connection"
+            value={conn.text}
+            unit=""
+            warn={conn.tone === 'warn' || conn.tone === 'bad'}
+            small
+          >
+            <ul className="flex h-6 flex-col justify-end text-[10.5px] text-ink-3">
+              {(status?.streaming ? status.destinations : []).slice(0, 2).map((d) => (
+                <li key={d.id} className="flex items-center gap-1.5 truncate">
+                  <span
+                    className={cn(
+                      'size-1.5 shrink-0 rounded-full',
+                      d.state === 'ok' ? 'bg-ok' : d.state === 'failed' ? 'bg-live' : 'bg-warn',
+                    )}
+                  />
+                  <span className="truncate">{d.name}</span>
+                </li>
+              ))}
+            </ul>
+          </Tile>
         </div>
       </Group>
       <Group title="This computer" note="Onda’s own use, every 2 seconds, for the last 2 minutes.">
         <div className="grid grid-cols-2 gap-2">
-          <Tile icon={Cpu} label="CPU" value={cpu === undefined ? '—' : cpu.toFixed(1)} unit="%">
+          <Tile
+            icon={Cpu}
+            label="CPU"
+            value={cpu === undefined ? '—' : cpu.toFixed(1)}
+            unit="%"
+            extra={metrics.encoder ? `encoder ${metrics.encoder.cpu.toFixed(1)}%` : undefined}
+            tip="Share of the whole computer, the encoder (ffmpeg) included."
+          >
             <Sparkline
               values={metrics.cpu}
               slots={HISTORY}
@@ -196,6 +351,8 @@ function HealthPanel({ metrics }: { metrics: MetricsHistory }) {
             label="Memory"
             value={mem === undefined ? '—' : mem.toLocaleString()}
             unit="MB"
+            extra={metrics.encoder ? `encoder ${metrics.encoder.memoryMB} MB` : undefined}
+            tip="Every Onda process, the encoder (ffmpeg) included."
           >
             <Sparkline
               values={metrics.memoryMB}
@@ -227,16 +384,26 @@ function Tile({
   label,
   value,
   unit,
+  warn = false,
+  tip,
+  extra,
+  small = false,
   children,
 }: {
   icon: LucideIcon;
   label: string;
   value: string;
   unit: string;
+  warn?: boolean;
+  tip?: string;
+  /** A note after the unit (e.g. the encoder's part). */
+  extra?: string | undefined;
+  /** A word rather than a number. */
+  small?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="surface-raised rounded-xl px-3 pt-2.5 pb-2">
+    <div className="surface-raised rounded-xl px-3 pt-2.5 pb-2" data-tip={tip}>
       <div className="flex items-center gap-1.5 text-[11px] text-ink-3">
         <Icon size={12} />
         {label}
@@ -244,13 +411,15 @@ function Tile({
       <div className="mt-0.5 flex items-baseline gap-1">
         <span
           className={cn(
-            'text-[18px] font-semibold tabular-nums',
-            value === '—' ? 'text-ink-3' : 'text-ink',
+            'truncate font-semibold tabular-nums',
+            small ? 'text-[14px] leading-[27px]' : 'text-[18px]',
+            value === '—' ? 'text-ink-3' : warn ? 'text-warn' : 'text-ink',
           )}
         >
           {value}
         </span>
         <span className="text-[11px] text-ink-3">{unit}</span>
+        {extra && <span className="ml-auto truncate text-[10.5px] text-ink-3">{extra}</span>}
       </div>
       <div className="mt-1">{children}</div>
     </div>

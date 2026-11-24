@@ -23,6 +23,12 @@ _Updated 2026-11-24._
   recording carries on); tested with a relay killed for 25 s.
 - [x] Stream outputs queued (`use_fifo`): network stalls no longer stutter the picture (measured).
 - [ ] Fallback ingest (YouTube RTMPS ↔ RTMP) and the stuck-first-start switch.
+- [x] Health panel live (stream tiles + history, encoder CPU/memory, "computer struggling"
+  advice); log file in userData/logs.
+- [ ] Late frames come in bursts (ffmpeg briefly not taking input; 7–29 in 3 min recording on
+  this Mac). A 6-frame input allowance halved them in one run; not conclusive, kept at 3.
+- [ ] CPU pipeline copies every 1080p paint (~250 MB/s of short-lived buffers; main swings
+  200–390 MB, no growth). The GPU pipeline removes it.
 - [ ] Find what made a real YouTube stream run 13 late frames/s (2026-11-24, Wi-Fi, 223 ms RTT):
   ask for the "stream health" lines from a real stream; not reproduced locally.
 - [ ] Adaptive bitrate (`BitrateController`): lower on delay, climb back.

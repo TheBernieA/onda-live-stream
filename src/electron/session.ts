@@ -1,7 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, statSync } from 'node:fs';
 import { cpus, totalmem } from 'node:os';
 import { join } from 'node:path';
+import { monitorEventLoopDelay, type IntervalHistogram } from 'node:perf_hooks';
 import { createInterface } from 'node:readline';
 import type { Writable } from 'node:stream';
 import { AudioClock } from '../engine/audioClock';
@@ -23,6 +24,7 @@ import {
   redactKeys,
 } from '../engine/ffmpegArgs';
 import { FramePump } from '../engine/framePump';
+import { isStruggling, type HealthSample } from '../engine/health';
 import { anyReachable, endpointOf, type Endpoint } from '../engine/reachability';
 import { UploadGuard } from '../engine/uploadGuard';
 import type { Logger } from '../engine/logger';
@@ -50,6 +52,8 @@ const RECONNECT_CHECK_MS = [1_000, 2_000, 3_000, 5_000];
  * next (each restart splits a recording and briefly interrupts any channel that's still fine).
  */
 const RECONNECT_TRY_MS = [5_000, 10_000, 20_000, 30_000];
+/** Health samples (speed, late frames) this often while live. */
+const HEALTH_SAMPLE_MS = 2000;
 /** One "stream health" line in the log this often while encoding. */
 const HEALTH_LOG_MS = 10_000;
 /** Wait at most this long for the stream window's first frame. */
@@ -110,6 +114,14 @@ export class Session {
   private part = 1;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
   private healthTimer: ReturnType<typeof setInterval> | null = null;
+  /** How late main's timers ran (a blocked main process holds frames back). */
+  private loopDelay: IntervalHistogram | null = null;
+  /** Every 2 s while encoding: is the computer keeping up? (isStruggling) */
+  private sampleTimer: ReturnType<typeof setInterval> | null = null;
+  private samples: HealthSample[] = [];
+  /** What the encoder was asked to send (video + sound, kb/s), and the recording's real rate. */
+  private targetKbps = 0;
+  private fileKbps = 0;
   /** The stream window's paints since the last health line. */
   private paints = 0;
   private lastPost = 0;
@@ -144,6 +156,11 @@ export class Session {
   }> | null = null;
 
   constructor(private readonly d: SessionDeps) {}
+
+  /** ffmpeg's process id while encoding (for its CPU and memory in the Health panel). */
+  get encoderPid(): number | null {
+    return this.child?.pid ?? null;
+  }
 
   get current(): StreamStatus {
     return this.status;
@@ -315,6 +332,8 @@ export class Session {
       streams,
       record,
     });
+    this.targetKbps = videoKbps + profile.audioKbps;
+    this.fileKbps = 0;
     this.d.log.info('starting encoder', {
       width,
       height,
@@ -398,7 +417,9 @@ export class Session {
         {
           delayMs,
           fps: p.fps,
-          kbps: p.kbps,
+          // ffmpeg says "N/A" when tee'ing or writing MP4: the recording's growth, else the target.
+          kbps: p.kbps || this.fileKbps || (this.want.stream ? this.targetKbps : 0),
+          kbpsSource: p.kbps || this.fileKbps ? 'measured' : 'target',
           speed: p.speed,
           dropped: Math.max(0, (this.pump?.dropped ?? 0) - this.droppedAtLive),
           ...(live
@@ -530,6 +551,10 @@ export class Session {
     if (this.healthTimer) clearInterval(this.healthTimer);
     this.paints = 0;
     this.d.program.onPaint(() => this.paints++);
+    this.loopDelay?.disable();
+    this.loopDelay = monitorEventLoopDelay({ resolution: 10 });
+    this.loopDelay.enable();
+    this.startSampling();
     this.healthTimer = setInterval(() => {
       const pump = this.pump;
       if (!pump) return;
@@ -544,15 +569,67 @@ export class Session {
         framesBehind: pump.behind,
         lateFrames: pump.dropped,
         targetFps: fps,
+        loopMaxMs: Math.round((this.loopDelay?.max ?? 0) / 1e6),
+        loopP99Ms: Math.round((this.loopDelay?.percentile(99) ?? 0) / 1e6),
         ...this.audio?.report(),
       });
+      this.loopDelay?.reset();
       this.paints = 0;
     }, HEALTH_LOG_MS);
+  }
+
+  /**
+   * Every 2 s: the encoder's speed and the frames it couldn't take. Struggling for 15 s (and
+   * not because of the upload, which the bitrate guard handles) → advise a lighter mode.
+   */
+  private startSampling(): void {
+    if (this.sampleTimer) clearInterval(this.sampleTimer);
+    this.samples = [];
+    let sent = this.pump?.framesSent ?? 0;
+    let dropped = this.pump?.dropped ?? 0;
+    let fileBytes = 0;
+    this.sampleTimer = setInterval(() => {
+      // The recording's growth is its real bitrate (only when it's the only output: a stream's
+      // own rate can differ, and it isn't measurable here).
+      const path = this.status.recordingPath;
+      if (path && !this.want.stream) {
+        try {
+          const size = statSync(path).size;
+          if (fileBytes > 0 && size >= fileBytes)
+            this.fileKbps = Math.round(((size - fileBytes) * 8) / HEALTH_SAMPLE_MS);
+          fileBytes = size;
+        } catch {
+          // not written yet
+        }
+      } else this.fileKbps = 0;
+      const pump = this.pump;
+      if (!pump || this.status.state !== 'live') return;
+      this.samples.push({
+        speed: this.status.speed,
+        sent: pump.framesSent - sent,
+        dropped: pump.dropped - dropped,
+      });
+      if (this.samples.length > 30) this.samples.shift();
+      sent = pump.framesSent;
+      dropped = pump.dropped;
+      const uploadBound = this.status.adaptedKbps !== null || (this.status.delayMs ?? 0) > 1500;
+      if (!uploadBound && !this.status.advice && isStruggling(this.samples)) {
+        this.d.log.warn('computer struggling to encode', {
+          speed: this.status.speed,
+          lateFrames: pump.dropped,
+        });
+        this.set({ advice: 'computer' }, true);
+      }
+    }, HEALTH_SAMPLE_MS);
   }
 
   private stopHealthLog(): void {
     if (this.healthTimer) clearInterval(this.healthTimer);
     this.healthTimer = null;
+    this.loopDelay?.disable();
+    this.loopDelay = null;
+    if (this.sampleTimer) clearInterval(this.sampleTimer);
+    this.sampleTimer = null;
     this.d.program.onPaint(null);
   }
 
