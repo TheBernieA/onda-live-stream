@@ -4,6 +4,7 @@ import { configureFfmpeg } from '../engine/ffmpeg';
 import { consoleLogger } from '../engine/logger';
 import { Accounts } from './accounts/accounts';
 import { GOOGLE } from './accounts/google';
+import { KeyChannels } from './youtube/keyChannels';
 import { openLoopback } from './accounts/loopback';
 import { ChatHub } from './chat/chatHub';
 import { LiveInfoService } from './liveInfo/liveInfo';
@@ -104,7 +105,26 @@ void app.whenReady().then(() => {
       clientSecret: import.meta.env.MAIN_VITE_GOOGLE_CLIENT_SECRET,
     },
   });
+  const keyChannels = new KeyChannels({
+    channels: () => accounts.channels('youtube'),
+    accessToken: (id) => accounts.accessToken('youtube', id),
+    dropToken: (id) => accounts.dropAccess('youtube', id),
+    getKey: (id) => secrets.get(streamKeyName(id)),
+    saveKey: (id, key) => secrets.set(streamKeyName(id), key),
+    fetch: (input, init) => fetch(input, init),
+    log: log.child('key-channels'),
+  });
+  accounts.onChange(() => keyChannels.invalidate());
+  /** The connected channel the first of these destinations' keys opens. */
+  const channelOfFirst = async (ids: string[]): Promise<string | null> => {
+    for (const id of ids) {
+      const found = await keyChannels.ofDestination(id).catch(() => null);
+      if (found?.state === 'channel') return found.id;
+    }
+    return null;
+  };
   const chat = new ChatHub({
+    channelFor: (_platform, ids) => channelOfFirst(ids),
     accounts,
     fetch: (input, init) => fetch(input, init),
     post: (e: ChatEvent) => postToPages(Channels.chatEvent, e),
@@ -119,14 +139,15 @@ void app.whenReady().then(() => {
     log: log.child('program'),
   });
   const liveStats = new LiveStatsService({
-    accessToken: () => accounts.accessToken('youtube'),
-    dropToken: () => accounts.dropAccess('youtube'),
+    channels: () =>
+      Promise.all(
+        (session?.streamingTo('youtube') ?? []).map((id) =>
+          keyChannels.ofDestination(id).catch(() => ({ state: 'unknown' as const })),
+        ),
+      ),
+    accessToken: (id) => accounts.accessToken('youtube', id),
+    dropToken: (id) => accounts.dropAccess('youtube', id),
     fetch: (input, init) => fetch(input, init),
-    keys: async () => {
-      const ids = session?.streamingTo('youtube') ?? [];
-      const keys = await Promise.all(ids.map((id) => secrets.get(streamKeyName(id))));
-      return keys.filter((k): k is string => Boolean(k));
-    },
     post: (s) => postToPages(Channels.liveStats, s),
     log: log.child('live-stats'),
   });
@@ -143,7 +164,11 @@ void app.whenReady().then(() => {
     log: log.child('session'),
   });
   const liveInfo = new LiveInfoService({
-    accessToken: (p) => accounts.accessToken(p),
+    channels: (ids) =>
+      Promise.all(
+        ids.map((id) => keyChannels.ofDestination(id).catch(() => ({ state: 'unknown' as const }))),
+      ),
+    accessToken: (id) => accounts.accessToken('youtube', id),
     fetch: (input, init) => fetch(input, init),
     thumbnail: async (id) => {
       const found = await media.resolve(id);
@@ -157,6 +182,7 @@ void app.whenReady().then(() => {
     secrets,
     accounts,
     chat,
+    keyChannels,
     session,
     liveInfo,
     log: log.child('ipc'),

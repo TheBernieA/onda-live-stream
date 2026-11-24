@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Captions, Check, ImagePlus, LogIn, TriangleAlert, Upload, X } from 'lucide-react';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
@@ -8,7 +8,7 @@ import { Switch } from '../components/Switch';
 import { mediaUrl, type LiveInfoResult } from '../contract';
 import { cn } from '../lib/cn';
 import { PLATFORMS, tightestLimit, titleFits, titleLength } from '../platforms/platforms';
-import { useAccountsStore } from '../state/accounts';
+import { useStreamKeysStore } from '../state/streamKeys';
 import { useLiveInfoStore } from '../state/liveInfo';
 import { useMediaItems, useMediaStore } from '../state/media';
 import { useSessionStore } from '../state/session';
@@ -151,12 +151,7 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
         ) : (
           <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
             {enabled.map((d) => (
-              <ChannelRow
-                key={d.id}
-                d={d}
-                result={results?.find((r) => r.platform === PLATFORMS[d.platform].info.signIn)}
-                onConnect={onClose}
-              />
+              <ChannelRow key={d.id} d={d} results={results} onConnect={onClose} />
             ))}
           </ul>
         )}
@@ -286,16 +281,20 @@ function Thumbnail() {
 /** One channel: what it takes, whether Onda can set it there, its switch, and the last result. */
 function ChannelRow({
   d,
-  result,
+  results,
   onConnect,
 }: {
   d: Destination;
-  result: LiveInfoResult | undefined;
+  results: LiveInfoResult[] | null;
   onConnect: () => void;
 }) {
   const update = useStudioStore((s) => s.updateDestination);
   const openDestination = useUiStore((s) => s.openDestinationDialog);
-  const accounts = useAccountsStore((s) => s.accounts);
+  const keyChannel = useStreamKeysStore((s) => s.channels[d.id]);
+  const identify = useStreamKeysStore((s) => s.identify);
+  useEffect(() => {
+    void identify([d.id]);
+  }, [d.id, identify]);
   const info = PLATFORMS[d.platform];
   const parts = [
     info.hasTitle && 'Title',
@@ -303,7 +302,12 @@ function ChannelRow({
     info.info.thumbnail && 'Thumbnail',
   ].filter(Boolean);
   const signIn = info.info.signIn;
-  const connected = signIn === 'youtube' && Boolean(accounts.youtube);
+  const channel = keyChannel?.state === 'channel' ? keyChannel : null;
+  const connected = signIn === 'youtube' && channel !== null;
+  // This destination's channel's outcome (one without a channel: nothing could be applied).
+  const result =
+    results?.find((r) => channel && r.channelId === channel.id) ??
+    results?.find((r) => r.platform === signIn && r.channelId === undefined);
 
   const status = !info.hasTitle ? (
     <span className="text-ink-3">Custom servers have no stream info</span>
@@ -316,14 +320,17 @@ function ChannelRow({
       }}
       className="flex items-center gap-1 text-accent hover:underline"
     >
-      <LogIn size={12} /> Connect YouTube to apply
+      <LogIn size={12} />
+      {keyChannel?.state === 'other'
+        ? 'The key’s channel isn’t connected: connect it to apply'
+        : 'Connect YouTube to apply'}
     </button>
   ) : signIn !== 'youtube' ? (
     <span className="text-ink-3">{info.name} sign-in is coming: set it there for now</span>
   ) : result ? (
     <ResultLine result={result} />
   ) : (
-    <span className="text-ink-3">Ready: {accounts.youtube?.name}</span>
+    <span className="text-ink-3">Ready: {channel?.name}</span>
   );
 
   return (

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { ChatSendResult } from '../contract';
 import { applyChatEvent, EMPTY_FEED, type ChatFeed } from '../chat/chatFeed';
+import { useStudioStore } from './studio';
 
 interface ChatState extends ChatFeed {
   /**
@@ -12,6 +13,14 @@ interface ChatState extends ChatFeed {
 }
 
 let followers = 0;
+
+/** The turned-on destinations whose stream keys pick the channel to follow (main matches them). */
+const keyed = (): string[] =>
+  useStudioStore
+    .getState()
+    .destinations.filter((d) => d.enabled && d.platform === 'youtube')
+    .map((d) => d.id);
+let stopWatchingDestinations: (() => void) | null = null;
 // A new page (first load or a reload) isn't following yet: tell main, which may still be
 // following for the page that was here before.
 void window.onda.chat.watch(false);
@@ -24,7 +33,16 @@ export const useChatStore = create<ChatState>()((set) => ({
       unsubscribe = window.onda.chat.onEvent((e) =>
         set((s) => applyChatEvent({ messages: s.messages, status: s.status }, e)),
       );
-      void window.onda.chat.watch(true);
+      void window.onda.chat.watch(true, keyed());
+      // A destination turned on or off, or a new key: follow that channel's chat instead.
+      let last = keyed().join();
+      stopWatchingDestinations = useStudioStore.subscribe((st, prev) => {
+        if (st.destinations === prev.destinations) return;
+        const now = keyed().join();
+        if (now === last) return;
+        last = now;
+        void window.onda.chat.watch(true, keyed());
+      });
     }
     let stopped = false;
     return () => {
@@ -32,6 +50,8 @@ export const useChatStore = create<ChatState>()((set) => ({
       stopped = true;
       if (--followers > 0) return;
       void window.onda.chat.watch(false);
+      stopWatchingDestinations?.();
+      stopWatchingDestinations = null;
       unsubscribe?.();
       unsubscribe = null;
       set({ status: {} });

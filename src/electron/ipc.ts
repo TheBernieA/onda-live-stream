@@ -8,6 +8,7 @@ import { STREAM_ENCODERS, type StreamEncoderId } from '../engine/types';
 import type { Accounts } from './accounts/accounts';
 import type { ChatHub } from './chat/chatHub';
 import type { LiveInfoService } from './liveInfo/liveInfo';
+import type { KeyChannels } from './youtube/keyChannels';
 import type { Session } from './session';
 import { SessionRequestSchema, SessionStopSchema } from './sessionPlan';
 import {
@@ -16,6 +17,7 @@ import {
   Channels,
   type AppMetrics,
   type EncoderSupport,
+  type KeyChannel,
 } from './ipcContract';
 import type { MediaLibrary } from './media/mediaLibrary';
 import { MAX_IMPORT } from './media/mediaLibrary';
@@ -26,6 +28,7 @@ const DestinationId = z.string().min(1).max(64);
 const SaveKey = z.object({ id: DestinationId, key: z.string().min(1).max(2000) });
 const Ids = z.array(DestinationId).max(16);
 const Platform = z.enum(ACCOUNT_PLATFORMS);
+const ChannelId = z.string().min(1).max(128);
 
 /** Stream keys are saved under this name in the secret store. */
 export const streamKeyName = (destinationId: string): string => `stream-key:${destinationId}`;
@@ -56,6 +59,7 @@ interface IpcDeps {
   media: MediaLibrary;
   accounts: Accounts;
   chat: ChatHub;
+  keyChannels: KeyChannels;
   session: Session;
   liveInfo: LiveInfoService;
   log: Logger;
@@ -76,6 +80,7 @@ export function registerIpc({
   media,
   accounts,
   chat,
+  keyChannels,
   session,
   liveInfo,
   log,
@@ -119,6 +124,27 @@ export function registerIpc({
     return Object.fromEntries(ids.map((id) => [id, names.has(streamKeyName(id))]));
   });
 
+  // Whose channel each key opens; a connected channel's keys by name, and using one. Keys are
+  // compared and saved here: the page sees channel names and key titles only.
+  handle(Channels.streamKeyChannels, Ids, async (ids) => {
+    const out: Record<string, KeyChannel> = {};
+    for (const id of ids)
+      out[id] = await keyChannels.ofDestination(id).catch(() => ({ state: 'unknown' as const }));
+    return out;
+  });
+  handle(Channels.channelStreamKeys, ChannelId, (channelId) => keyChannels.streamKeys(channelId));
+  handle(
+    Channels.useChannelStreamKey,
+    z.object({ id: DestinationId, channelId: ChannelId, streamId: z.string().min(1).max(128) }),
+    ({ id, channelId, streamId }) =>
+      keyChannels.useStreamKey(id, channelId, streamId).catch((err: unknown) => {
+        log.warn('channel key not used', {
+          reason: err instanceof Error ? err.message : 'unknown',
+        });
+        return false;
+      }),
+  );
+
   handle(Channels.mediaList, z.undefined(), () => media.list());
   handle(Channels.mediaPick, z.undefined(), async () => {
     const win = BrowserWindow.getFocusedWindow();
@@ -151,13 +177,17 @@ export function registerIpc({
     return Promise.resolve(true);
   });
   handle(Channels.accountStatus, z.undefined(), () => accounts.status());
-  handle(Channels.accountDisconnect, Platform, async (p) => {
-    await accounts.disconnect(p);
-    return true;
-  });
+  handle(
+    Channels.accountDisconnect,
+    z.object({ platform: Platform, id: ChannelId }),
+    async ({ platform, id }) => {
+      await accounts.disconnect(platform, id);
+      return true;
+    },
+  );
 
-  handle(Channels.chatWatch, z.boolean(), async (on) => {
-    await chat.watch(on);
+  handle(Channels.chatWatch, z.object({ on: z.boolean(), destinations: Ids }), async (w) => {
+    await chat.watch(w.on, w.destinations);
     return true;
   });
   handle(Channels.chatSend, z.string().trim().min(1).max(CHAT_MAX_LENGTH), (text) =>
@@ -183,9 +213,11 @@ export function registerIpc({
         description: z.string().max(5000),
         thumbnailId: z.string().max(64).nullable(),
       }),
+      destinations: Ids,
       waitForBroadcast: z.boolean(),
     }),
-    ({ info, waitForBroadcast }) => liveInfo.apply(info, { waitForBroadcast }),
+    ({ info, destinations, waitForBroadcast }) =>
+      liveInfo.apply(info, { destinations, waitForBroadcast }),
   );
 
   handle(Channels.forgetStreamKey, DestinationId, async (id) => {

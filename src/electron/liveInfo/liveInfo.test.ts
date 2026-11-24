@@ -64,7 +64,13 @@ function service(yt: ReturnType<typeof youtube>, connected = true) {
   return {
     waits,
     svc: new LiveInfoService({
-      accessToken: () => Promise.resolve(connected ? 'at' : null),
+      channels: () =>
+        Promise.resolve([
+          connected
+            ? { state: 'channel', platform: 'youtube', id: 'UC1', name: 'Ch' }
+            : { state: 'other' },
+        ] as const),
+      accessToken: () => Promise.resolve('at'),
       fetch: yt.fetchFn,
       thumbnail: () => Promise.resolve({ bytes: Buffer.from([1, 2, 3]), mime: 'image/jpeg' }),
       log: quiet,
@@ -77,11 +83,13 @@ function service(yt: ReturnType<typeof youtube>, connected = true) {
 }
 
 const info = { title: 'My show <live>', description: 'About it', thumbnailId: 'img' };
+/** The destinations taking the info. */
+const D = { destinations: ['yt-1'] };
 
 describe('LiveInfoService (YouTube)', () => {
   it('updates the live broadcast’s title, description and thumbnail, keeping its category', async () => {
     const yt = youtube({ active: ['live1'] });
-    const [r] = await service(yt).svc.apply(info);
+    const [r] = await service(yt).svc.apply(info, D);
     expect(r).toMatchObject({ platform: 'youtube', state: 'applied' });
     expect(r?.applied).toEqual(['title', 'description', 'thumbnail']);
     const put = yt.sent.find((s) => s.method === 'PUT')?.body as {
@@ -105,26 +113,26 @@ describe('LiveInfoService (YouTube)', () => {
         { id: 'sooner', at: '2026-11-25T10:00:00Z' },
       ],
     });
-    await service(yt).svc.apply(info);
+    await service(yt).svc.apply(info, D);
     expect((yt.sent.find((s) => s.method === 'PUT')?.body as { id: string }).id).toBe('sooner');
   });
 
   it('just went live: waits for YouTube to open the broadcast', async () => {
     const yt = youtube({ active: ['live1'], appearsAfter: 2 });
     const t = service(yt);
-    const [r] = await t.svc.apply(info, { waitForBroadcast: true });
+    const [r] = await t.svc.apply(info, { ...D, waitForBroadcast: true });
     expect(r?.state).toBe('applied');
     expect(t.waits.length).toBe(2);
   });
 
   it('says so when there is nothing to update, or no account', async () => {
-    expect((await service(youtube({})).svc.apply(info))[0]?.state).toBe('noBroadcast');
-    expect((await service(youtube({}), false).svc.apply(info))[0]?.state).toBe('notConnected');
+    expect((await service(youtube({})).svc.apply(info, D))[0]?.state).toBe('noBroadcast');
+    expect((await service(youtube({}), false).svc.apply(info, D))[0]?.state).toBe('notConnected');
   });
 
   it('an empty title keeps the broadcast’s own', async () => {
     const yt = youtube({ active: ['live1'] });
-    const [r] = await service(yt).svc.apply({ ...info, title: '  ', thumbnailId: null });
+    const [r] = await service(yt).svc.apply({ ...info, title: '  ', thumbnailId: null }, D);
     const put = yt.sent.find((s) => s.method === 'PUT')?.body as { snippet: { title: string } };
     expect(put.snippet.title).toBe('Old');
     expect(r?.applied).toEqual(['description']);
@@ -132,7 +140,7 @@ describe('LiveInfoService (YouTube)', () => {
 
   it('a refused thumbnail (unverified channel) still applies the rest', async () => {
     const yt = youtube({ active: ['live1'], thumbnail: () => err(403, 'forbidden') });
-    const [r] = await service(yt).svc.apply(info);
+    const [r] = await service(yt).svc.apply(info, D);
     expect(r?.state).toBe('partly');
     expect(r?.applied).toEqual(['title', 'description']);
     expect(r?.reason).toMatch(/verified/);

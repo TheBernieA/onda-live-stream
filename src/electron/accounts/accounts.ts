@@ -40,20 +40,25 @@ export interface AccountsDeps {
   now?: () => number;
 }
 
-/** A connected account as saved (encrypted, in the secret store). */
+/** A connected channel as saved (encrypted, in the secret store). */
 const SavedSchema = z.object({ refreshToken: z.string().min(1), id: z.string(), name: z.string() });
 type Saved = z.infer<typeof SavedSchema>;
+/** Every connected channel of a platform; one Google account can hold several (Brand Accounts). */
+const SavedListSchema = z.array(SavedSchema);
 
 export const accountSecretName = (p: AccountPlatform): string => `account:${p}`;
 
 /**
- * Platform accounts: connect (sign in in the browser), see who is connected, disconnect. Tokens
- * stay here, in main: the page only ever learns a channel's name.
+ * Platform accounts: connect (sign in in the browser), see who is connected, disconnect. Each
+ * sign-in connects one channel (Google asks which, Brand Accounts included); several can be
+ * connected. Tokens stay here, in main: the page only learns a channel's id and name.
  */
 export class Accounts {
   private pending: Loopback | null = null;
   /** Access tokens in memory only (they last about an hour); refreshed from the saved token. */
-  private access = new Map<AccountPlatform, { token: string; until: number }>();
+  private access = new Map<string, { token: string; until: number }>();
+  /** Saving is read-modify-write of one secret: one change at a time. */
+  private writing: Promise<unknown> = Promise.resolve();
   private listeners = new Set<() => void>();
 
   constructor(private readonly d: AccountsDeps) {}
@@ -115,10 +120,11 @@ export class Accounts {
       if (!channel) return await fail('noChannel');
 
       const saved: Saved = { refreshToken: tokens.refresh_token, ...channel };
-      await this.d.secrets.set(accountSecretName(platform), JSON.stringify(saved));
-      this.remember(platform, tokens.access_token, tokens.expires_in);
+      // The same channel connected again replaces its old sign-in (which Google then retires).
+      await this.edit(platform, (list) => [...list.filter((a) => a.id !== channel.id), saved]);
+      this.remember(platform, channel.id, tokens.access_token, tokens.expires_in);
       this.changed();
-      return { ok: true, account: { name: channel.name } };
+      return { ok: true, account: channel };
     } catch (err) {
       // Messages carry status codes and Google's error names, never a token.
       this.d.log.warn('sign-in failed', {
@@ -136,13 +142,18 @@ export class Accounts {
   }
 
   async status(): Promise<AccountStatus> {
-    return { youtube: await this.account('youtube') };
+    return { youtube: await this.channels('youtube') };
   }
 
-  async disconnect(platform: AccountPlatform): Promise<void> {
-    const saved = await this.saved(platform);
+  /** The platform's connected channels, oldest first. */
+  async channels(platform: AccountPlatform): Promise<ConnectedAccount[]> {
+    return (await this.saved(platform)).map(({ id, name }) => ({ id, name }));
+  }
+
+  async disconnect(platform: AccountPlatform, channelId: string): Promise<void> {
+    const saved = (await this.saved(platform)).find((a) => a.id === channelId);
     if (saved) await revoke(this.d.fetch, saved.refreshToken);
-    await this.forget(platform);
+    await this.forget(platform, channelId);
   }
 
   /** Called when an account is connected, disconnected or dropped by the platform. */
@@ -152,46 +163,57 @@ export class Accounts {
   }
 
   /**
-   * An access token for the platform's API (main only; never sent to a page), or null when no
-   * account is connected. An account the platform no longer accepts is forgotten.
+   * An access token for one channel's API calls (main only; never sent to a page), or null when
+   * that channel isn't connected. No channel named: the first connected. A channel the platform
+   * no longer accepts is forgotten.
    */
-  async accessToken(platform: AccountPlatform): Promise<string | null> {
+  async accessToken(platform: AccountPlatform, channelId?: string): Promise<string | null> {
+    const list = await this.saved(platform);
+    const saved = channelId === undefined ? list[0] : list.find((a) => a.id === channelId);
+    if (!saved) return null;
     const now = (this.d.now ?? Date.now)();
-    const cached = this.access.get(platform);
+    const cached = this.access.get(accessKey(platform, saved.id));
     if (cached && cached.until > now) return cached.token;
-    const saved = await this.saved(platform);
     const { clientId, clientSecret } = this.d.google;
-    if (!saved || !clientSecret) return null;
+    if (!clientSecret) return null;
     try {
       const t = await refreshAccess(this.d.fetch, {
         clientId,
         clientSecret,
         refreshToken: saved.refreshToken,
       });
-      this.remember(platform, t.access_token, t.expires_in);
+      this.remember(platform, saved.id, t.access_token, t.expires_in);
       return t.access_token;
     } catch (err) {
       if (!(err instanceof RevokedError)) throw err;
       this.d.log.warn('account no longer accepted; disconnected', { platform });
-      await this.forget(platform);
+      await this.forget(platform, saved.id);
       return null;
     }
   }
 
   /** The API said the token isn't good (401): the next call refreshes it. */
-  dropAccess(platform: AccountPlatform): void {
-    this.access.delete(platform);
+  dropAccess(platform: AccountPlatform, channelId?: string): void {
+    if (channelId !== undefined) this.access.delete(accessKey(platform, channelId));
+    else
+      for (const k of [...this.access.keys()])
+        if (k.startsWith(`${platform}:`)) this.access.delete(k);
   }
 
-  private remember(platform: AccountPlatform, token: string, expiresIn = 3600): void {
+  private remember(
+    platform: AccountPlatform,
+    channelId: string,
+    token: string,
+    expiresIn = 3600,
+  ): void {
     // A minute early, so a call never starts with a token about to run out.
     const until = (this.d.now ?? Date.now)() + Math.max(0, expiresIn - 60) * 1000;
-    this.access.set(platform, { token, until });
+    this.access.set(accessKey(platform, channelId), { token, until });
   }
 
-  private async forget(platform: AccountPlatform): Promise<void> {
-    this.access.delete(platform);
-    await this.d.secrets.delete(accountSecretName(platform));
+  private async forget(platform: AccountPlatform, channelId: string): Promise<void> {
+    this.access.delete(accessKey(platform, channelId));
+    await this.edit(platform, (list) => list.filter((a) => a.id !== channelId));
     this.changed();
   }
 
@@ -199,18 +221,35 @@ export class Accounts {
     for (const fn of this.listeners) fn();
   }
 
-  private async account(platform: AccountPlatform): Promise<ConnectedAccount | null> {
-    const saved = await this.saved(platform);
-    return saved ? { name: saved.name } : null;
+  /** Change the saved list (one change at a time; an empty list deletes the secret). */
+  private edit(platform: AccountPlatform, fn: (list: Saved[]) => Saved[]): Promise<void> {
+    const run = this.writing
+      .catch(() => undefined)
+      .then(async () => {
+        const next = fn(await this.saved(platform));
+        if (next.length)
+          await this.d.secrets.set(accountSecretName(platform), JSON.stringify(next));
+        else await this.d.secrets.delete(accountSecretName(platform));
+      });
+    this.writing = run;
+    return run;
   }
 
-  private async saved(platform: AccountPlatform): Promise<Saved | null> {
+  /** The saved channels; one saved before several were possible reads as a list of one. */
+  private async saved(platform: AccountPlatform): Promise<Saved[]> {
     const raw = await this.d.secrets.get(accountSecretName(platform));
-    if (!raw) return null;
+    if (!raw) return [];
     try {
-      return SavedSchema.parse(JSON.parse(raw));
+      const value = JSON.parse(raw) as unknown;
+      const list = SavedListSchema.safeParse(value);
+      if (list.success) return list.data;
+      const one = SavedSchema.safeParse(value);
+      return one.success ? [one.data] : [];
     } catch {
-      return null;
+      return [];
     }
   }
 }
+
+const accessKey = (platform: AccountPlatform, channelId: string): string =>
+  `${platform}:${channelId}`;

@@ -86,17 +86,46 @@ describe('Accounts.connect (YouTube)', () => {
     const t = setup({ kind: 'code', code: 'c' });
     expect(await t.accounts.connect('youtube')).toEqual({
       ok: true,
-      account: { name: 'My Channel' },
+      account: { id: 'UC1', name: 'My Channel' },
     });
     const url = new URL(t.opened[0] ?? '');
     expect(url.origin + url.pathname).toBe(GOOGLE.authorize);
     expect(url.searchParams.get('redirect_uri')).toBe('http://127.0.0.1:5000/callback');
-    expect(JSON.parse(t.secrets.all.get(accountSecretName('youtube')) ?? '')).toEqual({
-      refreshToken: 'rt',
-      id: 'UC1',
-      name: 'My Channel',
+    expect(JSON.parse(t.secrets.all.get(accountSecretName('youtube')) ?? '')).toEqual([
+      { refreshToken: 'rt', id: 'UC1', name: 'My Channel' },
+    ]);
+    expect(await t.accounts.status()).toEqual({ youtube: [{ id: 'UC1', name: 'My Channel' }] });
+  });
+
+  it('keeps several channels; the same channel again replaces its sign-in', async () => {
+    let channel = { id: 'UC1', snippet: { title: 'Personal' } };
+    const google = fakeGoogle();
+    const base = google.fetchFn;
+    google.fetchFn = ((url: string, init?: RequestInit) =>
+      url.startsWith('https://www.googleapis.com/youtube/v3/channels')
+        ? Promise.resolve(json({ items: [channel] }))
+        : base(url, init)) as typeof fetch;
+    const t = setup({ kind: 'code', code: 'c' }, google);
+    await t.accounts.connect('youtube');
+    channel = { id: 'UC2', snippet: { title: 'Brand' } };
+    await t.accounts.connect('youtube');
+    channel = { id: 'UC1', snippet: { title: 'Personal (renamed)' } };
+    await t.accounts.connect('youtube');
+    expect(await t.accounts.status()).toEqual({
+      youtube: [
+        { id: 'UC2', name: 'Brand' },
+        { id: 'UC1', name: 'Personal (renamed)' },
+      ],
     });
-    expect(await t.accounts.status()).toEqual({ youtube: { name: 'My Channel' } });
+  });
+
+  it('reads a channel saved before several were possible', async () => {
+    const t = setup({ kind: 'code', code: 'c' });
+    t.secrets.all.set(
+      accountSecretName('youtube'),
+      JSON.stringify({ refreshToken: 'rt', id: 'UC9', name: 'Old' }),
+    );
+    expect(await t.accounts.status()).toEqual({ youtube: [{ id: 'UC9', name: 'Old' }] });
   });
 
   it('reports a refusal or a cancel without calling Google', async () => {
@@ -144,9 +173,10 @@ describe('Accounts.disconnect', () => {
   it('revokes with Google and forgets the token', async () => {
     const t = setup({ kind: 'code', code: 'c' });
     await t.accounts.connect('youtube');
-    await t.accounts.disconnect('youtube');
+    await t.accounts.disconnect('youtube', 'UC1');
     expect(t.calls.at(-1)).toBe(GOOGLE.revoke);
-    expect(await t.accounts.status()).toEqual({ youtube: null });
+    expect(await t.accounts.status()).toEqual({ youtube: [] });
+    expect(t.secrets.all.size).toBe(0);
   });
 });
 

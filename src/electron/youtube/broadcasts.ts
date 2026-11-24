@@ -116,24 +116,40 @@ const StreamsSchema = z.object({
   items: z
     .array(
       z.object({
+        id: z.string(),
+        snippet: z.object({ title: z.string().optional() }).optional(),
         cdn: z
           .object({ ingestionInfo: z.object({ streamName: z.string().optional() }).optional() })
           .optional(),
+        contentDetails: z.object({ isReusable: z.boolean().optional() }).optional(),
       }),
     )
     .optional(),
 });
 
+/** One of a channel's stream keys ("streams" in the API; the stream name is the key). */
+export interface ChannelStream {
+  id: string;
+  title: string;
+  key: string;
+}
+
 /**
- * Does this stream key belong to the connected channel? (Its stream names are its keys.) A key
- * from another channel (often a Brand Account) streams fine, but chat, viewers and stream info
- * then look at the wrong channel. Compared in main; the key never leaves it.
+ * The connected channel's reusable stream keys (main only: they're keys). One-off keys tied to
+ * a single scheduled event are left out: they stop working after it.
  */
-export async function keyOnChannel(get: YouTubeGet, key: string): Promise<boolean> {
-  const streams =
-    StreamsSchema.parse(await get(`${YOUTUBE_API}/liveStreams?part=cdn&mine=true&maxResults=50`))
-      .items ?? [];
-  return streams.some((s) => s.cdn?.ingestionInfo?.streamName === key.trim());
+export async function channelStreams(get: YouTubeGet): Promise<ChannelStream[]> {
+  const items =
+    StreamsSchema.parse(
+      await get(
+        `${YOUTUBE_API}/liveStreams?part=id,snippet,cdn,contentDetails&mine=true&maxResults=50`,
+      ),
+    ).items ?? [];
+  return items.flatMap((s) => {
+    const key = s.cdn?.ingestionInfo?.streamName;
+    if (!key || s.contentDetails?.isReusable === false) return [];
+    return [{ id: s.id, title: s.snippet?.title?.trim() || 'Stream key', key }];
+  });
 }
 
 /** A refused YouTube call: its HTTP status and Google's reason ("quotaExceeded", …). */

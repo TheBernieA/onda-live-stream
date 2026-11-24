@@ -220,7 +220,7 @@ describe('ChatHub', () => {
         on = v;
         for (const l of listeners) l();
       },
-      status: () => Promise.resolve({ youtube: on ? { name: 'ch' } : null }),
+      status: () => Promise.resolve({ youtube: on ? [{ id: 'A', name: 'ch' }] : [] }),
       accessToken: () => Promise.resolve('at'),
       dropAccess: () => undefined,
       onChange: (fn) => {
@@ -235,6 +235,7 @@ describe('ChatHub', () => {
     const acc = accounts(true);
     const events: ChatEvent[] = [];
     const hub = new ChatHub({
+      channelFor: () => Promise.resolve(null),
       accounts: acc,
       fetch: youtube({}).fetchFn,
       post: (e) => events.push(e),
@@ -254,17 +255,55 @@ describe('ChatHub', () => {
   });
 });
 
+describe('ChatHub channels', () => {
+  it('follows the channel the stream key belongs to, and moves when that changes', async () => {
+    const asked: (string | undefined)[] = [];
+    const acc: AccountsLike = {
+      status: () =>
+        Promise.resolve({
+          youtube: [
+            { id: 'A', name: 'a' },
+            { id: 'B', name: 'b' },
+          ],
+        }),
+      accessToken: (_p, id) => {
+        asked.push(id);
+        return Promise.resolve('at');
+      },
+      dropAccess: () => undefined,
+      onChange: () => () => undefined,
+    };
+    const c = clock();
+    const hub = new ChatHub({
+      channelFor: (_p, ids) => Promise.resolve(ids.includes('brand') ? 'B' : null),
+      accounts: acc,
+      fetch: youtube({}).fetchFn,
+      post: () => undefined,
+      log: quiet,
+      schedule: c.schedule,
+    });
+    await hub.watch(true, ['brand']);
+    await c.tick();
+    expect(new Set(asked)).toEqual(new Set(['B']));
+    asked.length = 0;
+    await hub.watch(true, []); // no key to go by: the first connected channel
+    await c.tick();
+    expect(new Set(asked)).toEqual(new Set(['A']));
+  });
+});
+
 describe('ChatHub.send', () => {
   it('a platform that throws (network gone) answers false instead of failing the send', async () => {
     let online = true;
     const acc: AccountsLike = {
-      status: () => Promise.resolve({ youtube: { name: 'ch' } }),
+      status: () => Promise.resolve({ youtube: [{ id: 'A', name: 'ch' }] }),
       accessToken: () => (online ? Promise.resolve('at') : Promise.reject(new Error('offline'))),
       dropAccess: () => undefined,
       onChange: () => () => undefined,
     };
     const c = clock();
     const hub = new ChatHub({
+      channelFor: () => Promise.resolve(null),
       accounts: acc,
       fetch: youtube({}).fetchFn,
       post: () => undefined,

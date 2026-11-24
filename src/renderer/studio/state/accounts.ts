@@ -1,19 +1,21 @@
 import { create } from 'zustand';
-import type { AccountPlatform, AccountStatus, ConnectFailure } from '../contract';
+import type { AccountPlatform, AccountStatus, ConnectedAccount, ConnectFailure } from '../contract';
 
 /**
- * Connected platform accounts, as the page knows them: a channel's name or nothing. Tokens stay
- * in main.
+ * Connected platform channels, as the page knows them: ids and names. One Google account can
+ * hold several YouTube channels; each is connected on its own. Tokens stay in main.
  */
 interface AccountsState {
   accounts: Partial<AccountStatus>;
   /** The platform whose sign-in is open in the browser. */
   connecting: AccountPlatform | null;
   refresh: () => Promise<void>;
-  /** Sign in in the browser; null when it worked, else why it stopped. */
-  connect: (platform: AccountPlatform) => Promise<ConnectFailure | null>;
+  /** Sign in in the browser; the channel when it worked, else why it stopped. */
+  connect: (
+    platform: AccountPlatform,
+  ) => Promise<{ account: ConnectedAccount } | { failure: ConnectFailure }>;
   cancel: () => void;
-  disconnect: (platform: AccountPlatform) => Promise<void>;
+  disconnect: (platform: AccountPlatform, channelId: string) => Promise<void>;
 }
 
 let listening = false;
@@ -34,20 +36,25 @@ export const useAccountsStore = create<AccountsState>()((set, get) => {
     connect: async (platform) => {
       set({ connecting: platform });
       const result = await window.onda.accounts.connect(platform);
-      set((s) => ({
-        connecting: s.connecting === platform ? null : s.connecting,
-        ...(result?.ok ? { accounts: { ...s.accounts, [platform]: result.account } } : {}),
-      }));
-      if (!result) return 'failed';
-      return result.ok ? null : result.reason;
+      set((s) => ({ connecting: s.connecting === platform ? null : s.connecting }));
+      if (!result) return { failure: 'failed' };
+      if (!result.ok) return { failure: result.reason };
+      await get().refresh();
+      return { account: result.account };
     },
     cancel: () => {
       void window.onda.accounts.cancel();
       set({ connecting: null });
     },
-    disconnect: async (platform) => {
-      await window.onda.accounts.disconnect(platform);
-      set((s) => ({ accounts: { ...s.accounts, [platform]: null } }));
+    disconnect: async (platform, channelId) => {
+      await window.onda.accounts.disconnect(platform, channelId);
+      await get().refresh();
     },
   };
 });
+
+const NONE: ConnectedAccount[] = [];
+
+/** A platform's connected channels (a stable empty list when none). */
+export const useChannels = (platform: AccountPlatform): ConnectedAccount[] =>
+  useAccountsStore((s) => s.accounts[platform] ?? NONE);

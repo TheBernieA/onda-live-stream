@@ -62,3 +62,14 @@ export function checkDestination(f: DestinationForm, hasSavedKey: boolean): Chec
   }
   return { problems, server, key: typed ? key : null };
 }
+
+/**
+ * Is this still the name Onda gave ("YouTube", "YouTube 2")? Then it may take the channel's own
+ * name once the key's channel is known; a name the creator typed is kept.
+ */
+export function isDefaultName(name: string, platformName: string): boolean {
+  const n = name.trim();
+  if (n === '' || n === platformName) return true;
+  const rest = n.startsWith(`${platformName} `) ? n.slice(platformName.length + 1) : '';
+  return /^\d+$/.test(rest);
+}

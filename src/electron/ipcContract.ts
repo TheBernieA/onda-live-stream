@@ -12,6 +12,11 @@ export const Channels = {
   /** Which destinations have a key saved (never the keys). */
   savedStreamKeys: 'onda:stream-key:saved',
   forgetStreamKey: 'onda:stream-key:forget',
+  /** Which channel each destination's key belongs to (KeyChannel; never the keys). */
+  streamKeyChannels: 'onda:stream-key:channels',
+  /** A connected channel's stream keys, by name; and saving one of them for a destination. */
+  channelStreamKeys: 'onda:stream-key:of-channel',
+  useChannelStreamKey: 'onda:stream-key:use-channel',
   /** Open the system's privacy settings where desktop audio is allowed (a fixed page only). */
   openSoundPrivacy: 'onda:system:sound-privacy',
   /** Onda's own CPU and memory use, for the status bar. */
@@ -53,11 +58,28 @@ export const Channels = {
 export const ACCOUNT_PLATFORMS = ['youtube'] as const;
 export type AccountPlatform = (typeof ACCOUNT_PLATFORMS)[number];
 
-/** What the page learns about a connected account: its name, never a token. */
+/** What the page learns about a connected channel: its id and name, never a token. */
 export interface ConnectedAccount {
+  id: string;
   name: string;
 }
-export type AccountStatus = Record<AccountPlatform, ConnectedAccount | null>;
+/** Every connected channel, per platform (one Google account can hold several channels). */
+export type AccountStatus = Record<AccountPlatform, ConnectedAccount[]>;
+
+/**
+ * Whose channel a destination's stream key opens, as found by main (the key never leaves it).
+ * 'other': a key no connected channel has; 'notConnected': no channel connected to check
+ * against; 'unknown': couldn't check (offline, API allowance used up).
+ */
+export type KeyChannel =
+  | { state: 'channel'; platform: AccountPlatform; id: string; name: string }
+  | { state: 'other' | 'notConnected' | 'noKey' | 'unknown' };
+
+/** One of a connected channel's stream keys, by its name on the platform (never the key). */
+export interface ChannelStreamKey {
+  id: string;
+  title: string;
+}
 
 export type ConnectFailure =
   /** Onda was built without the platform's app credentials. */
@@ -139,6 +161,8 @@ export interface LiveInfo {
 /** What happened on one account when the information was applied. */
 export interface LiveInfoResult {
   platform: AccountPlatform;
+  /** The channel it was applied to (absent: none connected for that destination). */
+  channelId?: string;
   state: 'applied' | 'partly' | 'noBroadcast' | 'notConnected' | 'failed';
   /** Which parts went through. */
   applied: ('title' | 'description' | 'thumbnail')[];
@@ -147,9 +171,9 @@ export interface LiveInfoResult {
 }
 
 /**
- * A platform's live readings. 'off': not streaming there; 'noBroadcast': nothing on air for the
- * connected account; 'otherChannel': the stream key belongs to a different channel than the one
- * connected (so chat, viewers and stream info can't see the stream).
+ * A platform's live readings. 'off': not streaming there; 'noBroadcast': nothing on air on the
+ * key's channel; 'otherChannel': the stream key belongs to a channel Onda isn't connected to (so
+ * chat, viewers and stream info can't see the stream).
  */
 export interface LiveStats {
   platform: AccountPlatform;

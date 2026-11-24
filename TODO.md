@@ -53,6 +53,12 @@ _Updated 2026-11-24._
 ## 4. Platforms
 - [x] YouTube viewers and likes while live (`src/electron/youtube/liveStats.ts`, every 30 s);
   "stream key from another channel" detected and explained (chat + channel chip).
+- [x] Several YouTube channels (Brand Accounts) connected at once; a pasted key names its
+  channel (and the destination takes that name); keys picked from a connected channel, no
+  copying from YouTube Studio. Chat, viewers and stream info follow the key's channel.
+- [ ] Try channel keys and several channels against a real Google account (only tested against
+  a fake YouTube so far). Chat follows one YouTube channel at a time (the first turned-on
+  destination's); several at once needs per-channel chat status.
 - [ ] Twitch, Facebook, Kick viewers and likes (with their sign-ins).
 - [ ] **YouTube in production.** The Google app is in Testing (100 test users). Verification
   needs a domain, a privacy policy and a demo video.

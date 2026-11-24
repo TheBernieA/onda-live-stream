@@ -4,6 +4,8 @@ import {
   type AccountPlatform,
   type AccountStatus,
   type AppMetrics,
+  type ChannelStreamKey,
+  type KeyChannel,
   type ChatEvent,
   type ChatSendResult,
   type ConnectResult,
@@ -60,6 +62,22 @@ const api = {
       ipcRenderer.invoke(Channels.savedStreamKeys, ids) as Promise<Record<string, boolean> | null>,
     forget: (id: string): Promise<boolean | null> =>
       ipcRenderer.invoke(Channels.forgetStreamKey, id) as Promise<boolean | null>,
+    /** Whose channel each destination's key opens (main compares; the keys stay there). */
+    channels: (ids: string[]): Promise<Record<string, KeyChannel> | null> =>
+      ipcRenderer.invoke(Channels.streamKeyChannels, ids) as Promise<Record<
+        string,
+        KeyChannel
+      > | null>,
+    /** A connected channel's stream keys, by name only. */
+    ofChannel: (channelId: string): Promise<ChannelStreamKey[] | null> =>
+      ipcRenderer.invoke(Channels.channelStreamKeys, channelId) as Promise<
+        ChannelStreamKey[] | null
+      >,
+    /** Save one of a connected channel's keys for a destination (main fetches and saves it). */
+    useChannelKey: (id: string, channelId: string, streamId: string): Promise<boolean | null> =>
+      ipcRenderer.invoke(Channels.useChannelStreamKey, { id, channelId, streamId }) as Promise<
+        boolean | null
+      >,
   },
   /**
    * Platform accounts. Signing in happens in the system browser; the page learns the channel's
@@ -72,8 +90,8 @@ const api = {
       ipcRenderer.invoke(Channels.accountCancel) as Promise<boolean | null>,
     status: (): Promise<AccountStatus | null> =>
       ipcRenderer.invoke(Channels.accountStatus) as Promise<AccountStatus | null>,
-    disconnect: (platform: AccountPlatform): Promise<boolean | null> =>
-      ipcRenderer.invoke(Channels.accountDisconnect, platform) as Promise<boolean | null>,
+    disconnect: (platform: AccountPlatform, id: string): Promise<boolean | null> =>
+      ipcRenderer.invoke(Channels.accountDisconnect, { platform, id }) as Promise<boolean | null>,
     /** Told when an account is connected, disconnected or dropped by its platform. */
     onChange: (cb: () => void): (() => void) => listen(Channels.accountsChanged, cb),
   },
@@ -91,16 +109,22 @@ const api = {
   },
   /** The stream's title, description and thumbnail onto every connected channel. */
   liveInfo: {
-    apply: (info: LiveInfo, waitForBroadcast = false): Promise<LiveInfoResult[] | null> =>
-      ipcRenderer.invoke(Channels.liveInfoApply, { info, waitForBroadcast }) as Promise<
-        LiveInfoResult[] | null
-      >,
+    apply: (
+      info: LiveInfo,
+      destinations: string[],
+      waitForBroadcast = false,
+    ): Promise<LiveInfoResult[] | null> =>
+      ipcRenderer.invoke(Channels.liveInfoApply, {
+        info,
+        destinations,
+        waitForBroadcast,
+      }) as Promise<LiveInfoResult[] | null>,
   },
   /** Live chat from every connected account. */
   chat: {
-    /** Follow chat (while the Chat panel shows) or stop. */
-    watch: (on: boolean): Promise<boolean | null> =>
-      ipcRenderer.invoke(Channels.chatWatch, on) as Promise<boolean | null>,
+    /** Follow chat (while the Chat panel shows) or stop; the destinations' keys pick the channel. */
+    watch: (on: boolean, destinations: string[] = []): Promise<boolean | null> =>
+      ipcRenderer.invoke(Channels.chatWatch, { on, destinations }) as Promise<boolean | null>,
     /** Send to every chat that's live; says which took it. */
     send: (text: string): Promise<ChatSendResult | null> =>
       ipcRenderer.invoke(Channels.chatSend, text) as Promise<ChatSendResult | null>,

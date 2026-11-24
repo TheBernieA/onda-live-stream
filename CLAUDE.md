@@ -94,8 +94,9 @@ src/electron/media/    the media library (ids → files the creator imported; me
                        ranges for seeking); src/electron/mediaTypes.ts: what Onda plays
 src/electron/accounts/ platform sign-in: oauth.ts (PKCE, callback parsing), loopback.ts (one-off
                        127.0.0.1 server), google.ts (client ID, token exchange, channel, revoke),
-                       accounts.ts (connect/status/disconnect; refresh token JSON in SecretStore as
-                       account:<platform>; the page only gets the channel name). Client secret from
+                       accounts.ts (connect/status/disconnect; several channels per platform, one
+                       sign-in each (Brand Accounts); a JSON list of refresh tokens in SecretStore as
+                       account:<platform>; the page gets channel ids and names). Client secret from
                        MAIN_VITE_GOOGLE_CLIENT_SECRET in .env.local (see .env.example; never committed)
 src/electron/chat/     live chat: ChatHub (follows every connected account's chat only while the
                        page watches), PollingProvider (run numbers, one timer), youtubeChat.ts
@@ -308,7 +309,11 @@ restarts lower (×0.7, floor 35 %) after 6 s behind, at most every 30 s, after `
 `adaptedKbps`/`advice: 'upload'` reach the status bar and a notice. A "stream health" line every
 10 s (paint cost, delay, late frames, audio). A recording started with the stream
 (`recordingWithStream`) ends with it. YouTube readings: `src/electron/youtube/` (shared
-`findLiveBroadcast` with the "Stream now" fallback, `broadcastStats`, `keyOnChannel`;
+`findLiveBroadcast` with the "Stream now" fallback, `broadcastStats`, `channelStreams`;
+`keyChannels.ts`: which connected channel a destination's key opens (each channel's own key
+list, cached 10 min), a channel's keys by name and saving one for a destination (page:
+`state/streamKeys` `channels`/`takeChannelKey`, `platforms/ChannelKeys.tsx`); chat, live stats
+and stream info all use the key's channel, never just the first connected;
 `LiveStatsService` follows the session, posts `LiveStats` to `state/liveStats.ts`).
 
 **Reconnecting** is ported (below): a channel that drops after being live, or ffmpeg exiting

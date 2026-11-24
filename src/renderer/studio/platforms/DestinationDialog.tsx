@@ -10,8 +10,10 @@ import { useStreamKeysStore } from '../state/streamKeys';
 import { useStudioStore, type Destination } from '../state/studio';
 import { useUiStore, type DestinationDialog as DialogState } from '../state/ui';
 import { ACCOUNT_PLATFORMS, type AccountPlatform } from '../contract';
+import { useChannels } from '../state/accounts';
 import { AccountConnect } from './AccountConnect';
-import { checkDestination } from './destinationForm';
+import { ChannelKeyPicker, KeyChannelLine, type PickedKey } from './ChannelKeys';
+import { checkDestination, isDefaultName } from './destinationForm';
 import { PLATFORM_IDS, PLATFORMS, type PlatformId } from './platforms';
 
 /** The destination popup, wherever it's opened from (top bar, settings). */
@@ -98,7 +100,10 @@ function DestinationFormView({
   );
   const hasKey = useStreamKeysStore((s) => (editing ? (s.saved[editing.id] ?? false) : false));
   const saveKey = useStreamKeysStore((s) => s.save);
+  const takeChannelKey = useStreamKeysStore((s) => s.takeChannelKey);
   const refresh = useStreamKeysStore((s) => s.refresh);
+  const youtubeChannels = useChannels('youtube');
+  const channels = isAccountPlatform(platform) ? youtubeChannels : [];
   const notify = useUiStore((s) => s.notify);
 
   const [name, setName] = useState(
@@ -110,12 +115,21 @@ function DestinationFormView({
   const [syncTitle, setSyncTitle] = useState(editing?.syncTitle ?? info.hasTitle);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** A key picked from a connected channel instead of pasted. */
+  const [picked, setPicked] = useState<PickedKey | null>(null);
+
+  const pick = (p: PickedKey | null): void => {
+    setPicked(p);
+    if (!p) return;
+    setKey('');
+    if (isDefaultName(name, info.name)) setName(p.channelName);
+  };
 
   useEffect(() => {
     if (editing) void refresh([editing.id]);
   }, [editing, refresh]);
 
-  const checked = checkDestination({ platform, name, server, key }, hasKey);
+  const checked = checkDestination({ platform, name, server, key }, hasKey || picked !== null);
   const problems = tried ? checked.problems : {};
   const usesKey = info.server !== 'address';
 
@@ -130,14 +144,22 @@ function DestinationFormView({
     };
     const id = editing ? editing.id : add({ platform, ...fields });
     if (editing) update(editing.id, fields);
-    const keySaved = checked.key === null || (await saveKey(id, checked.key));
+    const keySaved = picked
+      ? await takeChannelKey(id, picked.channelId, picked.streamId)
+      : checked.key === null || (await saveKey(id, checked.key));
+    // A pasted key's channel, once main has matched it: the destination takes its name.
+    const found = useStreamKeysStore.getState().channels[id];
+    if (!picked && found?.state === 'channel' && isDefaultName(fields.name, info.name))
+      update(id, { name: found.name });
     setSaving(false);
     setKey('');
     if (!keySaved) {
       notify({
         tone: 'error',
         title: 'Stream key not saved',
-        body: 'Secure storage isn’t available on this computer. The destination was saved without its key.',
+        body: picked
+          ? `Onda couldn’t get the key from ${picked.channelName}. Check your connection and try again, or paste the key.`
+          : 'Secure storage isn’t available on this computer. The destination was saved without its key.',
       });
     }
     onClose();
@@ -220,13 +242,26 @@ function DestinationFormView({
           </Field>
         )}
 
+        {usesKey && channels.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-ink-2">
+              {editing && hasKey
+                ? 'Use another key from your channels'
+                : 'Stream key from your channel'}
+            </span>
+            <ChannelKeyPicker platform="youtube" picked={picked} onPick={pick} />
+          </div>
+        )}
+
         {usesKey && (
           <Field
-            label="Stream key"
+            label={channels.length > 0 ? 'Or paste a stream key' : 'Stream key'}
             hint={
-              editing && hasKey
-                ? 'A key is saved. Leave this empty to keep it.'
-                : 'Pasting the whole stream address works too: Onda keeps just the key.'
+              picked
+                ? `Using ${picked.channelName}’s key. Onda fetches and saves it; you won’t need to copy it.`
+                : editing && hasKey
+                  ? 'A key is saved. Leave this empty to keep it.'
+                  : 'Pasting the whole stream address works too: Onda keeps just the key, and finds its channel.'
             }
             error={problems.key}
           >
@@ -236,7 +271,10 @@ function DestinationFormView({
                   id={id}
                   type={showKey ? 'text' : 'password'}
                   value={key}
-                  onChange={(e) => setKey(e.target.value)}
+                  onChange={(e) => {
+                    setKey(e.target.value);
+                    if (e.target.value) setPicked(null);
+                  }}
                   placeholder={editing && hasKey ? '••••••••••••••••' : 'Paste your stream key'}
                   autoComplete="off"
                   spellCheck={false}
@@ -255,11 +293,16 @@ function DestinationFormView({
           </Field>
         )}
 
+        {usesKey && editing && hasKey && !picked && !key && isAccountPlatform(platform) && (
+          <KeyChannelLine id={editing.id} />
+        )}
+
         {usesKey && (
           <div className="flex items-start gap-2.5 rounded-xl bg-accent/[0.07] px-3 py-2.5 text-xs leading-relaxed text-ink-2">
             <KeyRound size={14} className="mt-0.5 shrink-0 text-accent" />
             <span className="flex-1">
-              Saved encrypted in your system’s keychain, never in a file or a log.
+              Saved encrypted in your system’s keychain, never in a file or a log, so you set it
+              once.
               {info.keyPage && (
                 <>
                   {' '}

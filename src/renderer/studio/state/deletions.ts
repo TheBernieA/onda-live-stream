@@ -115,14 +115,17 @@ export function forgetStreamKey(id: string): Promise<void> {
   );
 }
 
-export function disconnectAccount(platform: AccountPlatform): Promise<void> {
+export function disconnectAccount(
+  platform: AccountPlatform,
+  channel: { id: string; name: string },
+): Promise<void> {
   const name = PLATFORMS[platform].name;
   return confirmThen(
     {
-      title: `Disconnect your ${name} account?`,
-      body: `Onda stops reading its chat and gives back its access. Your channel and its videos aren’t affected; you can connect again any time.`,
+      title: `Disconnect ${channel.name}?`,
+      body: `Onda stops reading this ${name} channel’s chat and gives back its access. Saved stream keys stay; the channel and its videos aren’t affected, and you can connect it again any time.`,
       action: 'Disconnect',
     },
-    () => useAccountsStore.getState().disconnect(platform),
+    () => useAccountsStore.getState().disconnect(platform, channel.id),
   );
 }

@@ -20,9 +20,9 @@ export function followLiveStats(): () => void {
 export function liveStatsProblem(s: LiveStats | undefined): string | null {
   switch (s?.state) {
     case 'otherChannel':
-      return 'Your stream key is from a different YouTube channel than the one connected, so Onda can’t see the stream’s chat, viewers or likes. Connect that channel (for a Brand Account, pick it when you sign in), or use its stream key.';
+      return 'Your stream key is from a YouTube channel Onda isn’t connected to, so it can’t see the stream’s chat, viewers or likes. Connect that channel in the YouTube destination (Google asks which channel, Brand Accounts included).';
     case 'noBroadcast':
-      return 'YouTube shows nothing live on the connected channel yet.';
+      return 'YouTube shows nothing live on the key’s channel yet.';
     case 'notConnected':
       return 'Connect your YouTube channel to see viewers and likes.';
     case 'quota':

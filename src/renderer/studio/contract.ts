@@ -15,6 +15,8 @@ export {
   type ChatSendResult,
   type ChatStatus,
   type ConnectedAccount,
+  type ChannelStreamKey,
+  type KeyChannel,
   type ConnectFailure,
   type ConnectResult,
   type EncoderSupport,

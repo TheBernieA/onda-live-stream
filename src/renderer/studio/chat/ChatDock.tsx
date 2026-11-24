@@ -14,6 +14,7 @@ import { PlatformMark } from '../components/PlatformMark';
 import { cn } from '../lib/cn';
 import { PLATFORMS } from '../platforms/platforms';
 import { useAccountsStore } from '../state/accounts';
+import { useStudioStore } from '../state/studio';
 import { useChatStore } from '../state/chat';
 import { liveStatsProblem, useLiveStatsStore } from '../state/liveStats';
 import { useUiStore } from '../state/ui';
@@ -46,7 +47,7 @@ export function ChatDock() {
     void refreshAccounts();
   }, [refreshAccounts]);
 
-  const connected = Object.values(accounts).some(Boolean);
+  const connected = Object.values(accounts).some((list) => list.length > 0);
   if (!connected) {
     return (
       <EmptyState
@@ -79,6 +80,7 @@ export function ChatDock() {
 
 function StatusStrip() {
   const status = useChatStore((s) => s.status);
+  const openDestination = useUiStore((s) => s.openDestinationDialog);
   const youtube = useLiveStatsStore((s) => s.stats.youtube);
   const otherChannel = youtube?.state === 'otherChannel';
   const entries = Object.entries(status) as [AccountPlatform, ChatStatus][];
@@ -97,7 +99,19 @@ function StatusStrip() {
       ))}
       {otherChannel && (
         <li className="w-full rounded-md bg-warn/10 px-2 py-1.5 text-[11px] text-warn">
-          {liveStatsProblem(youtube)}
+          {liveStatsProblem(youtube)}{' '}
+          <button
+            type="button"
+            onClick={() => {
+              const d = useStudioStore
+                .getState()
+                .destinations.find((x) => x.enabled && x.platform === 'youtube');
+              openDestination(d ? { id: d.id } : { platform: 'youtube' });
+            }}
+            className="font-medium underline underline-offset-2"
+          >
+            Connect it
+          </button>
         </li>
       )}
     </ul>

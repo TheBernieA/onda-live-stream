@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Logger } from '../../engine/logger';
-import type { LiveStats } from '../ipcContract';
-import { broadcastStats, findLiveBroadcast, keyOnChannel, type YouTubeGet } from './broadcasts';
+import type { KeyChannel, LiveStats } from '../ipcContract';
+import { broadcastStats, channelStreams, findLiveBroadcast, type YouTubeGet } from './broadcasts';
 import { LiveStatsService } from './liveStats';
 
 /** A YouTube answering by URL; records the calls. */
@@ -58,12 +58,29 @@ describe('readings', () => {
     expect(await broadcastStats(get, 'v')).toEqual({ viewers: 42, likes: null });
   });
 
-  it('a stream key is on the channel when one of its streams has that name', async () => {
+  it('a channel’s reusable stream keys, by name', async () => {
     const { get } = api({
-      '/liveStreams': { items: [{ cdn: { ingestionInfo: { streamName: 'abcd-1234' } } }] },
+      '/liveStreams': {
+        items: [
+          {
+            id: 's1',
+            snippet: { title: 'Default stream key' },
+            cdn: { ingestionInfo: { streamName: 'abcd-1234' } },
+          },
+          {
+            id: 's2',
+            cdn: { ingestionInfo: { streamName: 'once' } },
+            contentDetails: { isReusable: false },
+          },
+          { id: 's3', snippet: { title: ' ' }, cdn: { ingestionInfo: { streamName: 'efgh' } } },
+          { id: 's4', snippet: { title: 'No key yet' } },
+        ],
+      },
     });
-    expect(await keyOnChannel(get, ' abcd-1234 ')).toBe(true);
-    expect(await keyOnChannel(get, 'zzzz-9999')).toBe(false);
+    expect(await channelStreams(get)).toEqual([
+      { id: 's1', title: 'Default stream key', key: 'abcd-1234' },
+      { id: 's3', title: 'Stream key', key: 'efgh' },
+    ]);
   });
 });
 
@@ -76,22 +93,20 @@ const quiet: Logger = {
 };
 
 describe('LiveStatsService', () => {
-  it('nothing live and the key is another channel’s: says so', async () => {
+  function service(channels: KeyChannel[], answers: Record<string, unknown> = {}) {
     const posted: LiveStats[] = [];
     let tick: (() => void) | null = null;
-    const answers: Record<string, unknown> = {
-      '/liveStreams': { items: [{ cdn: { ingestionInfo: { streamName: 'mine-key' } } }] },
-    };
     const svc = new LiveStatsService({
-      accessToken: () => Promise.resolve('t'),
+      channels: () => Promise.resolve(channels),
+      accessToken: (id) => Promise.resolve(`token-${id}`),
       dropToken: () => undefined,
-      fetch: ((url: string) => {
-        const key = Object.keys(answers).find((k) => url.includes(k));
+      fetch: ((url: string, init?: RequestInit) => {
+        const auth = (init?.headers as Record<string, string> | undefined)?.Authorization ?? '';
+        const key = Object.keys(answers).find((k) => `${auth} ${url}`.includes(k));
         return Promise.resolve(
           new Response(JSON.stringify(key ? answers[key] : { items: [] }), { status: 200 }),
         );
       }) as unknown as typeof fetch,
-      keys: () => Promise.resolve(['brand-account-key']),
       post: (s) => posted.push(s),
       log: quiet,
       schedule: (fn) => {
@@ -99,11 +114,41 @@ describe('LiveStatsService', () => {
         return () => undefined;
       },
     });
-    svc.follow(true);
-    (tick as (() => void) | null)?.();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(posted.at(-1)?.state).toBe('otherChannel');
-    svc.follow(false);
-    expect(posted.at(-1)?.state).toBe('off');
+    const step = async (): Promise<LiveStats | undefined> => {
+      tick?.();
+      await new Promise((r) => setTimeout(r, 0));
+      return posted.at(-1);
+    };
+    return { svc, posted, step };
+  }
+
+  it('the key is from a channel Onda isn’t connected to: says so', async () => {
+    const t = service([{ state: 'other' }]);
+    t.svc.follow(true);
+    expect((await t.step())?.state).toBe('otherChannel');
+    t.svc.follow(false);
+    expect(t.posted.at(-1)?.state).toBe('off');
+  });
+
+  it('reads the key’s own channel, adding up several', async () => {
+    const live = (id: string) => ({ items: [{ id, status: { lifeCycleStatus: 'live' } }] });
+    const t = service(
+      [
+        { state: 'channel', platform: 'youtube', id: 'A', name: 'A' },
+        { state: 'channel', platform: 'youtube', id: 'B', name: 'B' },
+      ],
+      {
+        'token-A https://www.googleapis.com/youtube/v3/liveBroadcasts': live('va'),
+        'token-B https://www.googleapis.com/youtube/v3/liveBroadcasts': live('vb'),
+        'id=va': {
+          items: [
+            { liveStreamingDetails: { concurrentViewers: '3' }, statistics: { likeCount: '1' } },
+          ],
+        },
+        'id=vb': { items: [{ liveStreamingDetails: { concurrentViewers: '4' }, statistics: {} }] },
+      },
+    );
+    t.svc.follow(true);
+    expect(await t.step()).toEqual({ platform: 'youtube', state: 'live', viewers: 7, likes: 1 });
   });
 });

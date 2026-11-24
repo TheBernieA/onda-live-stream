@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkDestination, type DestinationForm } from './destinationForm';
+import { checkDestination, isDefaultName, type DestinationForm } from './destinationForm';
 
 const yt: DestinationForm = {
   platform: 'youtube',
@@ -76,5 +76,15 @@ describe('destination form', () => {
       key: null,
     });
     expect(checkDestination({ ...srt, server: 'rtmp://x' }, false).problems.server).toMatch(/srt:/);
+  });
+});
+
+describe('isDefaultName', () => {
+  it('Onda’s own names give way to the channel’s; typed names stay', () => {
+    expect(isDefaultName('YouTube', 'YouTube')).toBe(true);
+    expect(isDefaultName(' YouTube 2 ', 'YouTube')).toBe(true);
+    expect(isDefaultName('', 'YouTube')).toBe(true);
+    expect(isDefaultName('YouTube Church', 'YouTube')).toBe(false);
+    expect(isDefaultName('My channel', 'YouTube')).toBe(false);
   });
 });

@@ -18,13 +18,15 @@ const PROVIDERS: Record<AccountPlatform, (d: ProviderDeps) => ChatProvider> = {
 /** What the hub needs from Accounts. */
 export interface AccountsLike {
   status(): Promise<AccountStatus>;
-  accessToken(p: AccountPlatform): Promise<string | null>;
-  dropAccess(p: AccountPlatform): void;
+  accessToken(p: AccountPlatform, channelId?: string): Promise<string | null>;
+  dropAccess(p: AccountPlatform, channelId?: string): void;
   onChange(fn: () => void): () => void;
 }
 
 export interface ChatHubDeps {
   accounts: AccountsLike;
+  /** The connected channel the first of these destinations' keys opens, or null. */
+  channelFor: (p: AccountPlatform, destinationIds: string[]) => Promise<string | null>;
   fetch: Fetch;
   /** Sends an event to the studio page. */
   post: (e: ChatEvent) => void;
@@ -33,28 +35,32 @@ export interface ChatHubDeps {
 }
 
 /**
- * Every connected account's chat in one feed. Chat is only followed while the page watches
- * (the Chat panel is showing), because each platform's API allowance is limited; it follows
- * accounts as they are connected and disconnected.
+ * Every platform's chat in one feed: per platform, the channel the stream key of a turned-on
+ * destination belongs to (else the first connected). Chat is only followed while the page
+ * watches (the Chat panel is showing), because each platform's API allowance is limited; it
+ * follows accounts as they are connected and disconnected.
  */
 export class ChatHub {
   private watching = false;
-  private providers = new Map<AccountPlatform, ChatProvider>();
+  private destinations: string[] = [];
+  private providers = new Map<AccountPlatform, { channelId: string; provider: ChatProvider }>();
   private syncing: Promise<void> = Promise.resolve();
 
   constructor(private readonly d: ChatHubDeps) {
     d.accounts.onChange(() => void this.sync());
   }
 
-  watch(on: boolean): Promise<void> {
+  /** Follow (or stop); `destinations`: the turned-on destinations, whose keys pick the channel. */
+  watch(on: boolean, destinations: string[] = []): Promise<void> {
     this.watching = on;
+    this.destinations = destinations;
     return this.sync();
   }
 
   /** Send to every live chat; a platform that fails (or can't be reached) answers false. */
   async send(text: string): Promise<ChatSendResult> {
     const sent = await Promise.all(
-      [...this.providers].map(async ([p, provider]) => {
+      [...this.providers].map(async ([p, { provider }]) => {
         const ok = await provider.send(text).catch((err: unknown) => {
           this.d.log.warn('chat send failed', {
             platform: p,
@@ -74,15 +80,21 @@ export class ChatHub {
       .then(async () => {
         const connected = this.watching ? await this.d.accounts.status() : null;
         for (const p of ACCOUNT_PLATFORMS) {
-          const want = connected?.[p] != null;
+          const channels = connected?.[p] ?? [];
+          let want: string | null = null;
+          if (channels.length) {
+            const fromKey = await this.d.channelFor(p, this.destinations).catch(() => null);
+            want = channels.find((c) => c.id === fromKey)?.id ?? channels[0]?.id ?? null;
+          }
           const has = this.providers.get(p);
-          if (want && !has) {
-            const provider = PROVIDERS[p](this.depsFor(p));
-            this.providers.set(p, provider);
-            provider.start();
-          } else if (!want && has) {
-            has.stop();
+          if (has && has.channelId !== want) {
+            has.provider.stop();
             this.providers.delete(p);
+          }
+          if (want && !this.providers.has(p)) {
+            const provider = PROVIDERS[p](this.depsFor(p, want));
+            this.providers.set(p, { channelId: want, provider });
+            provider.start();
           }
         }
       })
@@ -92,11 +104,11 @@ export class ChatHub {
     return this.syncing;
   }
 
-  private depsFor(p: AccountPlatform): ProviderDeps {
+  private depsFor(p: AccountPlatform, channelId: string): ProviderDeps {
     return {
       fetch: this.d.fetch,
-      token: () => this.d.accounts.accessToken(p),
-      dropToken: () => this.d.accounts.dropAccess(p),
+      token: () => this.d.accounts.accessToken(p, channelId),
+      dropToken: () => this.d.accounts.dropAccess(p, channelId),
       emit: this.d.post,
       schedule: this.d.schedule ?? realSchedule,
       log: this.d.log,
