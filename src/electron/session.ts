@@ -49,6 +49,12 @@ const STEADY_MS = 60_000;
 /** Stopping: ffmpeg gets this long to finish the files, then it's killed. */
 const STOP_GRACE_MS = 6000;
 /**
+ * Restarting to drop a backlog or change mode, with nothing being recorded: ffmpeg gets only
+ * this long. Given the full grace it spends it pushing the very backlog being dropped through
+ * the slow connection (measured live: a 7 s gap for viewers, 6 s of it waiting).
+ */
+const QUICK_STOP_MS = 300;
+/**
  * After the stream has been live, a dropped connection is retried quietly for this long (the
  * internet coming back after a few minutes keeps the stream going) before it's given up.
  */
@@ -158,6 +164,8 @@ export class Session {
   private outputs: string[] = [];
   /** Keeps the stream within the upload (CPU pipeline: restarts lower). One per session. */
   private guard: UploadGuard | null = null;
+  /** The next restart throws the current run's output away (catch-up, mode change). */
+  private dropBacklog = false;
   /** Each upload dip's shape, for the log (engine/dipTrace.ts). */
   private dips = new DipTrace();
   /** The channels' servers, to check the network before a restart. */
@@ -294,6 +302,7 @@ export class Session {
         : null;
     this.restarts = 0;
     if (this.want.record) this.part += 1;
+    this.dropBacklog = true;
     void this.spawnEncoder();
   }
 
@@ -340,7 +349,10 @@ export class Session {
     const req = this.request;
     if (!req) return;
     this.endDip('restart');
-    if (this.child) await new Promise<void>((r) => this.endEncoder(r));
+    // A run whose backlog is being dropped and that records nothing needn't finish its output.
+    const quick = this.dropBacklog && !this.status.recording;
+    this.dropBacklog = false;
+    if (this.child) await new Promise<void>((r) => this.endEncoder(r, quick));
     if (seq !== this.seq) return;
     this.set(
       {
@@ -634,6 +646,7 @@ export class Session {
       return;
     }
     this.part++;
+    this.dropBacklog = true;
     void this.spawnEncoder();
   }
 
@@ -662,7 +675,7 @@ export class Session {
   }
 
   /** Close ffmpeg's inputs so it finishes its files; kill it if it doesn't. */
-  private endEncoder(done: () => void): void {
+  private endEncoder(done: () => void, quick = false): void {
     this.stopHealthLog();
     this.pump?.stop();
     this.pump = null;
@@ -673,7 +686,7 @@ export class Session {
       done();
       return;
     }
-    const kill = setTimeout(() => child.kill('SIGKILL'), STOP_GRACE_MS);
+    const kill = setTimeout(() => child.kill('SIGKILL'), quick ? QUICK_STOP_MS : STOP_GRACE_MS);
     child.once('exit', () => {
       clearTimeout(kill);
       done();

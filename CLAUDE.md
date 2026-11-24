@@ -311,7 +311,9 @@ restarts lower (×0.7, floor 35 %) after 6 s behind and not draining, at most ev
 fresh connection after 20 s; a dead one times out in ffmpeg after 5 s and reconnects); at the
 floor it restarts only for a backlog ≥ 10 s (a break costs viewers more than a delay); late
 frames while > 1 s behind or in the first 20 s don't count against the computer
-(`droppedUpload`); Lighten starts the lighter mode at the bitrate the upload was carrying;
+(`droppedUpload`); Lighten starts the lighter mode at the bitrate the upload was carrying; a restart that drops the backlog
+(catch-up, lower, mode change) with nothing recording gives ffmpeg 300 ms, not 6 s, to exit
+(it spent the grace pushing the dropped backlog through the dip: a 7 s gap, now ~0.3 s);
 `adaptedKbps`/`advice: 'upload'` reach the status bar and a notice. A "stream health" line every
 10 s (paint cost, delay, late frames, audio, `loopMaxMs`: main-process stalls). The log is also
 on disk: `logs/onda.log` in userData (`src/electron/logFile.ts`, redacted lines, 5 MB + one old
