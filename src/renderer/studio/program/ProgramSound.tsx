@@ -1,15 +1,18 @@
 import { useEffect } from 'react';
+import { dbToGain } from '../audio/levels';
 import type { Channel } from '../audio/mixerModel';
-import { rawInput } from '../lib/devices';
-import { dbToGain, streamMix } from '../lib/streamMix';
+import { stripParams } from '../audio/stripParams';
+import { captureMic, useChannelStrip } from '../audio/useChannelStrip';
+import { streamMix } from '../lib/streamMix';
 import { useMixerStore } from '../state/mixer';
 import { BackgroundAudio } from '../shell/BackgroundAudio';
 import { CoverMusic } from '../cover/CoverMusic';
 
 /**
- * The stream's sound in the stream window: each microphone on the master bus at its fader,
- * trim, pan and mute; the Media channel's fader on videos and music; the master fader and
- * limiter. The background track and cover music play here too, into the mix.
+ * The stream's sound in the stream window: each microphone through its channel strip (trim,
+ * delay, gate, EQ, compressor, fader, pan) onto the master bus; videos and music through the
+ * Media channel's strip; the master fader and limiter. The background track and cover music play
+ * here too, into the mix. Solo and bus A are for your headphones: the stream ignores them.
  */
 export function ProgramSound() {
   const channels = useMixerStore((s) => s.channels);
@@ -23,77 +26,54 @@ export function ProgramSound() {
     });
   }, [master]);
 
+  // No Media channel in the mixer: media goes to the stream as it is.
+  const hasMedia = Boolean(media);
   useEffect(() => {
     const mix = streamMix();
-    if (!mix) return;
-    const g = !media
-      ? 1
-      : media.muted || !media.buses.master
-        ? 0
-        : dbToGain(media.volumeDb) * dbToGain(media.trimDb);
-    mix.media.gain.setTargetAtTime(g, mix.ctx.currentTime, 0.02);
-  }, [media]);
+    if (!mix || hasMedia) return;
+    mix.media.connect(mix.master);
+    return () => mix.media.disconnect(mix.master);
+  }, [hasMedia]);
 
-  const mics = channels.filter((c) => c.kind === 'mic');
   return (
     <>
-      {mics.map((c) => (
-        <MicInput key={`${c.id}|${c.deviceId}`} channel={c} />
-      ))}
+      {channels
+        .filter((c) => c.kind === 'mic')
+        .map((c) => (
+          <MicStrip key={c.id} channel={c} />
+        ))}
+      {media && <MediaStrip channel={media} />}
       <BackgroundAudio />
       <CoverMusic />
     </>
   );
 }
 
-/** One microphone into the mix: captured raw (the mixer does the shaping), fader, trim, pan. */
-function MicInput({ channel }: { channel: Channel }) {
-  const { deviceId } = channel;
-  const key = `${channel.id}|${deviceId}`;
-  const gain =
-    channel.muted || !channel.buses.master
-      ? 0
-      : dbToGain(channel.volumeDb) * dbToGain(channel.trimDb);
-  const pan = channel.pan;
-
-  // The capture and its nodes, for as long as the channel has this device.
-  useEffect(() => {
-    const mix = streamMix();
-    if (!mix) return;
-    const fader = mix.ctx.createGain();
-    const panner = mix.ctx.createStereoPanner();
-    fader.connect(panner).connect(mix.master);
-    nodes.set(key, { fader, panner });
-    let stream: MediaStream | null = null;
-    let alive = true;
-    navigator.mediaDevices.getUserMedia(rawInput(deviceId)).then(
-      (s) => {
-        if (!alive) {
-          for (const t of s.getTracks()) t.stop();
-          return;
-        }
-        stream = s;
-        mix.ctx.createMediaStreamSource(s).connect(fader);
-      },
-      () => undefined, // no microphone (or no access): this channel stays silent
-    );
+function MicStrip({ channel }: { channel: Channel }) {
+  const mix = streamMix();
+  const { deviceId, denoise } = channel;
+  useChannelStrip(mix?.ctx ?? null, `${deviceId}|${denoise}`, stripParams(channel, false), (s) => {
+    if (!mix) return () => undefined;
+    s.toMaster.connect(mix.master);
+    const stop = captureMic(mix.ctx, deviceId, denoise, s.input);
     return () => {
-      alive = false;
-      for (const t of stream?.getTracks() ?? []) t.stop();
-      panner.disconnect();
-      fader.disconnect();
-      nodes.delete(key);
+      stop();
+      s.toMaster.disconnect();
     };
-  }, [deviceId, key]);
-
-  useEffect(() => {
-    const mix = streamMix();
-    const n = nodes.get(key);
-    if (!mix || !n) return;
-    n.fader.gain.setTargetAtTime(gain, mix.ctx.currentTime, 0.02);
-    n.panner.pan.setTargetAtTime(pan, mix.ctx.currentTime, 0.02);
-  }, [key, gain, pan]);
+  });
   return null;
 }
 
-const nodes = new Map<string, { fader: GainNode; panner: StereoPannerNode }>();
+function MediaStrip({ channel }: { channel: Channel }) {
+  const mix = streamMix();
+  useChannelStrip(mix?.ctx ?? null, 'media', stripParams(channel, false), (s) => {
+    if (!mix) return () => undefined;
+    mix.media.connect(s.input);
+    s.toMaster.connect(mix.master);
+    return () => {
+      mix.media.disconnect(s.input);
+      s.toMaster.disconnect();
+    };
+  });
+  return null;
+}

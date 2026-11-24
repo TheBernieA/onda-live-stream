@@ -14,19 +14,16 @@ export const streamMediaProps: { crossOrigin?: 'anonymous' } = inStreamWindow
   ? { crossOrigin: 'anonymous' }
   : {};
 
-export const dbToGain = (db: number | null): number => (db === null ? 0 : 10 ** (db / 20));
-
 class StreamMix {
   readonly ctx = new AudioContext({ sampleRate: 48_000, latencyHint: 'interactive' });
   /** Everything ends here: master fader → limiter → tap. */
   readonly master = this.ctx.createGain();
   private readonly limiter = this.ctx.createDynamicsCompressor();
-  /** Media (videos, background track, cover music) comes in here: the mixer's Media channel. */
+  /** Media (videos, background track, cover music) comes in here, to the Media channel's strip. */
   readonly media = this.ctx.createGain();
   private readonly sources = new WeakMap<HTMLMediaElement, MediaElementAudioSourceNode>();
 
   constructor() {
-    this.media.connect(this.master);
     this.master.connect(this.limiter);
     void this.ctx.audioWorklet.addModule(tapUrl).then(() => {
       const tap = new AudioWorkletNode(this.ctx, 'pcm-tap', { channelCount: 2 });

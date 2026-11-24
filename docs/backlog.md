@@ -56,8 +56,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 
 | Item | Status | Notes |
 |---|---|---|
-| Sound engine behind the mixer | Planned | Port `reference/lampstand/sound/mixer.ts`. Faders, mute, solo, buses, trim, pan, delay, gate, noise suppression, EQ, compressor and limiter are UI ready. |
-| Mixer strip meters | UI ready | Feed `Meter` with `meterBallistics` the way `LevelMeter` does. |
+| Mixer: what's left | Partly built | Built: every mic and the Media channel through `audio/channelStrip.ts` on the stream (trim, delay, gate worklet, low cut, 3-band EQ, compressor + make-up, fader, pan), noise suppression at capture, master + limiter; studio meters and Listen (bus A / solo on headphones, `lib/studioMix.ts`). Left: Media channel meter in the studio (its players play on the monitoring device, outside the studio mix); the stream's own levels (from the stream window) while live; bus B with guests; a better denoiser (RNNoise worklet) than the browser's; fully parametric EQ; a de-esser. |
 | Mic/Aux devices opened by the engine | UI ready | Each mic channel has a `deviceId` (Settings › Audio). |
 | Monitoring (bus A) to the chosen device | UI ready | `monitorDeviceId`; the test chime already plays there. |
 | Bus B mix-minus to guests | Planned | With guest calls. |

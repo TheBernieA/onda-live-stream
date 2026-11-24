@@ -196,7 +196,7 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   (`state/streamKeys.ts`).
 - **Docks** sit on the right or along the bottom, never the left (`Zone = 'right' | 'bottom'`;
   saved layouts with a left zone send those docks home). A side zone whose docks are all
-  collapsed shrinks to slim tabs. Docks in a zone share it by `weights` (flex grow); the divider between
+  collapsed shrinks to slim tabs. **Mixer sound**: `audio/stripParams.ts` (pure, tested: a channel's settings as numbers; sections that are off are neutral, never rewired) drives `audio/channelStrip.ts` (WebAudio: trim → delay → gate (`gate.worklet.js`) → low cut → EQ → compressor → make-up → fader → pan → sends + meter tap) via `useChannelStrip`/`captureMic` (denoise = the capture's noiseSuppression). The stream window builds one per mic and for Media (`program/ProgramSound`); the studio builds its own for meters and Listen (`lib/studioMix.ts`, `mixer/StudioSound` in the mixer dock; `mixer/Meter` draws per frame). Solo and bus A affect only headphones. Docks in a zone share it by `weights` (flex grow); the divider between
   two expanded neighbours drags their shares (`splitShares`), double-click evens them. The mixer is rows (`mixer/ChannelRow.tsx`: horizontal fader
   over a stereo meter, mute, solo, buses); processing opens in a popup (`ChannelEditor`).
 - **Docks registry**: `docks/registry.tsx` maps each `DockId` to its title, icon, body, header actions and

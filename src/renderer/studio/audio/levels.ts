@@ -33,3 +33,6 @@ export function formatPan(pan: number): string {
   if (p === 0) return 'C';
   return `${p < 0 ? 'L' : 'R'} ${Math.abs(p)}`;
 }
+
+/** dB to a linear gain; null (a fader all the way down) is silence. */
+export const dbToGain = (db: number | null): number => (db === null ? 0 : 10 ** (db / 20));

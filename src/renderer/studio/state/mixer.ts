@@ -21,6 +21,9 @@ interface MixerState {
   master: Master;
   /** The channel whose processing panel is open. */
   editing: string | null;
+  /** Bus A on your headphones (not saved: Onda never opens with a live mic in your ears). */
+  listening: boolean;
+  setListening: (on: boolean) => void;
   update: (id: string, patch: Partial<Omit<Channel, 'id'>>) => void;
   updateMaster: (patch: Partial<Master>) => void;
   edit: (id: string | null) => void;
@@ -37,6 +40,8 @@ export const useMixerStore = create<MixerState>()(
       ],
       master: { volumeDb: 0, muted: false, limiter: { on: true, ceilingDb: -1 } },
       editing: null,
+      listening: false,
+      setListening: (listening) => set({ listening }),
       update: (id, patch) =>
         set((s) => ({ channels: s.channels.map((c) => (c.id === id ? { ...c, ...patch } : c)) })),
       updateMaster: (patch) => set((s) => ({ master: { ...s.master, ...patch } })),

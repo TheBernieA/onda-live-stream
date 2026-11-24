@@ -94,7 +94,7 @@ export function ChannelRow({ ch }: { ch: Channel }) {
         <Toggle
           on={ch.solo}
           tone="solo"
-          label="Solo (listen alone)"
+          label="Solo: only soloed channels in your headphones (the stream is unchanged)"
           onClick={() => update(ch.id, { solo: !ch.solo })}
         >
           <Headphones size={13} />
@@ -102,6 +102,7 @@ export function ChannelRow({ ch }: { ch: Channel }) {
         <Fader
           label={`${ch.name} level`}
           db={ch.volumeDb}
+          meter={ch.id}
           onChange={(volumeDb) => update(ch.id, { volumeDb })}
         />
         <div className="flex shrink-0 gap-0.5">
@@ -127,8 +128,10 @@ export function ChannelRow({ ch }: { ch: Channel }) {
 export function MasterRow() {
   const master = useMixerStore((s) => s.master);
   const updateMaster = useMixerStore((s) => s.updateMaster);
+  const listening = useMixerStore((s) => s.listening);
+  const setListening = useMixerStore((s) => s.setListening);
   return (
-    <div className="@container relative flex flex-col gap-1.5 overflow-hidden rounded-xl border border-line-strong bg-linear-to-r from-accent/[0.09] to-transparent px-2.5 py-2 shadow-(--edge)">
+    <div className="@container relative flex flex-col gap-1.5 overflow-hidden rounded-xl border border-line-strong bg-raised px-2.5 py-2 shadow-(--edge)">
       <div className="flex items-center gap-2">
         <span className="text-[12.5px] font-semibold">Master</span>
         <span
@@ -166,9 +169,22 @@ export function MasterRow() {
         >
           {master.muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
         </Toggle>
+        <Toggle
+          on={listening}
+          tone="solo"
+          label={
+            listening
+              ? 'Stop listening'
+              : 'Listen on your headphones (bus A, or the soloed channels). Use headphones: speakers feed back.'
+          }
+          onClick={() => setListening(!listening)}
+        >
+          <Headphones size={13} />
+        </Toggle>
         <Fader
           label="Master level"
           db={master.volumeDb}
+          meter="master"
           onChange={(volumeDb) => updateMaster({ volumeDb })}
         />
       </div>

@@ -1,7 +1,7 @@
 import { useRef, type KeyboardEvent } from 'react';
 import { dbToFader, faderToDb, formatDb } from '../audio/levels';
 import { useDrag } from '../lib/useDrag';
-import { StereoMeter, SILENT } from './Meter';
+import { StereoMeter } from './Meter';
 
 /** Fine steps (dB) for the keyboard and the wheel. */
 const STEP_DB = 0.5;
@@ -12,13 +12,15 @@ interface FaderProps {
   /** Level in dB; null is all the way down. */
   db: number | null;
   onChange: (db: number | null) => void;
+  /** Whose level the meter in the track shows (a channel id, or 'master'). */
+  meter: string;
 }
 
 /**
  * A horizontal fader over its channel's meter: drag the cap, scroll to nudge, arrow keys for
  * half-dB steps (shift: 3 dB), double-click or Home for unity (0 dB, marked on the track).
  */
-export function Fader({ label, db, onChange }: FaderProps) {
+export function Fader({ label, db, onChange, meter }: FaderProps) {
   const track = useRef<HTMLDivElement>(null);
   const startPos = useRef(0);
   const pos = dbToFader(db ?? -Infinity);
@@ -68,7 +70,7 @@ export function Fader({ label, db, onChange }: FaderProps) {
     >
       {/* The meter sits in the track, on the fader's scale. */}
       <div className="absolute inset-x-0 top-1/2 h-2.5 -translate-y-1/2">
-        <StereoMeter left={SILENT} right={SILENT} />
+        <StereoMeter tap={meter} />
       </div>
       <span
         className="absolute top-0.5 bottom-0.5 w-px bg-white/25"

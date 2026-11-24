@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react';
 import { IconButton } from '../components/Button';
 import { ChannelEditor } from '../mixer/ChannelEditor';
 import { ChannelRow, MasterRow } from '../mixer/ChannelRow';
+import { StudioSound } from '../mixer/StudioSound';
 import { useMixerStore } from '../state/mixer';
 import { useUiStore } from '../state/ui';
 
@@ -18,6 +19,7 @@ export function MixerDock() {
       </div>
       <MasterRow />
       {editing && <ChannelEditor ch={editing} />}
+      <StudioSound />
     </div>
   );
 }

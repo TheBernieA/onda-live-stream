@@ -82,13 +82,16 @@ export const requestMicAccess = async (): Promise<boolean> =>
   (await requestAccess('audio')) === 'granted';
 export const requestCameraAccess = (): Promise<AccessResult> => requestAccess('video');
 
-/** The input as captured, untouched: the mixer does the processing. */
-export function rawInput(deviceId: string): MediaStreamConstraints {
+/**
+ * The input as captured, untouched: the mixer does the processing. `denoise` turns on the
+ * browser's own noise suppression (the mixer's Noise suppression switch).
+ */
+export function rawInput(deviceId: string, denoise = false): MediaStreamConstraints {
   return {
     audio: {
       ...(deviceId === 'default' ? {} : { deviceId: { exact: deviceId } }),
       echoCancellation: false,
-      noiseSuppression: false,
+      noiseSuppression: denoise,
       autoGainControl: false,
     },
   };

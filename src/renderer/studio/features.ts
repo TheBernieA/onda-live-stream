@@ -75,9 +75,9 @@ export const FEATURES = {
   mixer: {
     title: 'Pro audio mixer',
     description:
-      'In the stream now: each microphone’s fader, trim, pan and mute, the Media channel on videos and music, and the master fader with its limiter. Coming: EQ, compressor, gate and noise suppression on the stream, desktop audio, solo and the monitor and guest buses.',
+      'Every microphone and the Media channel with trim, sync delay, noise gate, noise suppression, low cut, 3-band EQ and compressor, then fader and pan, into the master with its limiter: what you set is what viewers hear. Live meters on every strip; Listen puts bus A (or the soloed channels) in your headphones. Coming: desktop audio and the guest bus.',
     icon: AudioLines,
-    status: 'preview',
+    status: 'available',
   },
   encoding: {
     title: 'Advanced output settings',
