@@ -216,21 +216,12 @@ export class Session {
    * stay as they are. False when it can't (not live, reconnecting, already as light as it goes).
    */
   lighten(by: 'user' | 'auto' = 'user'): boolean {
-    if (!this.child || this.status.state !== 'live' || this.status.error === 'reconnecting')
-      return false;
     const from = this.profile;
     const next = from && lighterProfile(from);
-    if (!from || !next) return false;
-    this.d.log.info('stream lightened', {
-      by,
-      from: `${from.height}p${from.fps}`,
-      to: `${next.height}p${next.fps}`,
-    });
+    if (!this.canChangeMode() || !from || !next) return false;
     this.heavier.push(from);
-    this.lighter = next;
     this.lightenedBy = by;
-    this.recovery.changed(Date.now(), 'lighter');
-    this.changeMode();
+    this.changeMode(next, 'lighter', by);
     return true;
   }
 
@@ -239,25 +230,39 @@ export class Session {
    * and new recording part as lightening. False when it can't (not lightened, not live).
    */
   restore(by: 'user' | 'auto' = 'user'): boolean {
-    if (!this.child || this.status.state !== 'live' || this.status.error === 'reconnecting')
-      return false;
-    const to = this.heavier.pop();
-    if (!to) return false;
-    this.d.log.info('stream back up', {
-      by,
-      from: this.profile ? `${this.profile.height}p${this.profile.fps}` : null,
-      to: `${to.height}p${to.fps}`,
-    });
+    if (!this.canChangeMode() || this.heavier.length === 0) return false;
+    const to = this.heavier.pop() as StreamProfile;
     // Back at the settings' own mode: resolve it from them again (as if never lightened).
-    this.lighter = this.heavier.length ? to : null;
-    if (!this.lighter) this.lightenedBy = null;
-    this.recovery.changed(Date.now(), 'heavier');
-    this.changeMode();
+    if (this.heavier.length === 0) this.lightenedBy = null;
+    this.changeMode(this.heavier.length ? to : null, 'heavier', by, to);
     return true;
   }
 
-  /** Restart the encoder at the newly chosen mode (the upload guard starts from its bitrate). */
-  private changeMode(): void {
+  /** A mode change can't happen while starting, stopping or reconnecting. */
+  private canChangeMode(): boolean {
+    return (
+      this.child !== null && this.status.state === 'live' && this.status.error !== 'reconnecting'
+    );
+  }
+
+  /**
+   * Restart the encoder at a new mode (null: the settings' own). The upload guard starts from
+   * the new mode's bitrate; a recording goes on as a new part.
+   */
+  private changeMode(
+    lighter: StreamProfile | null,
+    direction: 'lighter' | 'heavier',
+    by: 'user' | 'auto',
+    to: StreamProfile | null = lighter,
+  ): void {
+    const name = (p: StreamProfile | null): string | null => (p ? `${p.height}p${p.fps}` : null);
+    this.d.log.info(direction === 'lighter' ? 'stream lightened' : 'stream back up', {
+      by,
+      from: name(this.profile),
+      to: name(to),
+    });
+    this.lighter = lighter;
+    this.recovery.changed(Date.now(), direction);
     this.guard = null;
     this.restarts = 0;
     if (this.want.record) this.part += 1;
@@ -465,7 +470,7 @@ export class Session {
         lightened: this.lightenedBy,
         canLighten: lighterProfile(profile) !== null,
         easeOff: this.recovery.easeOff,
-        canRestore: false,
+        canRestore: this.recovery.offering,
         restoreTo: back ? { height: back.height, fps: back.fps } : null,
       },
       true,

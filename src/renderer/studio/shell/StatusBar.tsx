@@ -19,6 +19,7 @@ import { Sparkline } from '../components/Sparkline';
 import { streamSize } from '../../../engine/performance';
 import { BEHIND_MS } from '../../../engine/uploadGuard';
 import { cn } from '../lib/cn';
+import { streamMode } from '../lib/format';
 import { outputSummary } from '../lib/outputSummary';
 import { HISTORY, useAppMetrics, type MetricsHistory } from '../lib/useAppMetrics';
 import {
@@ -190,7 +191,7 @@ const ADVICE = {
   upload:
     'Your upload can’t carry this picture size even at the lowest bitrate. Choose Light in Settings › Output, or use a wired connection.',
   computer:
-    'This computer can’t encode fast enough: frames reach the encoder late. Onda paused the Edit preview; lighten the stream (a 2–3 second pause for viewers) or close other busy apps.',
+    'This computer can’t encode fast enough: frames reach the encoder late. Onda eased off the studio’s own work; lighten the stream (a 2–3 second pause for viewers) or close other busy apps.',
 } as const;
 
 function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: StreamHistory }) {
@@ -241,11 +242,11 @@ function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: S
       )}
       {live?.lightened && live.height && (
         <div className="mb-3 text-[11.5px] text-ink-3">
-          Lightened to {live.height}p {live.frameRate ?? 30} fps for now
+          Lightened to {streamMode(live.height, live.frameRate)} for now
           {live.lightened === 'auto' ? ' (by Onda)' : ''}. Your settings are unchanged.
           {live.canRestore && live.restoreTo && (
             <Button size="sm" className="mt-2" onClick={() => void restore()}>
-              Back to {live.restoreTo.height}p {live.restoreTo.fps} fps
+              Back to {streamMode(live.restoreTo.height, live.restoreTo.fps)}
             </Button>
           )}
         </div>

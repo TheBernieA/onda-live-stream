@@ -223,7 +223,7 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   (`overlay/LogoControls.tsx`, `overlay/BackgroundOptions.tsx`) over the picture.
 - **Where shared things live** (use these, don't redeclare): `studio/contract.ts` (every type and
   constant the page shares with main: IPC payloads, `mediaUrl`, `ACCOUNT_PLATFORMS`…; page code
-  never imports src/electron directly), `lib/format.ts` (`percent`, `seconds`, `fileSize`),
+  never imports src/electron directly), `lib/format.ts` (`percent`, `seconds`, `fileSize`, `streamMode`),
   `components/SectionLabel.tsx` (the small uppercase group label), `scenes/sceneItems.ts`
   (`NO_ITEMS`, `cornerPlacement`, `FULL_FRAME`, `clampAspect`), `scenes/sceneModel.ts`
   (`StageTarget`, `sceneFor`, `MAX_SCENES`), `lib/refPool.ts` (`LINGER_MS`), `lib/keys.ts`

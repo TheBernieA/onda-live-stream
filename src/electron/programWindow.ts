@@ -30,6 +30,7 @@ export class ProgramWindow {
   frame: ProgramFrame | null = null;
   /** The stream's size (frames painted at another scale are brought to it). */
   private size = { width: 0, height: 0 };
+  private fps = 30;
 
   constructor(
     private readonly d: {
@@ -88,6 +89,7 @@ export class ProgramWindow {
    * change mid-stream mustn't restart its videos, music or camera effects).
    */
   start(o: { width: number; height: number; fps: number }): void {
+    this.fps = o.fps;
     if (this.open && this.win) {
       const [w, h] = this.win.getContentSize();
       this.win.webContents.setFrameRate(o.fps);
@@ -144,10 +146,10 @@ export class ProgramWindow {
     });
     win.webContents.on('render-process-gone', (_e, details) => {
       this.d.log.warn('stream window crashed; reopening', { reason: details.reason });
-      // At the size it had then (a resize since doesn't reopen).
-      const size = this.size;
+      // At its current size and rate (a mode change since resized it, without reopening).
+      const now = { ...this.size, fps: this.fps };
       this.close();
-      this.start({ ...size, fps: o.fps });
+      this.start(now);
     });
     win.on('closed', () => {
       if (this.win === win) this.win = null;

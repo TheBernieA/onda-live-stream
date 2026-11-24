@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { StreamStatus } from '../contract';
 import { useSessionStore } from '../state/session';
+import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 import { recoveryNotices } from './recoveryNotices';
 
@@ -74,7 +75,7 @@ export function useSessionProblems(): void {
         body: 'Even at the lowest bitrate the stream falls behind. Choose Light (720p) in Settings › Output, or use a wired connection.',
       });
     }
-    for (const n of recoveryNotices(before, status)) {
+    for (const n of recoveryNotices(before, status, useStudioStore.getState().studioMode)) {
       const { action, ...rest } = n;
       notify({
         ...rest,

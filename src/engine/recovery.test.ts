@@ -76,13 +76,19 @@ describe('recovering from a computer that can’t keep up', () => {
     expect(acts).toEqual(['clear', 'restore']);
   });
 
-  it('only offers going back without auto-lighten (once per run)', () => {
+  it('only offers going back without auto-lighten, once, and the offer outlives a reconnect', () => {
     const r = new Recovery(false);
     const t = run(r, { lightened: 1 });
     t.feed(BAD, 8);
     t.change('lighter');
     t.restart();
     expect(t.feed(GOOD, 90)).toEqual(['clear', 'offerRestore']);
+    expect(r.offering).toBe(true);
+    t.restart(); // a reconnect: still on offer, not offered again
+    expect(r.offering).toBe(true);
+    expect(t.feed(GOOD, 90)).toEqual([]);
+    t.change('heavier'); // taken: the next step back is earned anew
+    expect(r.offering).toBe(false);
   });
 
   it('struggling again soon after going back up: stays light for the session', () => {

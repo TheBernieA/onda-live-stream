@@ -61,12 +61,20 @@ export class Recovery {
   /** The encoder restarted (samples start again; the warning is re-earned). */
   restarted(): void {
     this.advised = false;
-    this.offered = false;
   }
 
-  /** The mode changed (either way, by the creator or by Onda). */
+  /** Going back up is on offer now (it survives restarts such as reconnects). */
+  get offering(): boolean {
+    return this.offered && !this.advised;
+  }
+
+  /**
+   * The mode changed (either way, by the creator or by Onda: Onda's own steps from next() are
+   * already recorded, and recording one twice changes nothing).
+   */
   changed(now: number, direction: 'lighter' | 'heavier'): void {
     this.lastChange = now;
+    this.offered = false;
     if (direction === 'heavier') this.restoredAt = now;
   }
 

@@ -7,6 +7,15 @@ const s = (o: Partial<StreamStatus>): StreamStatus =>
 const titles = (b: StreamStatus | null, a: StreamStatus) =>
   recoveryNotices(b, a).map((n) => n.title);
 
+describe('without studio mode', () => {
+  it('doesn’t talk about an Edit preview there isn’t', () => {
+    const [n] = recoveryNotices(s({}), s({ advice: 'computer', canLighten: true }), false);
+    expect(n?.body).toMatch(/camera effects/);
+    const [back] = recoveryNotices(s({ easeOff: true }), s({ easeOff: false }), false);
+    expect(back?.body).toBe('The studio is back to full speed.');
+  });
+});
+
 describe('notices while coping with a computer that can’t keep up', () => {
   it('warns once, offering Lighten when there is a lighter mode', () => {
     const [n] = recoveryNotices(s({}), s({ advice: 'computer', canLighten: true }));
@@ -34,10 +43,14 @@ describe('notices while coping with a computer that can’t keep up', () => {
   it('struggling on after a lighter mode says so, rather than repeating the first warning', () => {
     expect(
       titles(
-        s({ easeOff: true, height: 720 }),
-        s({ easeOff: true, height: 720, advice: 'computer' }),
+        s({ easeOff: true, height: 720, lightened: 'user' }),
+        s({ easeOff: true, height: 720, lightened: 'user', advice: 'computer' }),
       ),
     ).toEqual(['Still can’t keep up at this mode']);
+    // Eased off for good but never lightened: a new warning, not "still".
+    expect(titles(s({ easeOff: true }), s({ easeOff: true, advice: 'computer' }))).toEqual([
+      'This computer can’t keep up with the stream',
+    ]);
   });
 
   it('a size change that isn’t Onda’s doing (new settings, a restart) says nothing', () => {

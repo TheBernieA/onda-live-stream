@@ -1,4 +1,5 @@
 import type { StreamStatus } from '../contract';
+import { streamMode as mode } from '../lib/format';
 
 export interface RecoveryNotice {
   tone: 'info' | 'error';
@@ -8,7 +9,6 @@ export interface RecoveryNotice {
   action?: { label: string; does: 'lighten' | 'restore' };
 }
 
-const mode = (h: number, fps: number | undefined): string => `${h}p ${fps ?? 30} fps`;
 const UNCHANGED = 'Your settings are unchanged; the next stream starts with them.';
 
 /**
@@ -18,14 +18,16 @@ const UNCHANGED = 'Your settings are unchanged; the next stream starts with them
 export function recoveryNotices(
   before: StreamStatus | null,
   status: StreamStatus,
+  /** Studio mode has an Edit preview to pause; the single picture only slows its effects. */
+  studioMode = true,
 ): RecoveryNotice[] {
   const out: RecoveryNotice[] = [];
   const live = status.state === 'live';
   if (status.advice === 'computer' && before?.advice !== 'computer') {
-    // Already eased off: it went on struggling through a restart (a lighter mode).
-    const still = before?.easeOff === true;
-    const lighter = status.canLighten
-      ? 'lighten the stream further (a 2–3 second pause), or close other busy apps.'
+    // Already lightened and eased off: it went on struggling at the lighter mode.
+    const still = Boolean(before?.easeOff && status.lightened);
+    const next = status.canLighten
+      ? `lighten the stream${still ? ' further' : ''} (a 2–3 second pause), or close other busy apps.`
       : 'the stream is as light as it goes: close other busy apps.';
     out.push({
       tone: 'error',
@@ -33,15 +35,19 @@ export function recoveryNotices(
         ? 'Still can’t keep up at this mode'
         : 'This computer can’t keep up with the stream',
       body: still
-        ? `Viewers may see stutter: ${lighter}`
-        : `Onda paused the Edit preview to free it up. If viewers still see stutter, ${status.canLighten ? 'lighten the stream (a 2–3 second pause), or close other busy apps.' : lighter}`,
+        ? `Viewers may see stutter: ${next}`
+        : `${studioMode ? 'Onda paused the Edit preview' : 'Onda slowed the studio’s camera effects'} to free it up. If viewers still see stutter, ${next}`,
       ...(status.canLighten
         ? { action: { label: 'Lighten stream', does: 'lighten' as const } }
         : {}),
     });
   } else if (live && before?.easeOff && !status.easeOff) {
     // The ease-off ended (the warning may have gone already, with a restart).
-    out.push({ tone: 'info', title: 'Keeping up again', body: 'The Edit preview is back.' });
+    out.push({
+      tone: 'info',
+      title: 'Keeping up again',
+      body: studioMode ? 'The Edit preview is back.' : 'The studio is back to full speed.',
+    });
   } else if (live && before?.state === 'live' && before.advice === 'computer' && !status.advice) {
     out.push({ tone: 'info', title: 'This computer is keeping up again' });
   }

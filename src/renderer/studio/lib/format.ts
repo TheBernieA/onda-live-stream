@@ -13,3 +13,7 @@ export const fileSize = (bytes: number): string =>
     : bytes >= 1e6
       ? `${(bytes / 1e6).toFixed(1)} MB`
       : `${Math.max(1, Math.round(bytes / 1e3))} KB`;
+
+/** A stream mode: "720p 30 fps". */
+export const streamMode = (height: number, fps: number | undefined): string =>
+  `${height}p ${fps ?? 30} fps`;
