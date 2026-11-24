@@ -1,0 +1,120 @@
+import { itemLabel } from '../scenes/itemInfo';
+import { PLATFORMS } from '../platforms/platforms';
+import { useAccountsStore } from './accounts';
+import { confirmThen } from './confirm';
+import { useMediaStore } from './media';
+import { useStreamKeysStore } from './streamKeys';
+import { useStudioStore } from './studio';
+import { useUiStore } from './ui';
+import type { AccountPlatform } from '../../../electron/ipcContract';
+
+/**
+ * Everything that deletes or forgets, each asking first. Every button, menu and shortcut that
+ * removes something calls one of these, so the question (and what it says goes with it) is the
+ * same wherever it's asked.
+ */
+
+const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+/** Remove an item (camera, media, text) from a scene. */
+export function removeSceneItem(sceneId: string, itemId: string): Promise<void> {
+  const s = useStudioStore.getState();
+  const item = s.items[sceneId]?.find((i) => i.id === itemId);
+  if (!item) return Promise.resolve();
+  const scene = s.scenes.find((x) => x.id === sceneId)?.name ?? 'this scene';
+  return confirmThen(
+    {
+      title: `Remove “${itemLabel(item)}”?`,
+      body: `It leaves ${scene}.${item.type === 'media' ? ' The file stays in Media.' : ''}`,
+      action: 'Remove',
+    },
+    () => {
+      useStudioStore.getState().removeItem(sceneId, itemId);
+      const sel = useUiStore.getState().selected;
+      if (sel?.itemId === itemId) useUiStore.getState().select(null);
+    },
+  );
+}
+
+export function deleteScene(sceneId: string): Promise<void> {
+  const s = useStudioStore.getState();
+  const scene = s.scenes.find((x) => x.id === sceneId);
+  if (!scene || s.scenes.length < 2) return Promise.resolve();
+  const n = s.items[sceneId]?.length ?? 0;
+  const live = s.activeSceneId === sceneId;
+  return confirmThen(
+    {
+      title: `Delete the scene “${scene.name}”?`,
+      body: [
+        n ? `Its ${plural(n, 'source')} and background go with it.` : 'It has nothing in it yet.',
+        live ? 'It’s live now: the next scene takes over.' : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      action: 'Delete scene',
+    },
+    () => useStudioStore.getState().removeScene(sceneId),
+  );
+}
+
+/** Take a file out of the media library (and every scene showing it). */
+export function removeMediaFile(mediaId: string): Promise<void> {
+  const name = useMediaStore.getState().items.find((m) => m.id === mediaId)?.name ?? 'this file';
+  const s = useStudioStore.getState();
+  const scenes = new Set([
+    ...Object.entries(s.items)
+      .filter(([, list]) => list.some((i) => i.type === 'media' && i.mediaId === mediaId))
+      .map(([id]) => id),
+    ...Object.entries(s.backgrounds)
+      .filter(([, bg]) => bg.kind === 'media' && bg.mediaId === mediaId)
+      .map(([id]) => id),
+  ]);
+  return confirmThen(
+    {
+      title: `Remove “${name}” from Media?`,
+      body: `${scenes.size ? `It also leaves ${plural(scenes.size, 'scene')} that show it. ` : ''}The file itself stays on your computer.`,
+      action: 'Remove',
+    },
+    () => useMediaStore.getState().remove(mediaId),
+  );
+}
+
+export function removeDestination(id: string): Promise<void> {
+  const d = useStudioStore.getState().destinations.find((x) => x.id === id);
+  if (!d) return Promise.resolve();
+  return confirmThen(
+    {
+      title: `Remove ${d.name}?`,
+      body: `Onda stops streaming to it${PLATFORMS[d.platform].server === 'address' ? '' : ' and forgets its stream key'}.`,
+      action: 'Remove destination',
+    },
+    async () => {
+      await useStreamKeysStore.getState().forget(id);
+      useStudioStore.getState().removeDestination(id);
+    },
+  );
+}
+
+export function forgetStreamKey(id: string): Promise<void> {
+  const name = useStudioStore.getState().destinations.find((x) => x.id === id)?.name;
+  return confirmThen(
+    {
+      title: `Forget ${name ? `${name}’s` : 'this'} stream key?`,
+      body: 'It’s deleted from your keychain. You’ll paste it again before going live there.',
+      action: 'Forget key',
+    },
+    () => useStreamKeysStore.getState().forget(id),
+  );
+}
+
+export function disconnectAccount(platform: AccountPlatform): Promise<void> {
+  const name = PLATFORMS[platform].name;
+  return confirmThen(
+    {
+      title: `Disconnect your ${name} account?`,
+      body: `Onda stops reading its chat and gives back its access. Your channel and its videos aren’t affected; you can connect again any time.`,
+      action: 'Disconnect',
+    },
+    () => useAccountsStore.getState().disconnect(platform),
+  );
+}

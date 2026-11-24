@@ -22,6 +22,7 @@ import { useDrag } from '../lib/useDrag';
 import { ANCHORS, dropLogo, logoBox } from '../overlay/logoPlacement';
 import { itemAspect } from '../scenes/itemInfo';
 import type { CameraSceneItem, MediaSceneItem, Placement, SceneItem } from '../scenes/sceneItems';
+import { removeSceneItem } from '../state/deletions';
 import { usePrefsStore } from '../state/prefs';
 import { useStudioStore } from '../state/studio';
 import { useUiStore, type StageKey } from '../state/ui';
@@ -297,9 +298,7 @@ function ItemToolbar({
   above: boolean;
 }) {
   const update = useStudioStore((s) => s.updateItem);
-  const remove = useStudioStore((s) => s.removeItem);
   const raise = useStudioStore((s) => s.raiseItem);
-  const select = useUiStore((s) => s.select);
   const openDrawer = useUiStore((s) => s.openDrawer);
   const p = item.placement;
   const place = (patch: Partial<Placement>): void =>
@@ -392,14 +391,7 @@ function ItemToolbar({
       <Tool label="Hide" onClick={() => update(sceneId, item.id, { visible: false })}>
         <EyeOff size={13} />
       </Tool>
-      <Tool
-        label="Remove"
-        danger
-        onClick={() => {
-          remove(sceneId, item.id);
-          select(null);
-        }}
-      >
+      <Tool label="Remove" danger onClick={() => void removeSceneItem(sceneId, item.id)}>
         <Trash size={13} />
       </Tool>
     </div>

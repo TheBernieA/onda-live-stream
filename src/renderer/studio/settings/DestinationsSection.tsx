@@ -5,6 +5,7 @@ import { Button, IconButton } from '../components/Button';
 import { PlatformMark } from '../components/PlatformMark';
 import { Switch } from '../components/Switch';
 import { MAX_DESTINATIONS, PLATFORMS } from '../platforms/platforms';
+import { removeDestination } from '../state/deletions';
 import { useStreamKeysStore } from '../state/streamKeys';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
@@ -13,10 +14,8 @@ import { PageHeader } from './parts';
 export function DestinationsSection() {
   const destinations = useStudioStore((s) => s.destinations);
   const update = useStudioStore((s) => s.updateDestination);
-  const remove = useStudioStore((s) => s.removeDestination);
   const saved = useStreamKeysStore((s) => s.saved);
   const refresh = useStreamKeysStore((s) => s.refresh);
-  const forget = useStreamKeysStore((s) => s.forget);
   const open = useUiStore((s) => s.openDestinationDialog);
   const ids = destinations.map((d) => d.id).join(',');
 
@@ -71,10 +70,7 @@ export function DestinationsSection() {
               <IconButton
                 icon={Trash}
                 label="Remove destination"
-                onClick={() => {
-                  void forget(d.id);
-                  remove(d.id);
-                }}
+                onClick={() => void removeDestination(d.id)}
               />
             </li>
           );

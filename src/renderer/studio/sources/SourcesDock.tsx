@@ -4,6 +4,7 @@ import { cn } from '../lib/cn';
 import { itemIcon, itemLabel } from '../scenes/itemInfo';
 import type { SceneItem } from '../scenes/sceneItems';
 import { sceneFor } from '../scenes/sceneModel';
+import { removeSceneItem } from '../state/deletions';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 import { SOURCE_KINDS } from './catalog';
@@ -20,7 +21,6 @@ export function SourcesDock() {
   const scene = useStudioStore((s) => s.scenes.find((x) => x.id === sceneId));
   const items = useStudioStore((s) => s.items[sceneId] ?? NO_ITEMS);
   const update = useStudioStore((s) => s.updateItem);
-  const remove = useStudioStore((s) => s.removeItem);
   const selected = useUiStore((s) => (s.selected?.sceneId === sceneId ? s.selected.itemId : null));
   const select = useUiStore((s) => s.select);
   const openPicker = useUiStore((s) => s.openSourcePicker);
@@ -102,7 +102,7 @@ export function SourcesDock() {
                   label="Remove"
                   size="sm"
                   className="opacity-0 group-hover:opacity-100"
-                  onClick={() => remove(sceneId, it.id)}
+                  onClick={() => void removeSceneItem(sceneId, it.id)}
                 />
               </div>
             </li>

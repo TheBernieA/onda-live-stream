@@ -3,6 +3,7 @@ import { CheckCircle2, ExternalLink, LogIn } from 'lucide-react';
 import type { AccountPlatform, ConnectFailure } from '../../../electron/ipcContract';
 import { Button } from '../components/Button';
 import { useAccountsStore } from '../state/accounts';
+import { disconnectAccount } from '../state/deletions';
 import { useUiStore } from '../state/ui';
 import { PLATFORMS } from './platforms';
 
@@ -41,7 +42,6 @@ export function AccountConnect({ platform }: { platform: AccountPlatform }) {
   const refresh = useAccountsStore((s) => s.refresh);
   const connect = useAccountsStore((s) => s.connect);
   const cancel = useAccountsStore((s) => s.cancel);
-  const disconnect = useAccountsStore((s) => s.disconnect);
   const notify = useUiStore((s) => s.notify);
   const name = PLATFORMS[platform].name;
 
@@ -62,7 +62,7 @@ export function AccountConnect({ platform }: { platform: AccountPlatform }) {
           <div className="truncate text-[13px] font-medium">{account.name}</div>
           <div className="text-xs text-ink-3">{name} account connected</div>
         </div>
-        <Button size="sm" variant="ghost" onClick={() => void disconnect(platform)}>
+        <Button size="sm" variant="ghost" onClick={() => void disconnectAccount(platform)}>
           Disconnect
         </Button>
       </div>

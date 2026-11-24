@@ -204,6 +204,10 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
 - **Logo and background** aren't docks: Settings › Logo & background, and the Logo / Background
   buttons in the preview header (`studio/QuickLooks.tsx`) open the same controls
   (`overlay/LogoControls.tsx`, `overlay/BackgroundOptions.tsx`) over the picture.
+- **Deleting asks first**: every delete or forget goes through `state/deletions.ts`
+  (removeSceneItem, deleteScene, removeMediaFile, removeDestination, forgetStreamKey,
+  disconnectAccount), which asks with `askConfirm` (`state/confirm.ts`, one `ConfirmDialog` in
+  App) and says what goes with it. A new delete belongs there, not inline in a button.
 - **Reusable UI** in `components/` (Button, IconButton, Badge/StatusBadge/FeatureBadge, Switch,
   Slider, Segmented, Row/TextInput/Select, Popover/MenuItem, EmptyState, PlatformMark,
   SoonPanel). Tooltips: put `data-tip` (and `data-tip-side`: top, right) on an element;

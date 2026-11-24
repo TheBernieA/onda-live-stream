@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { ConfirmDialog } from './components/ConfirmDialog';
 import { TooltipLayer } from './components/TooltipLayer';
 import { DestinationDialog } from './platforms/DestinationDialog';
 import { AddSourceDialog } from './sources/AddSourceDialog';
@@ -40,6 +41,7 @@ export function App() {
       <StatusBar />
       <DestinationDialog />
       <AddSourceDialog />
+      <ConfirmDialog />
       <Toasts />
       <TooltipLayer />
       <BackgroundAudio />

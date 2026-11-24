@@ -6,6 +6,7 @@ import { Modal } from '../components/Modal';
 import { PlatformMark } from '../components/PlatformMark';
 import { Switch } from '../components/Switch';
 import { cn } from '../lib/cn';
+import { forgetStreamKey } from '../state/deletions';
 import { useStreamKeysStore } from '../state/streamKeys';
 import { useStudioStore, type Destination } from '../state/studio';
 import { useUiStore, type DestinationDialog as DialogState } from '../state/ui';
@@ -98,7 +99,6 @@ function DestinationFormView({
   );
   const hasKey = useStreamKeysStore((s) => (editing ? (s.saved[editing.id] ?? false) : false));
   const saveKey = useStreamKeysStore((s) => s.save);
-  const forgetKey = useStreamKeysStore((s) => s.forget);
   const refresh = useStreamKeysStore((s) => s.refresh);
   const notify = useUiStore((s) => s.notify);
 
@@ -281,7 +281,7 @@ function DestinationFormView({
             {editing && hasKey && (
               <button
                 type="button"
-                onClick={() => void forgetKey(editing.id)}
+                onClick={() => void forgetStreamKey(editing.id)}
                 className="shrink-0 text-ink-3 hover:text-live"
               >
                 Forget key

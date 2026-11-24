@@ -18,6 +18,7 @@ import { Segmented } from '../components/Segmented';
 import { cn } from '../lib/cn';
 import { freeCorner, type MediaSceneItem } from '../scenes/sceneItems';
 import { usePlaceItem, type PlaceTarget } from '../scenes/usePlaceItem';
+import { removeMediaFile } from '../state/deletions';
 import { useMediaStore } from '../state/media';
 import { usePlayerStore } from '../state/player';
 import { useStudioStore } from '../state/studio';
@@ -120,7 +121,6 @@ export function MediaPanel() {
 }
 
 function MediaCard({ m }: { m: MediaItem }) {
-  const remove = useMediaStore((s) => s.remove);
   const studioMode = useStudioStore((s) => s.studioMode);
   const placeItem = usePlaceItem();
   const play = usePlayerStore((s) => s.play);
@@ -190,7 +190,7 @@ function MediaCard({ m }: { m: MediaItem }) {
           type="button"
           aria-label={`Remove ${m.name}`}
           data-tip="Remove from media"
-          onClick={() => void remove(m.id)}
+          onClick={() => void removeMediaFile(m.id)}
           className="absolute top-1 right-1 grid size-6 place-items-center rounded-md bg-black/60 text-ink-2 opacity-0 backdrop-blur transition group-hover:opacity-100 hover:text-live"
         >
           <Trash size={12} />

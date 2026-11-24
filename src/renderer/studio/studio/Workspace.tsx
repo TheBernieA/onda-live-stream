@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { DockZone } from '../docks/DockZone';
-import { useStudioStore } from '../state/studio';
+import { useConfirmStore } from '../state/confirm';
+import { removeSceneItem } from '../state/deletions';
 import { useUiStore } from '../state/ui';
 import { PreviewStage } from './PreviewStage';
 
@@ -26,9 +27,9 @@ function useDeleteSelected(): void {
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       const sel = useUiStore.getState().selected;
-      if (!sel) return;
-      useStudioStore.getState().removeItem(sel.sceneId, sel.itemId);
-      useUiStore.getState().select(null);
+      if (!sel || useConfirmStore.getState().pending) return;
+      e.preventDefault();
+      void removeSceneItem(sel.sceneId, sel.itemId);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);

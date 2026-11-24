@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Trash } from 'lucide-react';
 import { IconButton } from '../components/Button';
 import { cn } from '../lib/cn';
+import { deleteScene } from '../state/deletions';
 import { useStudioStore, type Scene } from '../state/studio';
 
 /** Hues for scene thumbnails until the compositor draws real ones. */
@@ -33,7 +34,6 @@ function SceneCard({ scene, index }: { scene: Scene; index: number }) {
   const canRemove = useStudioStore((s) => s.scenes.length > 1);
   const select = useStudioStore((s) => s.selectScene);
   const rename = useStudioStore((s) => s.renameScene);
-  const remove = useStudioStore((s) => s.removeScene);
   const [renaming, setRenaming] = useState(false);
   const tint = TINTS[index % TINTS.length] ?? '#7c6cff';
 
@@ -94,7 +94,7 @@ function SceneCard({ scene, index }: { scene: Scene; index: number }) {
           icon={Trash}
           label="Delete scene"
           size="sm"
-          onClick={() => remove(scene.id)}
+          onClick={() => void deleteScene(scene.id)}
           className="absolute top-1.5 left-7 bg-black/55 text-ink-2 opacity-0 backdrop-blur group-hover:opacity-100 hover:text-live"
         />
       )}
