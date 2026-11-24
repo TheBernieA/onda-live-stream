@@ -189,7 +189,7 @@ const STATE_BADGE: Record<string, { label: string; tone: string }> = {
 
 const ADVICE = {
   upload:
-    'Your upload can’t carry this picture size even at the lowest bitrate. Choose Light in Settings › Output, or use a wired connection.',
+    'Your upload can’t carry this picture size even at the lowest bitrate. A smaller picture looks better at the bitrate it carries: lighten the stream, or use a wired connection.',
   computer:
     'This computer can’t encode fast enough: frames reach the encoder late. Onda eased off the studio’s own work; lighten the stream (a 2–3 second pause for viewers) or close other busy apps.',
 } as const;
@@ -233,7 +233,7 @@ function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: S
       {live?.advice && (
         <div className="mb-3 rounded-lg bg-warn/10 px-3 py-2 text-[12px] text-warn">
           {ADVICE[live.advice]}
-          {live.advice === 'computer' && live.canLighten && (
+          {live.canLighten && (
             <Button size="sm" className="mt-2" onClick={() => void lighten()}>
               Lighten stream
             </Button>
@@ -302,8 +302,14 @@ function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: S
             label="Late frames"
             value={live ? String(live.dropped) : '—'}
             unit="in all"
-            warn={(last(history.late) ?? 0) > 2}
-            tip="Frames the encoder couldn’t take on time, sent as a repeat of the picture. A few now and then are fine; a steady stream means the computer or the upload can’t keep up."
+            // Late while the upload stalls is the delay's story (its tile warns), not this one's.
+            warn={(last(history.late) ?? 0) > 2 && (live?.delayMs ?? 0) < 1000}
+            tip="Frames the encoder couldn’t take on time, sent as a repeat of the picture. A few now and then are fine. While the upload stalls, ffmpeg can’t take frames either: those are counted apart."
+            extra={
+              live?.droppedUpload
+                ? `${live.droppedUpload.toLocaleString()} in upload stalls`
+                : undefined
+            }
           >
             <Sparkline
               values={history.late}

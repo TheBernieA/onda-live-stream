@@ -243,6 +243,8 @@ export interface StreamStatus {
   speed: number;
   /** Frames the encoder couldn't take in time. */
   dropped: number;
+  /** Of those, the ones late because the upload stalled (not the computer's doing). */
+  droppedUpload?: number;
   /** How far behind live the stream is as it leaves this computer, in ms (null until known). */
   delayMs: number | null;
   /** The bitrate the stream has lowered itself to, to fit the upload (kb/s); null at full rate. */

@@ -21,20 +21,42 @@ const HOLD_MS = 6000;
 const GAP_MS = 30_000;
 /** Each step down keeps this share of the bitrate. */
 const STEP = 0.7;
+/** Down from its worst by this much: the backlog is draining, the stream is recovering. */
+const DRAINING_MS = 500;
+/**
+ * Falling behind this fast (seconds per second) means almost nothing is getting through: a
+ * stall (Wi-Fi dropping out), not a bitrate too high for the upload. A lower bitrate wouldn't
+ * help, so it waits for the connection to come back. (Too high a bitrate for an upload that
+ * carries C of B kb/s falls behind at 1 − C/B: slower, and it doesn't come back.)
+ */
+const STALL_RATE = 0.85;
+/** Stalled this long: restart (if the servers answer) to get a fresh connection. */
+const STALL_RESTART_MS = 20_000;
+/**
+ * At the floor, a restart only throws a backlog away, at the cost of a break of several
+ * seconds: worth it only when the backlog is big (viewers don't see a delay, they see a break).
+ */
+const CATCH_UP_MS = 10_000;
 
 export type GuardAction = { kind: 'lower'; kbps: number } | { kind: 'catchUp' } | null;
 
 export class UploadGuard {
   private kbps: number;
+  /** Since when it has been behind (and not recovering), and how far behind it was then. */
   private behindSince: number | null = null;
+  private behindFrom = 0;
+  /** The furthest behind since then. */
+  private worst = 0;
   private lastAction = -Infinity;
 
   constructor(
     private readonly target: number,
     /** Never below this: under it a 1080p picture turns to mush (better: a smaller size). */
     readonly floor = Math.max(1500, Math.round(target * 0.35)),
+    /** Start lower than the target (a lighter mode chosen because the upload is slow). */
+    start = target,
   ) {
-    this.kbps = target;
+    this.kbps = Math.min(target, Math.max(floor, start));
   }
 
   /** The bitrate the encoder should use. */
@@ -58,15 +80,33 @@ export class UploadGuard {
       this.behindSince = null;
       return null;
     }
-    if (delayMs < BEHIND_MS) return null;
-    this.behindSince ??= at;
-    if (at - this.behindSince < HOLD_MS || at - this.lastAction < GAP_MS) return null;
-    this.lastAction = at;
-    this.behindSince = null;
+    if (delayMs < BEHIND_MS && this.behindSince === null) return null;
+    // Behind, or recovering from it: draining means it's coming back by itself.
+    if (this.behindSince === null || delayMs < this.worst - DRAINING_MS) {
+      this.behindSince = at;
+      this.behindFrom = delayMs;
+      this.worst = delayMs;
+      return null;
+    }
+    this.worst = Math.max(this.worst, delayMs);
+    const held = at - this.behindSince;
+    if (held < HOLD_MS || at - this.lastAction < GAP_MS) return null;
+    const rate = (delayMs - this.behindFrom) / held;
+    if (rate >= STALL_RATE) {
+      // Nothing getting through: wait for the connection, then try a fresh one.
+      if (held < STALL_RESTART_MS) return null;
+      return this.act({ kind: 'catchUp' }, at);
+    }
     if (this.kbps > this.floor) {
       this.kbps = Math.max(this.floor, Math.round(this.kbps * STEP));
-      return { kind: 'lower', kbps: this.kbps };
+      return this.act({ kind: 'lower', kbps: this.kbps }, at);
     }
-    return { kind: 'catchUp' };
+    return delayMs >= CATCH_UP_MS ? this.act({ kind: 'catchUp' }, at) : null;
+  }
+
+  private act(a: NonNullable<GuardAction>, at: number): GuardAction {
+    this.lastAction = at;
+    this.behindSince = null;
+    return a;
   }
 }

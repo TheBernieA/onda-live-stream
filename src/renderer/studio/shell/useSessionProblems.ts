@@ -72,7 +72,12 @@ export function useSessionProblems(): void {
       notify({
         tone: 'error',
         title: 'Your upload is too slow for this picture size',
-        body: 'Even at the lowest bitrate the stream falls behind. Choose Light (720p) in Settings › Output, or use a wired connection.',
+        body: status.canLighten
+          ? 'Even at the lowest bitrate the stream falls behind. A smaller picture looks better at the bitrate your upload carries: lighten the stream (a 2–3 second pause), or use a wired connection.'
+          : 'Even at the lowest bitrate the stream falls behind. Use a wired connection, or close anything else using the internet.',
+        ...(status.canLighten
+          ? { action: { label: 'Lighten stream', run: () => void lighten() } }
+          : {}),
       });
     }
     for (const n of recoveryNotices(before, status, useStudioStore.getState().studioMode)) {
