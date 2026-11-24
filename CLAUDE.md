@@ -272,7 +272,7 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
 | `bitrate.ts` | Adaptive bitrate (lower on delay, climb back, ceiling, reconnect advice) | `BitrateController` |
 | `audioClock.ts` | Sound kept to the clock (silence for gaps, late batches dropped, drift nudge) | `AudioClock`, `BYTES_PER_SECOND` |
 | `soundWatch.ts` | Live but silent for 15 s | `SoundWatch`, `SILENT_MS` |
-| `health.ts` | CPU/memory sampling of a process; "struggling" | `sampleProcess`, `isStruggling`, `Ring`, `parsePs` |
+| `health.ts` | CPU/memory sampling of a process; "struggling", "keeping up again" | `sampleProcess`, `isStruggling`, `isKeepingUp`, `Ring`, `parsePs` |
 | `reachability.ts` | Is a destination's server answering (TCP connect, never the key) | `endpointOf`, `anyReachable` |
 | `benchmark.ts` | "Check this computer": test encodes per mode | `runBenchmark`, `benchmarkArgs`, `pickBenchmarkMode` |
 | `performance.ts` | Light/Balanced/Quality/Custom profiles; Auto from the machine | `resolvePerformance`, `autoMode`, `performanceProfile`, `streamSize` |
@@ -313,7 +313,13 @@ file). **Health panel** (status bar): stream tiles with 2 minutes of history
 (`lib/streamHistory.ts`, sampled in `HealthMonitor` even while closed), ffmpeg's CPU/memory added
 to Onda's (`appMetrics` + `session.encoderPid`); `kbps` falls back to the recording's growth, else
 the target (`kbpsSource`), since ffmpeg reports N/A when tee'ing or writing MP4. `isStruggling`
-(every 2 s) → `advice: 'computer'`; one burst of late frames doesn't count. A recording started with the stream
+(every 2 s) → `advice: 'computer'`; one burst of late frames doesn't count. **Can't keep up**: the studio eases off for
+the rest of the session (`state/relief.ts`: Edit preview paused with "Show preview", camera
+effects on the studio's pictures at every other frame; the stream window never follows it);
+`Session.lighten` restarts one mode lighter (`lighterProfile`; status `lightened`, `height`,
+`frameRate`, `canLighten`; settings unchanged), from the notice's or Health banner's "Lighten
+stream", or by itself with `autoLighten` (30 s after the advice, ≥ 60 s apart); `isKeepingUp`
+(30 s clean) clears the advice. A recording started with the stream
 (`recordingWithStream`) ends with it. YouTube readings: `src/electron/youtube/` (shared
 `findLiveBroadcast` with the "Stream now" fallback, `broadcastStats`, `channelStreams`;
 `keyChannels.ts`: which connected channel a destination's key opens (each channel's own key

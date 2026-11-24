@@ -40,6 +40,8 @@ const PrefsSchema = z.object({
   quality: S.quality,
   encoding: S.encoding,
   recordWhileStreaming: z.boolean(),
+  /** Lighten the stream by itself when this computer can't keep up (StreamSettings.autoLighten). */
+  autoLighten: z.boolean().prefault(false),
   /** How every meter in Onda reads and falls (audio/meterBallistics.ts). */
   meters: MetersSchema.prefault({ decay: 'fast', peak: 'sample' }),
   /** Where you listen (bus A): an output device id, or 'default'. */
@@ -66,6 +68,7 @@ interface PrefsState extends Prefs {
   setEncoding: (e: Partial<Encoding>) => void;
   resetEncoding: () => void;
   setRecordWhileStreaming: (on: boolean) => void;
+  setAutoLighten: (on: boolean) => void;
   setMeters: (m: Partial<Prefs['meters']>) => void;
   setMonitorDevice: (id: string) => void;
   setCamera: (c: Partial<Prefs['camera']>) => void;
@@ -82,6 +85,7 @@ export const usePrefsStore = create<PrefsState>()(
       quality: defaults.quality,
       encoding: defaults.encoding,
       recordWhileStreaming: defaults.recording.recordWhileStreaming,
+      autoLighten: defaults.autoLighten,
       meters: { decay: 'fast', peak: 'sample' },
       monitorDeviceId: 'default',
       camera: { deviceId: '', quality: '1080p', mirror: true, onOpen: true },
@@ -95,6 +99,7 @@ export const usePrefsStore = create<PrefsState>()(
           encoding: { ...DEFAULT_ENCODING, audioEncoder: s.encoding.audioEncoder },
         })),
       setRecordWhileStreaming: (recordWhileStreaming) => set({ recordWhileStreaming }),
+      setAutoLighten: (autoLighten) => set({ autoLighten }),
       setMeters: (m) => set((s) => ({ meters: { ...s.meters, ...m } })),
       setMonitorDevice: (monitorDeviceId) => set({ monitorDeviceId }),
       setCamera: (c) => set((s) => ({ camera: { ...s.camera, ...c } })),
@@ -106,6 +111,7 @@ export const usePrefsStore = create<PrefsState>()(
       quality: s.quality,
       encoding: s.encoding,
       recordWhileStreaming: s.recordWhileStreaming,
+      autoLighten: s.autoLighten,
       meters: s.meters,
       monitorDeviceId: s.monitorDeviceId,
       camera: s.camera,

@@ -172,6 +172,11 @@ export const StreamSettingsSchema = z.object({
   /** Simple: the performance mode decides everything. Advanced: `quality` and `encoding` as set. */
   outputMode: z.enum(['simple', 'advanced']).default('simple'),
   encoding: EncodingSchema.prefault({}),
+  /**
+   * While live, if this computer still can't keep up 30 s after the warning, switch the stream
+   * to the next lighter mode by itself (a 2–3 s pause for viewers; at most once a minute).
+   */
+  autoLighten: z.boolean().default(false),
   /** The last benchmark result: the best mode it managed, and when. */
   benchmark: z
     .object({
@@ -258,6 +263,16 @@ export interface StreamStatus {
    * 'computer': this computer can't encode fast enough (try Light, close other apps).
    */
   advice?: 'upload' | 'computer' | null;
+  /** The picture being sent now (height and frame rate; absent until encoding). */
+  height?: number;
+  frameRate?: number;
+  /**
+   * The stream runs lighter than the settings, for this session: 'user' (Lighten stream) or
+   * 'auto' (Lighten by itself). Null at the settings' own mode.
+   */
+  lightened?: 'user' | 'auto' | null;
+  /** A lighter mode exists (Lighten stream can be offered). */
+  canLighten?: boolean;
 }
 
 /** A picture on the GPU as a page receives it (a WebCodecs VideoFrame; close it when done). */

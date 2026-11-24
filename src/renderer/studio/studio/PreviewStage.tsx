@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, Check, ChevronDown, Columns2, Frame, MonitorPlay } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Columns2, Frame, MonitorPlay, Pause } from 'lucide-react';
 import { MenuItem, MenuLabel, Popover } from '../components/Popover';
-import { IconButton } from '../components/Button';
+import { Button, IconButton } from '../components/Button';
 import { stageContent } from '../scenes/liveView';
 import { useSendLive } from '../scenes/useSendLive';
 import { cn } from '../lib/cn';
@@ -11,6 +11,7 @@ import { QuickLooks } from './QuickLooks';
 import { Picture } from './Picture';
 import { usePlacementDrag } from './usePlacementDrag';
 import { usePrefsStore } from '../state/prefs';
+import { previewPaused, useReliefStore } from '../state/relief';
 import { useStudioStore } from '../state/studio';
 import { Divider } from '../components/Divider';
 
@@ -242,6 +243,9 @@ function Stage({
   audible = false,
 }: StageProps) {
   const isLive = stageKey === 'live';
+  // The computer can't keep up with the stream: Edit stops drawing (its cameras and effects
+  // close) until the creator asks for it back. Live and the stream carry on.
+  const paused = useReliefStore((s) => stageKey === 'edit' && previewPaused(s));
   // The placeholder shows only on a truly empty picture: no background and nothing showing
   // (a hidden, i.e. switched-off, camera leaves its scene's background in view).
   const empty = useStudioStore((s) => {
@@ -272,18 +276,43 @@ function Stage({
       )}
       style={{ width: 'min(100cqw, calc(100cqh * 16 / 9))' }}
     >
-      <Picture
-        sceneId={sceneId}
-        stageKey={stageKey}
-        stage={stage}
-        editable={editable}
-        audible={audible}
-        fadeMs={fadeMs}
-        take={take}
-        logoDrag={{ live: drag, onPointerDown: onMove }}
-        under={empty && <EmptyPicture caption={caption} />}
-        over={(guides || drag) && <Guides />}
-      />
+      {paused ? (
+        <PausedPicture />
+      ) : (
+        <Picture
+          sceneId={sceneId}
+          stageKey={stageKey}
+          stage={stage}
+          editable={editable}
+          audible={audible}
+          fadeMs={fadeMs}
+          take={take}
+          logoDrag={{ live: drag, onPointerDown: onMove }}
+          under={empty && <EmptyPicture caption={caption} />}
+          over={(guides || drag) && <Guides />}
+        />
+      )}
+    </div>
+  );
+}
+
+function PausedPicture() {
+  const show = useReliefStore((s) => s.showPreviewAnyway);
+  return (
+    <div className="absolute inset-0 grid place-items-center p-[6cqw]">
+      <div className="flex max-w-[34ch] flex-col items-center gap-2 text-center">
+        <Pause size={20} className="text-white/60" />
+        <div className="text-[clamp(12px,2.6cqw,15px)] font-semibold text-white/85">
+          Preview paused to help the stream
+        </div>
+        <div className="text-[clamp(10px,1.7cqw,12px)] leading-relaxed text-white/45">
+          This computer couldn’t keep up, so Onda stopped drawing Edit. Live and the stream carry
+          on. You can still send scenes live.
+        </div>
+        <Button size="sm" className="mt-1" onClick={show}>
+          Show preview
+        </Button>
+      </div>
     </div>
   );
 }

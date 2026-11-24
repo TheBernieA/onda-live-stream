@@ -34,7 +34,10 @@ _Updated 2026-11-24._
 - [ ] Adaptive bitrate (`BitrateController`): lower on delay, climb back.
 - [ ] Reconnects checked with `anyReachable`, a 10-minute outage window, fallback ingests.
 - [ ] Switch to a fallback ingest when the first start is stuck.
-- [ ] Health sampling (CPU and memory of ffmpeg + app); advise Light when struggling.
+- [x] Health sampling (CPU and memory of ffmpeg + app); advise Light when struggling.
+- [x] Can't keep up: the studio eases off (Edit paused, studio effects at half rate), "Lighten
+  stream" (one mode lighter for the session), optional auto-lighten (Settings › Output, off).
+- [ ] Check the relief path on a computer that really struggles (not reproducible on this Mac).
 - [ ] Stream preview frames for a preview window.
 - [ ] End-to-end tests: record, stream to a local RTMP server, reconnect through a freezing proxy
   (port `reference/lampstand/e2e/`).

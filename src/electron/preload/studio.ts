@@ -105,6 +105,9 @@ const api = {
       ipcRenderer.invoke(Channels.sessionStart, req) as Promise<StreamStatus | null>,
     stop: (what: { stream: boolean; record: boolean }): Promise<boolean | null> =>
       ipcRenderer.invoke(Channels.sessionStop, what) as Promise<boolean | null>,
+    /** Restart the stream one mode lighter for this session (false: it can't). */
+    lighten: (): Promise<boolean | null> =>
+      ipcRenderer.invoke(Channels.sessionLighten) as Promise<boolean | null>,
     onStatus: (cb: (s: StreamStatus) => void): (() => void) => listen(Channels.sessionStatus, cb),
   },
   /** The stream's title, description and thumbnail onto every connected channel. */

@@ -15,6 +15,8 @@ interface SessionState {
   /** Go live (stream: true) and/or record. */
   start: (what: { stream: boolean; record: boolean }) => Promise<void>;
   stop: (what: { stream: boolean; record: boolean }) => Promise<void>;
+  /** Restart the stream one mode lighter for this session (the settings stay as they are). */
+  lighten: () => Promise<boolean>;
 }
 
 /** What main needs to go live: the channels and the stream settings, as the studio has them. */
@@ -35,6 +37,7 @@ function request(what: { stream: boolean; record: boolean }) {
       outputMode: p.outputMode,
       quality: p.quality,
       encoding: p.encoding,
+      autoLighten: p.autoLighten,
       recording: { folder: null, recordWhileStreaming: p.recordWhileStreaming },
     }),
   };
@@ -56,6 +59,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
     if (what.record) set({ recordingWithStream: false });
     await window.onda.session.stop(what);
   },
+  lighten: async () => (await window.onda.session.lighten()) ?? false,
 }));
 
 /** Listen for the session's status (App does, for the page's life). */

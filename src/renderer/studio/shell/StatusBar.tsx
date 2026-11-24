@@ -13,8 +13,10 @@ import {
   type LucideIcon,
   Timer,
 } from 'lucide-react';
+import { Button } from '../components/Button';
 import { Popover } from '../components/Popover';
 import { Sparkline } from '../components/Sparkline';
+import { streamSize } from '../../../engine/performance';
 import { BEHIND_MS } from '../../../engine/uploadGuard';
 import { cn } from '../lib/cn';
 import { outputSummary } from '../lib/outputSummary';
@@ -48,13 +50,29 @@ export function StatusBar() {
   const metrics = useAppMetrics();
   const out = outputSummary({ performance, outputMode, quality });
   const toOutput = (): void => openSettings('output');
+  // Lightened while live: what's going out now, not what the settings say.
+  const lightened = useSessionStore((s) =>
+    s.status?.lightened && s.status.state !== 'idle' && s.status.height
+      ? `${streamSize(s.status.height).width}×${s.status.height} · ${s.status.frameRate ?? 30} fps`
+      : null,
+  );
 
   return (
     <footer className="flex h-9 shrink-0 items-center gap-1 border-t border-line bg-black/20 px-2.5 text-[12px] text-ink-3">
-      <Item icon={Monitor} onClick={toOutput} tip="Output settings">
-        <span className="text-ink-2">{out.size}</span>
-        {out.fps && <span> · {out.fps}</span>}
-      </Item>
+      {lightened ? (
+        <Item
+          icon={Monitor}
+          onClick={toOutput}
+          tip="Lightened for this stream (settings unchanged)"
+        >
+          <span className="text-warn">{lightened}</span>
+        </Item>
+      ) : (
+        <Item icon={Monitor} onClick={toOutput} tip="Output settings">
+          <span className="text-ink-2">{out.size}</span>
+          {out.fps && <span> · {out.fps}</span>}
+        </Item>
+      )}
       <Item icon={Activity} onClick={toOutput} tip="Video encoder">
         {out.encoder}
       </Item>
@@ -172,11 +190,12 @@ const ADVICE = {
   upload:
     'Your upload can’t carry this picture size even at the lowest bitrate. Choose Light in Settings › Output, or use a wired connection.',
   computer:
-    'This computer can’t encode fast enough: frames reach the encoder late. Choose Light in Settings › Output, or close other busy apps.',
+    'This computer can’t encode fast enough: frames reach the encoder late. Onda paused the Edit preview; lighten the stream (a 2–3 second pause for viewers) or close other busy apps.',
 } as const;
 
 function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: StreamHistory }) {
   const status = useSessionStore((s) => s.status);
+  const lighten = useSessionStore((s) => s.lighten);
   const cpu = last(metrics.cpu);
   const mem = last(metrics.memoryMB);
   const running = status !== null && status.state !== 'idle';
@@ -210,8 +229,19 @@ function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: S
         </span>
       </div>
       {live?.advice && (
-        <p className="mb-3 rounded-lg bg-warn/10 px-3 py-2 text-[12px] text-warn">
+        <div className="mb-3 rounded-lg bg-warn/10 px-3 py-2 text-[12px] text-warn">
           {ADVICE[live.advice]}
+          {live.advice === 'computer' && live.canLighten && (
+            <Button size="sm" className="mt-2" onClick={() => void lighten()}>
+              Lighten stream
+            </Button>
+          )}
+        </div>
+      )}
+      {live?.lightened && live.height && (
+        <p className="mb-3 text-[11.5px] text-ink-3">
+          Lightened to {live.height}p {live.frameRate ?? 30} fps for this stream
+          {live.lightened === 'auto' ? ' (by Onda)' : ''}. Your settings are unchanged.
         </p>
       )}
       <Group

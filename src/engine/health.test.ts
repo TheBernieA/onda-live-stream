@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStruggling, parsePs, Ring } from './health';
+import { isKeepingUp, isStruggling, parsePs, Ring, type HealthSample } from './health';
 
 describe('stream health', () => {
   it('reads ps', () => {
@@ -27,5 +27,16 @@ describe('stream health', () => {
     expect(
       isStruggling([...Array<typeof ok>(7).fill(ok), { speed: 1, sent: 60, dropped: 11 }]),
     ).toBe(false);
+  });
+});
+
+describe('keeping up again', () => {
+  const good = { speed: 1, sent: 60, dropped: 0 };
+  const goods = (n: number): HealthSample[] => Array.from({ length: n }, () => good);
+  it('needs 30 s at full speed with almost no late frames', () => {
+    expect(isKeepingUp(goods(14))).toBe(false);
+    expect(isKeepingUp(goods(15))).toBe(true);
+    expect(isKeepingUp([...goods(14), { speed: 0.9, sent: 60, dropped: 0 }])).toBe(false);
+    expect(isKeepingUp([...goods(14), { speed: 1, sent: 60, dropped: 10 }])).toBe(false);
   });
 });

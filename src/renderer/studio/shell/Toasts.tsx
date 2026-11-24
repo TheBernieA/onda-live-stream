@@ -1,4 +1,5 @@
 import { CircleExclamationPoint, Clock, Info, X } from 'lucide-react';
+import { Button } from '../components/Button';
 import { useUiStore, type Toast } from '../state/ui';
 
 const ICON: Record<Toast['tone'], typeof Info> = {
@@ -29,6 +30,18 @@ export function Toasts() {
             <div className="min-w-0 flex-1">
               <div className="text-[13px] font-semibold">{t.title}</div>
               {t.body && <div className="mt-0.5 text-xs leading-relaxed text-ink-3">{t.body}</div>}
+              {t.action && (
+                <Button
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => {
+                    t.action?.run();
+                    dismiss(t.id);
+                  }}
+                >
+                  {t.action.label}
+                </Button>
+              )}
             </div>
             <button
               type="button"

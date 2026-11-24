@@ -61,3 +61,15 @@ export function isStruggling(samples: readonly HealthSample[], window = 8): bool
   const steady = last.filter((s) => s.dropped > 0).length >= window / 2;
   return slow || (sent > 0 && dropped / sent > 0.02 && steady);
 }
+
+/**
+ * Keeping up again after struggling: the last 30 s (15 samples) at full speed with almost no
+ * late frames. Stricter than isStruggling's opposite, so the advice doesn't flicker.
+ */
+export function isKeepingUp(samples: readonly HealthSample[], window = 15): boolean {
+  if (samples.length < window) return false;
+  const last = samples.slice(-window);
+  const sent = last.reduce((a, s) => a + s.sent, 0);
+  const dropped = last.reduce((a, s) => a + s.dropped, 0);
+  return last.every((s) => s.speed === 0 || s.speed >= 0.97) && sent > 0 && dropped / sent < 0.005;
+}

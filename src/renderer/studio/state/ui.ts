@@ -38,6 +38,8 @@ export interface Toast {
   title: string;
   body?: string;
   tone: 'info' | 'soon' | 'error';
+  /** A button that does what the notice suggests (the notice then stays a little longer). */
+  action?: { label: string; run: () => void };
 }
 
 /** The destination popup: a new one (its platform chosen, or still to choose) or one to edit. */
@@ -67,6 +69,7 @@ interface UiState {
 }
 
 const TOAST_MS = 4200;
+const TOAST_ACTION_MS = 12_000;
 let nextToast = 1;
 
 export const useUiStore = create<UiState>()((set, get) => ({
@@ -91,7 +94,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
     const id = nextToast++;
     // Newest last; at most three on screen.
     set((s) => ({ toasts: [...s.toasts.slice(-2), { ...t, id }] }));
-    setTimeout(() => get().dismiss(id), TOAST_MS);
+    setTimeout(() => get().dismiss(id), t.action ? TOAST_ACTION_MS : TOAST_MS);
   },
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })),
 }));

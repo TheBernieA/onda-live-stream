@@ -24,11 +24,16 @@ import {
   redactKeys,
 } from '../engine/ffmpegArgs';
 import { FramePump } from '../engine/framePump';
-import { isStruggling, type HealthSample } from '../engine/health';
+import { isKeepingUp, isStruggling, type HealthSample } from '../engine/health';
 import { anyReachable, endpointOf, type Endpoint } from '../engine/reachability';
 import { UploadGuard } from '../engine/uploadGuard';
 import type { Logger } from '../engine/logger';
-import { resolvePerformance, streamSize } from '../engine/performance';
+import {
+  lighterProfile,
+  resolvePerformance,
+  streamSize,
+  type StreamProfile,
+} from '../engine/performance';
 import type { StreamSettings, StreamStatus } from '../engine/types';
 import type { ProgramWindow } from './programWindow';
 import { recordingFolder, toEngineDestination, type SessionDestination } from './sessionPlan';
@@ -54,6 +59,10 @@ const RECONNECT_CHECK_MS = [1_000, 2_000, 3_000, 5_000];
 const RECONNECT_TRY_MS = [5_000, 10_000, 20_000, 30_000];
 /** Health samples (speed, late frames) this often while live. */
 const HEALTH_SAMPLE_MS = 2000;
+/** Lighten by itself (setting on): still struggling this long after the warning… */
+const AUTO_LIGHTEN_AFTER_MS = 30_000;
+/** …and never twice within this (each step is a short pause for viewers). */
+const LIGHTEN_GAP_MS = 60_000;
 /** One "stream health" line in the log this often while encoding. */
 const HEALTH_LOG_MS = 10_000;
 /** Wait at most this long for the stream window's first frame. */
@@ -119,6 +128,13 @@ export class Session {
   /** Every 2 s while encoding: is the computer keeping up? (isStruggling) */
   private sampleTimer: ReturnType<typeof setInterval> | null = null;
   private samples: HealthSample[] = [];
+  /** What the encoder runs at now, and a lighter one chosen this session (Lighten stream). */
+  private profile: StreamProfile | null = null;
+  private lighter: StreamProfile | null = null;
+  private lightenedBy: 'user' | 'auto' | null = null;
+  private lastLighten = 0;
+  /** When the "can't keep up" advice was given (null: not now). */
+  private adviceAt: number | null = null;
   /** What the encoder was asked to send (video + sound, kb/s), and the recording's real rate. */
   private targetKbps = 0;
   private fileKbps = 0;
@@ -184,12 +200,42 @@ export class Session {
       this.everLive = false;
       this.outageSince = null;
       this.down.clear();
+      this.lighter = null;
+      this.lightenedBy = null;
+      this.lastLighten = 0;
     }
     this.want = next;
     this.part = 1;
     this.restarts = 0;
     this.guard = null;
     void this.spawnEncoder();
+  }
+
+  /**
+   * This computer can't keep up: restart the encoder one mode lighter for the rest of this
+   * session (viewers see a 2–3 s pause; a recording continues as a new part). The settings
+   * stay as they are. False when it can't (not live, reconnecting, already as light as it goes).
+   */
+  lighten(by: 'user' | 'auto' = 'user'): boolean {
+    if (!this.child || this.status.state !== 'live' || this.status.error === 'reconnecting')
+      return false;
+    const from = this.profile;
+    const next = from && lighterProfile(from);
+    if (!from || !next) return false;
+    this.d.log.info('stream lightened', {
+      by,
+      from: `${from.height}p${from.fps}`,
+      to: `${next.height}p${next.fps}`,
+    });
+    this.lighter = next;
+    this.lightenedBy = by;
+    this.lastLighten = Date.now();
+    // The upload guard starts again from the lighter mode's own bitrate.
+    this.guard = null;
+    this.restarts = 0;
+    if (this.want.record) this.part += 1;
+    void this.spawnEncoder();
+    return true;
   }
 
   /** Stop streaming and/or recording; with nothing left, the session ends. */
@@ -258,11 +304,14 @@ export class Session {
 
     const s = req.settings;
     const encoder = pickEncoder(encoders, s.quality.encoder);
-    const profile = resolvePerformance(s, {
-      cores: cpus().length,
-      memoryGB: totalmem() / 1024 ** 3,
-      hardwareEncoder: encoder !== 'libx264',
-    });
+    const profile =
+      this.lighter ??
+      resolvePerformance(s, {
+        cores: cpus().length,
+        memoryGB: totalmem() / 1024 ** 3,
+        hardwareEncoder: encoder !== 'libx264',
+      });
+    this.profile = profile;
     if (this.want.stream) this.guard ??= new UploadGuard(profile.videoKbps);
     const videoKbps = this.want.stream && this.guard ? this.guard.current : profile.videoKbps;
     const { width, height } = streamSize(profile.height);
@@ -376,6 +425,7 @@ export class Session {
 
     const started = Date.now();
     this.guard?.restarted(started);
+    this.adviceAt = null;
     this.set(
       {
         recordingPath: record,
@@ -383,6 +433,10 @@ export class Session {
         delayMs: null,
         adaptedKbps: videoKbps < profile.videoKbps ? videoKbps : null,
         advice: this.guard?.atFloor ? 'upload' : null,
+        height,
+        frameRate: fps,
+        lightened: this.lightenedBy,
+        canLighten: lighterProfile(profile) !== null,
       },
       true,
     );
@@ -613,12 +667,29 @@ export class Session {
       sent = pump.framesSent;
       dropped = pump.dropped;
       const uploadBound = this.status.adaptedKbps !== null || (this.status.delayMs ?? 0) > 1500;
+      const now = Date.now();
       if (!uploadBound && !this.status.advice && isStruggling(this.samples)) {
         this.d.log.warn('computer struggling to encode', {
           speed: this.status.speed,
           lateFrames: pump.dropped,
         });
+        this.adviceAt = now;
         this.set({ advice: 'computer' }, true);
+      } else if (this.status.advice === 'computer') {
+        if (isKeepingUp(this.samples)) {
+          this.d.log.info('computer keeping up again');
+          this.adviceAt = null;
+          this.set({ advice: null }, true);
+        } else if (
+          this.request?.settings.autoLighten &&
+          !uploadBound &&
+          this.adviceAt !== null &&
+          now - this.adviceAt >= AUTO_LIGHTEN_AFTER_MS &&
+          now - this.lastLighten >= LIGHTEN_GAP_MS &&
+          isStruggling(this.samples)
+        ) {
+          this.lighten('auto');
+        }
       }
     }, HEALTH_SAMPLE_MS);
   }

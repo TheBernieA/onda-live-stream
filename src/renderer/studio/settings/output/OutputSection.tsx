@@ -4,10 +4,10 @@ import { Segmented } from '../../components/Segmented';
 import { SoonPanel } from '../../components/SoonPanel';
 import { Tabs } from '../../components/Tabs';
 import { usePrefsStore } from '../../state/prefs';
-import { PageHeader } from '../parts';
+import { Card, PageHeader } from '../parts';
 import { AudioTab } from './AudioTab';
 import { RecordingTab } from './RecordingTab';
-import { SimpleOutput } from './SimpleOutput';
+import { AutoLightenRow, SimpleOutput } from './SimpleOutput';
 import { StreamingTab } from './StreamingTab';
 
 type Tab = 'streaming' | 'audio' | 'recording' | 'replay';
@@ -49,7 +49,16 @@ export function OutputSection() {
               { value: 'replay', label: 'Replay buffer', trailing: <FeatureBadge id="replay" /> },
             ]}
           />
-          {tab === 'streaming' && <StreamingTab />}
+          {tab === 'streaming' && (
+            <>
+              <StreamingTab />
+              <div className="mt-4">
+                <Card>
+                  <AutoLightenRow />
+                </Card>
+              </div>
+            </>
+          )}
           {tab === 'audio' && <AudioTab />}
           {tab === 'recording' && <RecordingTab />}
           {tab === 'replay' && (

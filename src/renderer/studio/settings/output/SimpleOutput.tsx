@@ -66,7 +66,22 @@ export function SimpleOutput() {
         >
           <Switch checked={record} label="Record while streaming" onChange={setRecord} />
         </Row>
+        <AutoLightenRow />
       </Card>
     </>
+  );
+}
+
+/** Lighten the stream by itself when this computer can't keep up (off by default). */
+export function AutoLightenRow() {
+  const on = usePrefsStore((s) => s.autoLighten);
+  const set = usePrefsStore((s) => s.setAutoLighten);
+  return (
+    <Row
+      label="Lighten the stream when this computer can’t keep up"
+      hint="If the stream still stutters 30 seconds after the warning, Onda switches to the next lighter mode by itself (a 2–3 second pause for viewers, at most once a minute). Your settings stay as they are. Off: Onda only warns, and you choose."
+    >
+      <Switch checked={on} label="Lighten the stream by itself" onChange={set} />
+    </Row>
   );
 }

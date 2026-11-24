@@ -49,6 +49,8 @@ export const Channels = {
   /** studio → main: go live / record, stop; main → studio: the session's status. */
   sessionStart: 'onda:session:start',
   sessionStop: 'onda:session:stop',
+  /** studio → main: this computer can't keep up; restart the stream one mode lighter. */
+  sessionLighten: 'onda:session:lighten',
   sessionStatus: 'onda:session:status',
   /** studio → main: put the stream's title, description and thumbnail on every channel. */
   liveInfoApply: 'onda:live-info:apply',
