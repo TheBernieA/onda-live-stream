@@ -99,6 +99,13 @@ function DestinationFormView({
     (s) => s.destinations.filter((d) => d.platform === platform).length,
   );
   const hasKey = useStreamKeysStore((s) => (editing ? (s.saved[editing.id] ?? false) : false));
+  // Which channel key the saved key is (shown as chosen in the picker).
+  const inUse = useStreamKeysStore((s) => (editing ? s.channels[editing.id] : undefined));
+  const identify = useStreamKeysStore((s) => s.identify);
+  const current =
+    inUse?.state === 'channel' && inUse.streamId
+      ? { channelId: inUse.id, streamId: inUse.streamId }
+      : null;
   const saveKey = useStreamKeysStore((s) => s.save);
   const takeChannelKey = useStreamKeysStore((s) => s.takeChannelKey);
   const refresh = useStreamKeysStore((s) => s.refresh);
@@ -126,8 +133,10 @@ function DestinationFormView({
   };
 
   useEffect(() => {
-    if (editing) void refresh([editing.id]);
-  }, [editing, refresh]);
+    if (!editing) return;
+    void refresh([editing.id]);
+    void identify([editing.id]);
+  }, [editing, refresh, identify]);
 
   const checked = checkDestination({ platform, name, server, key }, hasKey || picked !== null);
   const problems = tried ? checked.problems : {};
@@ -245,11 +254,17 @@ function DestinationFormView({
         {usesKey && channels.length > 0 && (
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-ink-2">
-              {editing && hasKey
+              {editing && hasKey && !current
                 ? 'Use another key from your channels'
                 : 'Stream key from your channel'}
             </span>
-            <ChannelKeyPicker platform="youtube" picked={picked} onPick={pick} />
+            <ChannelKeyPicker
+              platform="youtube"
+              picked={picked}
+              onPick={pick}
+              current={current}
+              pickOnlyKey={!(editing && hasKey)}
+            />
           </div>
         )}
 

@@ -78,7 +78,14 @@ export type AccountStatus = Record<AccountPlatform, ConnectedAccount[]>;
  * against; 'unknown': couldn't check (offline, API allowance used up).
  */
 export type KeyChannel =
-  | { state: 'channel'; platform: AccountPlatform; id: string; name: string }
+  | {
+      state: 'channel';
+      platform: AccountPlatform;
+      id: string;
+      name: string;
+      /** Which of the channel's stream keys it is (its id there, never the key). */
+      streamId?: string;
+    }
   | { state: 'other' | 'notConnected' | 'noKey' | 'unknown' };
 
 /** One of a connected channel's stream keys, by its name on the platform (never the key). */

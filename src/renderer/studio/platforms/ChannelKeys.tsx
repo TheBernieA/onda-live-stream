@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, KeyRound, LoaderCircle, TriangleAlert } from 'lucide-react';
 import type { AccountPlatform, ChannelStreamKey, ConnectedAccount, KeyChannel } from '../contract';
 import { cn } from '../lib/cn';
@@ -22,10 +22,16 @@ export function ChannelKeyPicker({
   platform,
   picked,
   onPick,
+  current = null,
+  pickOnlyKey = false,
 }: {
   platform: AccountPlatform;
   picked: PickedKey | null;
   onPick: (p: PickedKey | null) => void;
+  /** The key the destination uses now (shown as chosen until another is picked). */
+  current?: { channelId: string; streamId: string } | null;
+  /** When the channels have one key between them, pick it (a new destination). */
+  pickOnlyKey?: boolean;
 }) {
   const channels = useChannels(platform);
   // The lists, for the channels they were read for (other channels: still loading).
@@ -46,6 +52,17 @@ export function ChannelKeyPicker({
       live = false;
     };
   }, [channels]);
+
+  // One key in all: nothing to choose, so it's chosen (once, when the list arrives).
+  const autoPicked = useRef(false);
+  useEffect(() => {
+    if (!pickOnlyKey || !listed || picked || autoPicked.current) return;
+    const all = listed.flatMap(({ channel, keys }) => (keys ?? []).map((k) => ({ channel, k })));
+    const only = all.length === 1 ? all[0] : undefined;
+    autoPicked.current = true;
+    if (only)
+      onPick({ channelId: only.channel.id, channelName: only.channel.name, streamId: only.k.id });
+  }, [pickOnlyKey, listed, picked, onPick]);
 
   if (!channels.length) return null;
   if (!listed) {
@@ -69,7 +86,8 @@ export function ChannelKeyPicker({
           </p>
         ) : (
           keys.map((k) => {
-            const on = picked?.channelId === channel.id && picked.streamId === k.id;
+            const inUse = current?.channelId === channel.id && current.streamId === k.id;
+            const on = picked ? picked.channelId === channel.id && picked.streamId === k.id : inUse;
             return (
               <button
                 key={`${channel.id}:${k.id}`}
@@ -77,8 +95,9 @@ export function ChannelKeyPicker({
                 role="radio"
                 aria-checked={on}
                 onClick={() =>
+                  // The key in use is already saved: choosing it again changes nothing.
                   onPick(
-                    on
+                    on || inUse
                       ? null
                       : { channelId: channel.id, channelName: channel.name, streamId: k.id },
                   )
@@ -94,7 +113,10 @@ export function ChannelKeyPicker({
                 <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
                   {channel.name}
                 </span>
-                <span className="truncate text-xs text-ink-3">{k.title}</span>
+                <span className="truncate text-xs text-ink-3">
+                  {k.title}
+                  {inUse && ' · in use'}
+                </span>
               </button>
             );
           })

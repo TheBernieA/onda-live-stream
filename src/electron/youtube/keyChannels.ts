@@ -51,9 +51,16 @@ export class KeyChannels {
       unsure = false;
       for (const ch of channels) {
         const streams = await this.streamsOf(ch.id, maxAge).catch(() => null);
+        const found = streams?.find((s) => s.key === key);
         if (!streams) unsure = true;
-        else if (streams.some((s) => s.key === key))
-          return { state: 'channel', platform: 'youtube', id: ch.id, name: ch.name };
+        else if (found)
+          return {
+            state: 'channel',
+            platform: 'youtube',
+            id: ch.id,
+            name: ch.name,
+            streamId: found.id,
+          };
       }
     }
     return { state: unsure ? 'unknown' : 'other' };

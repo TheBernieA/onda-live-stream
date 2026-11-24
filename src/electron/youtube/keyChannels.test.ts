@@ -59,6 +59,7 @@ describe('KeyChannels', () => {
       platform: 'youtube',
       id: 'B',
       name: 'Brand',
+      streamId: 'b2',
     });
     expect(await t.kc.ofKey('aaaa-1111')).toMatchObject({ state: 'channel', id: 'A' });
   });
