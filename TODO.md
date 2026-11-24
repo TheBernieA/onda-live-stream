@@ -1,0 +1,90 @@
+# Onda — to do
+
+What's left, in order of what matters most. Each item says why it's open. The full list of
+ideas (with notes) is `docs/backlog.md`; the plan is `docs/roadmap.md`. When something lands, tick
+it here, delete it from the backlog, and set its status in `src/renderer/studio/features.ts`.
+
+_Updated 2026-11-24._
+
+## 1. Make the stream match the studio
+- [ ] **Scene compositor in the stream.** Today the stream window draws `studio/Picture` with
+  the DOM. Cameras, effects (blur, remove, green screen), media and text show in the studio,
+  but the stream needs the compositor to draw cameras and effect canvases reliably. Port
+  `reference/lampstand/renderer-package/sceneRenderer.ts`.
+- [ ] **Real scene thumbnails.** Scene cards show a tint until the compositor renders them.
+- [ ] **True crossfade.** The fade is a fade-in of the new scene; a crossfade needs the compositor.
+- [ ] **GPU pipeline** (shared textures + WebCodecs hardware encoder, already ported) with the
+  CPU pipeline as the fallback. Today only the CPU pipeline runs.
+
+## 2. Stay live through bad networks (from Lampstand's controller)
+- [ ] Adaptive bitrate (`BitrateController`): lower on delay, climb back.
+- [ ] Reconnects checked with `anyReachable`, a 10-minute outage window, fallback ingests.
+- [ ] Switch to a fallback ingest when the first start is stuck.
+- [ ] Health sampling (CPU and memory of ffmpeg + app); advise Light when struggling.
+- [ ] Stream preview frames for a preview window.
+- [ ] End-to-end tests: record, stream to a local RTMP server, reconnect through a freezing proxy
+  (port `reference/lampstand/e2e/`).
+
+## 3. Sound
+- [ ] **Desktop audio.** On macOS this needs ScreenCaptureKit loopback (macOS 13+); on Windows,
+  WASAPI loopback. The mixer channel exists but captures nothing.
+- [ ] The Media channel's meter in the studio. Media plays straight to the monitoring device,
+  outside the studio's mix, so its meter stays empty.
+- [ ] The stream's own levels while live, sent from the stream window to the mixer.
+- [ ] Meters and Listen only run while the mixer panel is open; decide whether Listen should
+  carry on when the panel is hidden.
+- [ ] Better noise suppression (an RNNoise worklet) than the browser's own.
+- [ ] A one-click voice preset, a de-esser, a fully parametric EQ.
+- [ ] "Add audio input" in the mixer (shows "soon"); rename and reorder strips.
+- [ ] Music playlist (queue, shuffle, crossfade, ducking under the mic).
+
+## 4. Platforms
+- [ ] **YouTube in production.** The Google app is in Testing (100 test users). Verification
+  needs a domain, a privacy policy and a demo video.
+- [ ] **Test stream info on a real YouTube account.** It's covered by tests against a fake
+  YouTube, and the dialog was checked in the app, but it has never been run against YouTube.
+  Thumbnails need a verified channel.
+- [ ] Twitch sign-in: title + category (Helix), chat.
+- [ ] Facebook sign-in (Meta App Review + business verification): title + description, chat.
+- [ ] Kick sign-in: title, chat.
+- [ ] Category/game picker, tags, privacy (public/unlisted), scheduling a broadcast from Onda.
+- [ ] Viewers and likes per channel (slots exist in the channels bar).
+- [ ] Fetch the stream key through the account instead of pasting it.
+- [ ] Chat overlay on the stream.
+
+## 5. Sources and scenes
+- [ ] Screen, window and region capture; game capture (Windows).
+- [ ] Web page sources (isolated `WebContentsView`), alerts and widgets.
+- [ ] Phone as a camera through an Onda link (QR code, WebRTC; needs HTTPS on the LAN or a relay).
+- [ ] Crop; lock; drag to reorder scenes.
+- [ ] More transitions (slide, stinger, move).
+- [ ] Cover presets; pause background music under the cover; uncover when the countdown ends.
+- [ ] Green screen: pick the key colour from the picture.
+- [ ] Vertical output (9:16) for Shorts/TikTok/Reels.
+- [ ] NDI input; an NDI output settings page (the sender is ported).
+
+## 6. Recording and output
+- [ ] Choose the recording folder (needs a folder dialog over IPC).
+- [ ] MKV and other formats; a separate high-quality recording encode.
+- [ ] Replay buffer ("save the last 30 s"), clip markers.
+- [ ] Stream and output settings move from localStorage to main's settings store.
+- [ ] Check a stream key works before going live.
+
+## 7. Guests and control
+- [ ] Guest calls by link (WebRTC): video as a source, sound as a mixer input, bus B as their
+  mix-minus.
+- [ ] Hotkeys (Settings › Shortcuts lists them as "soon"); Stream Deck, MIDI, OSC; an
+  obs-websocket-compatible server.
+- [ ] Pop-out docks; layout presets.
+
+## 8. Shipping
+- [ ] Packaging (electron-builder), notarisation, Windows installer. The Mac Info.plist needs
+  microphone and camera usage descriptions and the audio-input entitlement.
+- [ ] Auto-update.
+- [ ] **Windows testing.** Nothing has run on Windows yet: title bar, NVENC/QSV/AMF/MF arguments,
+  WebCodecs via Media Foundation.
+- [ ] Intel Mac testing (this Mac has no Rosetta).
+- [ ] Ship the ffmpeg licence files (`LICENSE.txt`, `SOURCES.txt`) with each binary.
+
+## Housekeeping
+- [ ] About 10 test recordings in ~/Movies/Onda from development: keep or delete.

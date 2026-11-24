@@ -110,6 +110,7 @@ resources/ffmpeg/      platform ffmpeg binaries (gitignored) + README
 docs/engine.md         how the engine works, measurements, and why
 docs/roadmap.md        what to build next
 docs/backlog.md        every feature considered and not done (keep current: delete what lands, add what comes up)
+TODO.md                what's left, in priority order (tick what lands; keep in step with the backlog)
 reference/lampstand/   Lampstand code to port from (controller, stream window/page, preloads, IPC,
                        Live console UI, mixer, switcher, NDI controller, hardening, packaging,
                        e2e harnesses) — NOT compiled/linted; see its README.md
@@ -163,7 +164,7 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   and Live are the same scene; "Go live" from a panel adds to the copy at once; the arrow and
   the Background panel's Send live light up when `editIsAhead`.
 - **Cameras** (rail › Cameras, `drawers/CameraPanel.tsx`): pick a camera, quality (720p/1080p/4K)
-  and mirror (saved in prefs), then Preview or Go live. `lib/cameraPool.ts` opens each camera
+  and mirror (saved in prefs), then Preview or Go live. On opening, `scenes/showCameraOnOpen.ts` puts the saved camera on Live if Live has none (prefs `camera.onOpen`; `scenes/cameraItem.ts` makes camera items). `lib/cameraPool.ts` opens each camera
   once per quality for every view and closes it 1.5 s after the last; `lib/devices.ts` lists
   microphones and cameras. Scene items of type `camera`; `scenes/itemInfo.ts` holds each item
   kind's label, icon and aspect; `scenes/usePlaceItem.ts` + `PlaceButtons` add any item to Edit

@@ -15,15 +15,8 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 
 | Item | Status | Notes |
 |---|---|---|
-| Session controller (`src/electron/session.ts`) | Planned | Blueprint in CLAUDE.md › "The session"; port `reference/lampstand/main/streamController.ts`. |
-| Go live / stop / record buttons wired | UI ready | Pre-flight checks exist (`shell/GoLive.tsx`); the buttons show "soon". |
-| Scene window + encoding page | Planned | `reference/lampstand/main/pictureWindow.ts`, `renderer/streamPage.ts`. |
-| Advanced encoding reaches ffmpeg | UI ready | Pass `tuning: settings.encoding` to `buildArgs`; resolve `audioEncoder: 'auto'` with `probeAacEncoder`; a chosen encoder means the ffmpeg pipeline. |
 | Stream settings move to main's settings store | Planned | Today they're per-computer prefs in localStorage (`state/prefs.ts`). |
-| Destinations reach the engine | Planned | Map studio destinations to `StreamDestination`: YouTube/Facebook as themselves, Twitch/Kick/custom as `custom` with their `url`, SRT/UDP as `direct`; keys from `SecretStore` under `streamKeyName(id)`. |
 | Check a stream key works before going live | Investigate | A test connection to the ingest (reachability exists; a key test means a short publish). |
-| Status bar and Health panel fed by `StreamStatus` | UI ready | Bitrate, fps, dropped, delay, encoder speed, connection (`shell/StatusBar.tsx`); CPU and memory are already live. |
-| Live timer / status bar | Planned | |
 | End-to-end tests | Planned | Record, stream to a local RTMP server, reconnect (port `reference/lampstand/e2e/`). |
 
 ## Picture
@@ -57,8 +50,6 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Item | Status | Notes |
 |---|---|---|
 | Mixer: what's left | Partly built | Built: every mic and the Media channel through `audio/channelStrip.ts` on the stream (trim, delay, gate worklet, low cut, 3-band EQ, compressor + make-up, fader, pan), noise suppression at capture, master + limiter; studio meters and Listen (bus A / solo on headphones, `lib/studioMix.ts`). Left: Media channel meter in the studio (its players play on the monitoring device, outside the studio mix); the stream's own levels (from the stream window) while live; bus B with guests; a better denoiser (RNNoise worklet) than the browser's; fully parametric EQ; a de-esser. |
-| Mic/Aux devices opened by the engine | UI ready | Each mic channel has a `deviceId` (Settings › Audio). |
-| Monitoring (bus A) to the chosen device | UI ready | `monitorDeviceId`; the test chime already plays there. |
 | Bus B mix-minus to guests | Planned | With guest calls. |
 | Desktop audio | Planned | ScreenCaptureKit loopback (macOS 13+), WASAPI loopback (Windows). |
 | App audio (one app's sound) | Investigate | |

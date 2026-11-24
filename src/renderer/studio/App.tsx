@@ -15,6 +15,7 @@ import { usePrefsStore } from './state/prefs';
 import { useUiStore } from './state/ui';
 import { Workspace } from './studio/Workspace';
 import { guardSelection } from './state/selectionGuard';
+import { showCameraOnOpen } from './scenes/showCameraOnOpen';
 import { useApplyLiveInfo } from './shell/useApplyLiveInfo';
 import { useSessionProblems } from './shell/useSessionProblems';
 import { followSession } from './state/session';
@@ -31,6 +32,7 @@ export function App() {
   // The stream window is told what Live shows and plays; the session's status comes back.
   useEffect(() => startProgramFeed(window.onda.program.push), []);
   useEffect(() => followSession(), []);
+  useEffect(() => void showCameraOnOpen(), []);
   useSessionProblems();
   useApplyLiveInfo();
 

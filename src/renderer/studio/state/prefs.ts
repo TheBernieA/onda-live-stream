@@ -30,6 +30,8 @@ const CameraPrefsSchema = z.object({
   deviceId: z.string().max(300),
   quality: z.enum(CAMERA_QUALITIES),
   mirror: z.boolean(),
+  /** Put this camera on Live when Onda opens, if Live shows none. */
+  onOpen: z.boolean().prefault(true),
 });
 const PrefsSchema = z.object({
   accent: z.enum(ACCENT_IDS),
@@ -43,7 +45,12 @@ const PrefsSchema = z.object({
   /** Where you listen (bus A): an output device id, or 'default'. */
   monitorDeviceId: z.string().min(1).max(300).prefault('default'),
   /** The Cameras panel's choices, for the next camera added. */
-  camera: CameraPrefsSchema.prefault({ deviceId: '', quality: '1080p', mirror: true }),
+  camera: CameraPrefsSchema.prefault({
+    deviceId: '',
+    quality: '1080p',
+    mirror: true,
+    onOpen: true,
+  }),
 });
 type Prefs = z.infer<typeof PrefsSchema>;
 
@@ -77,7 +84,7 @@ export const usePrefsStore = create<PrefsState>()(
       recordWhileStreaming: defaults.recording.recordWhileStreaming,
       meters: { decay: 'fast', peak: 'sample' },
       monitorDeviceId: 'default',
-      camera: { deviceId: '', quality: '1080p', mirror: true },
+      camera: { deviceId: '', quality: '1080p', mirror: true, onOpen: true },
       setAccent: (accent) => set({ accent }),
       setPerformance: (performance) => set({ performance }),
       setOutputMode: (outputMode) => set({ outputMode }),

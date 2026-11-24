@@ -3,7 +3,6 @@ import { ArrowRight, CameraOff, Smartphone, Webcam } from 'lucide-react';
 import { Button } from '../components/Button';
 import { CameraProblemView } from '../components/CameraProblemView';
 import { EmptyState } from '../components/EmptyState';
-import { DEFAULT_EFFECT } from '../effects/effect';
 import { Segmented } from '../components/Segmented';
 import { StreamVideo } from '../components/StreamVideo';
 import { SwitchRow } from '../components/Field';
@@ -16,7 +15,7 @@ import {
 import { cn } from '../lib/cn';
 import { requestCameraAccess, useCameras, type AccessResult } from '../lib/devices';
 import { PlaceButtons } from '../scenes/PlaceButtons';
-import { cornerPlacement, FULL_FRAME, type CameraSceneItem } from '../scenes/sceneItems';
+import { cameraItem } from '../scenes/cameraItem';
 import { type StageTarget } from '../scenes/sceneModel';
 import { usePlaceItem } from '../scenes/usePlaceItem';
 import { usePrefsStore } from '../state/prefs';
@@ -75,23 +74,15 @@ function Chooser({ cameras }: { cameras: MediaDeviceInfo[] }) {
 
   const add = (to: StageTarget): void => {
     if (!chosen) return;
-    place(to, (inScene) => {
-      // The first picture in a scene fills it; later ones go to a free corner.
-      const first = !inScene.some((i) => i.type !== 'text');
-      const item: CameraSceneItem = {
-        id: crypto.randomUUID(),
-        type: 'camera',
+    place(to, (inScene) =>
+      cameraItem(inScene, {
         deviceId: chosen.deviceId,
-        name: chosen.label || 'Camera',
+        name: chosen.label,
         quality: prefs.quality,
         mirror: prefs.mirror,
         aspect,
-        effect: DEFAULT_EFFECT,
-        visible: true,
-        placement: first ? FULL_FRAME : cornerPlacement(inScene),
-      };
-      return item;
-    });
+      }),
+    );
   };
 
   return (
@@ -159,6 +150,14 @@ function Chooser({ cameras }: { cameras: MediaDeviceInfo[] }) {
         hint="Flip it, as you see yourself in a mirror."
         checked={prefs.mirror}
         onChange={(mirror) => setPrefs({ mirror })}
+      />
+
+      <SwitchRow
+        boxed
+        label="Show it when Onda opens"
+        hint="If Live has no camera when Onda starts, this one goes on it."
+        checked={prefs.onOpen}
+        onChange={(onOpen) => setPrefs({ onOpen })}
       />
 
       <PlaceButtons onPlace={add} disabled={!stream} />

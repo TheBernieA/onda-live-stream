@@ -39,7 +39,7 @@ async function listAudio(): Promise<AudioDevices> {
   };
 }
 
-async function listCameras(): Promise<Cameras> {
+export async function listCameras(): Promise<Cameras> {
   const cameras = (await navigator.mediaDevices.enumerateDevices()).filter(
     (d) => d.kind === 'videoinput' && d.deviceId !== '',
   );
