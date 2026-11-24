@@ -238,6 +238,13 @@ export class Session {
     return true;
   }
 
+  /** The creator switched "Lighten by itself" while live: it applies now, not next time. */
+  setAutoLighten(on: boolean): void {
+    if (this.recovery.autoLighten !== on) this.d.log.info('auto-lighten', { on });
+    this.recovery.autoLighten = on;
+    if (this.request) this.request.settings.autoLighten = on;
+  }
+
   /** A mode change can't happen while starting, stopping or reconnecting. */
   private canChangeMode(): boolean {
     return (

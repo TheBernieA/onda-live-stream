@@ -218,6 +218,10 @@ export function registerIpc({
   });
   handle(Channels.sessionLighten, z.undefined(), () => Promise.resolve(session.lighten('user')));
   handle(Channels.sessionRestore, z.undefined(), () => Promise.resolve(session.restore('user')));
+  handle(Channels.sessionAutoLighten, z.boolean(), (on) => {
+    session.setAutoLighten(on);
+    return Promise.resolve(true);
+  });
 
   // The stream's title, description and thumbnail onto every connected channel (tokens stay here).
   handle(

@@ -139,6 +139,17 @@ describe('recovering from a computer that can’t keep up', () => {
     expect(r.easeOff).toBe(true);
   });
 
+  it('switching auto-lighten on while live takes over from the offer', () => {
+    const r = new Recovery(false);
+    const t = run(r, { lightened: 1 });
+    t.feed(BAD, 8);
+    t.change('lighter');
+    t.restart();
+    expect(t.feed(GOOD, 60)).toEqual(['clear', 'offerRestore']);
+    r.autoLighten = true;
+    expect(t.feed(GOOD, 1)).toEqual(['restore']);
+  });
+
   it('an upload problem is never the computer’s', () => {
     const r = new Recovery(true);
     expect(run(r, { uploadBound: true }).feed(BAD, 30)).toEqual([]);

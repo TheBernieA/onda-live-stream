@@ -321,7 +321,7 @@ other frame via `effects/frameStride.ts`, which only the studio sets); clear aft
 up (`isKeepingUp`; a struggle after having come back keeps the ease-off for the session); `autoLighten` steps down 30 s after the
 warning; lightened and 2 minutes steady → back up one mode (by itself with `autoLighten`, else
 offered: `canRestore`, `restoreTo`); struggling within 5 minutes of going back up → stays light.
-Mode changes ≥ 60 s apart. `Session.lighten` / `restore` (stack `heavier`; `lighterProfile`;
+Mode changes ≥ 60 s apart; switching `autoLighten` while live applies at once (`session.setAutoLighten`). `Session.lighten` / `restore` (stack `heavier`; `lighterProfile`;
 settings unchanged; each a new recording part; the stream window is resized in place, never
 reloaded, so its videos, music and effects carry on). Notices: `shell/recoveryNotices.ts` (tested). A recording started with the stream
 (`recordingWithStream`) ends with it. YouTube readings: `src/electron/youtube/` (shared

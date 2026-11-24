@@ -77,11 +77,23 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   restore: async () => said((await window.onda.session.restore()) ?? false),
 }));
 
-/** Listen for the session's status (App does, for the page's life). */
+/**
+ * Listen for the session's status (App does, for the page's life), and pass "Lighten by
+ * itself" on to a running session when it's switched (the rest of the settings apply from the
+ * next start).
+ */
 export function followSession(): () => void {
-  return window.onda.session.onStatus((status) =>
+  const offStatus = window.onda.session.onStatus((status) =>
     useSessionStore.setState(
       status.recording ? { status } : { status, recordingWithStream: false },
     ),
   );
+  const offPrefs = usePrefsStore.subscribe((p, before) => {
+    if (p.autoLighten !== before.autoLighten)
+      void window.onda.session.setAutoLighten(p.autoLighten);
+  });
+  return () => {
+    offStatus();
+    offPrefs();
+  };
 }

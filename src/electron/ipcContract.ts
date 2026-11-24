@@ -53,6 +53,8 @@ export const Channels = {
   sessionLighten: 'onda:session:lighten',
   /** studio → main: it's been keeping up; go back up one mode, towards the settings. */
   sessionRestore: 'onda:session:restore',
+  /** studio → main: "Lighten by itself" switched (applies to the running session too). */
+  sessionAutoLighten: 'onda:session:auto-lighten',
   sessionStatus: 'onda:session:status',
   /** studio → main: put the stream's title, description and thumbnail on every channel. */
   liveInfoApply: 'onda:live-info:apply',

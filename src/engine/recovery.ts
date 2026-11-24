@@ -56,7 +56,8 @@ export class Recovery {
   private restoredAt: number | null = null;
   private offered = false;
 
-  constructor(private readonly autoLighten: boolean) {}
+  /** Lighten (and come back) by itself; the creator can switch it while live. */
+  constructor(public autoLighten: boolean) {}
 
   /** The encoder restarted (samples start again; the warning is re-earned). */
   restarted(): void {

@@ -54,7 +54,7 @@ export function recoveryNotices(
   // A mode change Onda made for the computer (other restarts can change size too: not these).
   const was = before?.height ? before.height * (before.frameRate ?? 30) : 0;
   const now = status.height ? status.height * (status.frameRate ?? 30) : 0;
-  const changed = was > 0 && now > 0 && before?.state !== 'idle';
+  const changed = was > 0 && now > 0;
   if (changed && status.height && status.lightened && now < was) {
     out.push({
       tone: 'info',
