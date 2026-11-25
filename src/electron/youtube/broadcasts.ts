@@ -247,10 +247,10 @@ export async function ingestView(get: YouTubeGet, streamId: string): Promise<Ing
     ),
   ]);
   const s = IngestSchema.parse(streams).items?.[0]?.status;
-  const b = (BoundSchema.parse(broadcasts).items ?? []).find(
-    (x) =>
-      x.contentDetails?.boundStreamId === streamId && x.status?.lifeCycleStatus !== 'complete',
+  const open = (BoundSchema.parse(broadcasts).items ?? []).filter(
+    (x) => x.status?.lifeCycleStatus !== 'complete' && x.status?.lifeCycleStatus !== 'revoked',
   );
+  const b = open.find((x) => x.contentDetails?.boundStreamId === streamId);
   return {
     stream: s?.streamStatus ?? null,
     health: s?.healthStatus?.status ?? null,
@@ -260,5 +260,11 @@ export async function ingestView(get: YouTubeGet, streamId: string): Promise<Ing
     broadcast: b?.status?.lifeCycleStatus ?? null,
     privacy: b?.status?.privacyStatus ?? null,
     autoStart: b?.contentDetails?.enableAutoStart ?? null,
+    others: open
+      .filter((x) => x.contentDetails?.boundStreamId !== streamId)
+      .map(
+        (x) =>
+          `${x.status?.lifeCycleStatus ?? '?'} (${x.contentDetails?.boundStreamId ? 'another key' : 'no key'})`,
+      ),
   };
 }

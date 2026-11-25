@@ -161,7 +161,7 @@ export class LiveStatsService {
     if (!quota)
       this.d.log.warn('live stats refused', {
         status: err instanceof YouTubeError ? err.status : 0,
-        reason,
+        reason: reason || (err instanceof Error ? err.message : String(err)),
       });
     return reading(quota ? 'quota' : 'error');
   }

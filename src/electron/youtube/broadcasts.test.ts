@@ -196,6 +196,7 @@ describe('ingestView: what YouTube sees of a stream key', () => {
       broadcast: 'ready',
       privacy: 'public',
       autoStart: false,
+      others: ['live (another key)'],
     });
     expect(calls[0]).toContain('id=S');
   });
@@ -209,6 +210,7 @@ describe('ingestView: what YouTube sees of a stream key', () => {
       broadcast: null,
       privacy: null,
       autoStart: null,
+      others: [],
     });
   });
 });

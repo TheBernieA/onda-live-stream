@@ -38,7 +38,7 @@ export function liveStatsProblem(s: LiveStats | undefined): string | null {
 
 export interface YouTubeProblem {
   /** Which problem (a notice is given once per kind). */
-  kind: 'notReceiving' | 'poor' | 'notStarted' | 'private';
+  kind: 'notReceiving' | 'poor' | 'noEvent' | 'notStarted' | 'private';
   title: string;
   body: string;
 }
@@ -64,6 +64,14 @@ export function youtubeProblem(s: LiveStats | undefined): YouTubeProblem | null 
       kind: 'poor',
       title: 'YouTube gets too little of your stream',
       body: `YouTube rates the stream’s health as bad: viewers see buffering, or the stream may not show as live. ${UPLOAD_HELP}`,
+    };
+  if (v.stream === 'active' && v.broadcast === null && s.state !== 'live')
+    return {
+      kind: 'noEvent',
+      title: 'YouTube receives your stream but isn’t showing it',
+      body: v.others.length
+        ? 'Your YouTube live event uses a different stream key from the one Onda sends to. In YouTube Studio › Go live › Stream, check which key is selected and use that one in Onda (Channels › YouTube › stream key), or select Onda’s key there.'
+        : 'No YouTube live event uses the stream key Onda sends to. Open YouTube Studio › Go live (it creates the event), check the stream key selected there is the one Onda uses, and make sure live streaming is enabled on the channel.',
     };
   if ((v.broadcast === 'ready' || v.broadcast === 'testing') && v.autoStart !== true)
     return {

@@ -215,4 +215,9 @@ export interface IngestView {
   privacy: string | null;
   /** That broadcast starts by itself when data arrives (false: Go live in YouTube Studio). */
   autoStart: boolean | null;
+  /**
+   * The channel's other open broadcasts (not complete), bound to a different stream key or to
+   * none: "live" here while this key has none means YouTube Studio streams from another key.
+   */
+  others: string[];
 }

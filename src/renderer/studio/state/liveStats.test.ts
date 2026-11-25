@@ -9,6 +9,7 @@ const FINE: IngestView = {
   broadcast: 'live',
   privacy: 'public',
   autoStart: true,
+  others: [],
 };
 const stats = (ingest: Partial<IngestView> | null, state: LiveStats['state'] = 'live'): LiveStats => ({
   platform: 'youtube',
@@ -42,6 +43,16 @@ describe('what YouTube says about the stream', () => {
     expect(kind(stats({ broadcast: 'ready', autoStart: false }, 'noBroadcast'))).toBe('notStarted');
     expect(kind(stats({ broadcast: 'testing', autoStart: null }))).toBe('notStarted');
     expect(kind(stats({ broadcast: 'ready', autoStart: true }))).toBeNull();
+  });
+
+  it('receiving, but no event uses this key', () => {
+    const p = youtubeProblem(stats({ broadcast: null, autoStart: null }, 'noBroadcast'));
+    expect(p?.kind).toBe('noEvent');
+    expect(p?.body).toContain('Go live');
+    const other = youtubeProblem(
+      stats({ broadcast: null, others: ['live (another key)'] }, 'noBroadcast'),
+    );
+    expect(other?.body).toContain('different stream key');
   });
 
   it('private: only the creator can see it', () => {
