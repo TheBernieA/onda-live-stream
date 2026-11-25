@@ -306,7 +306,7 @@ channel (`sessionPlan.toEngineDestination`; keys from `SecretStore` in main) and
 with CORS (`onda-media` is `corsEnabled`, allowed for Onda's origins only).
 
 **CPU pipeline upload guard**: `delayMs` = sound clock − ffmpeg's time; `engine/uploadGuard.ts`
-restarts lower (×0.7, floor 35 %) after 6 s behind and not draining, at most every 30 s, after
+restarts lower (×0.7, floor `floorFor`: 35 % of the target, at least 1500 kb/s at 1080p, 1000 at 720p, 600 at 540p) after 6 s behind and not draining, at most every 30 s, after
 `anyReachable`; a stall (falling behind ≥ 0.85 s/s: nothing getting through) never lowers (a
 fresh connection after 20 s; a dead one times out in ffmpeg after 5 s and reconnects); at the
 floor it restarts only for a backlog ≥ 10 s (a break costs viewers more than a delay); late

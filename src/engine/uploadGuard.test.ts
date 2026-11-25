@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UploadGuard } from './uploadGuard';
+import { floorFor, UploadGuard } from './uploadGuard';
 
 /** Feed one reading a second from `from` for `seconds`, at this delay; the actions taken. */
 function feed(g: UploadGuard, delayMs: number, from: number, seconds: number) {
@@ -101,5 +101,23 @@ describe('UploadGuard', () => {
     expect(new UploadGuard(3500, undefined, 2100).current).toBe(2100);
     expect(new UploadGuard(3500, undefined, 9000).current).toBe(3500);
     expect(new UploadGuard(3500, undefined, 800).current).toBe(1500);
+  });
+
+  it('a smaller picture may go lower before it only restarts', () => {
+    expect(floorFor(6000, 1080)).toBe(2100);
+    expect(floorFor(3500, 720)).toBe(1225);
+    expect(floorFor(2000, 540)).toBe(700);
+    expect(floorFor(1200, 540)).toBe(600);
+    expect(floorFor(500, 540)).toBe(500); // a target under the minimum is its own floor
+    // 540p at 2000 on an upload carrying ~600 kb/s: steps down three times, then holds.
+    const g = new UploadGuard(2000, floorFor(2000, 540));
+    let t = 0;
+    const kinds: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      for (const a of ramp(g, 2000, 600, t, 40))
+        kinds.push(a.kind === 'lower' ? String(a.kbps) : a.kind);
+      t += 40_000;
+    }
+    expect(kinds.slice(0, 3)).toEqual(['1400', '980', '700']);
   });
 });

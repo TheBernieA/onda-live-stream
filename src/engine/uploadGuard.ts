@@ -38,6 +38,18 @@ const STALL_RESTART_MS = 20_000;
  */
 const CATCH_UP_MS = 10_000;
 
+/**
+ * The lowest bitrate worth streaming a picture of this height at: below it the picture turns
+ * to mush, and a smaller size looks better. A 540p picture holds up far lower than 1080p, so a
+ * slow upload (a phone hotspot) gets room to step down instead of restarting at a bitrate it
+ * can't carry (logged live: 540p held at 1500 kb/s, fourteen restarts in seven minutes while the
+ * upload carried 300–700 kb/s of a moving picture). Never below 35 % of the target either.
+ */
+export function floorFor(target: number, height: number): number {
+  const min = height >= 1080 ? 1500 : height >= 720 ? 1000 : 600;
+  return Math.min(target, Math.max(min, Math.round(target * 0.35)));
+}
+
 export type GuardAction = { kind: 'lower'; kbps: number } | { kind: 'catchUp' } | null;
 
 export class UploadGuard {
@@ -51,8 +63,8 @@ export class UploadGuard {
 
   constructor(
     private readonly target: number,
-    /** Never below this: under it a 1080p picture turns to mush (better: a smaller size). */
-    readonly floor = Math.max(1500, Math.round(target * 0.35)),
+    /** Never below this: under it the picture turns to mush (better: a smaller size). */
+    readonly floor = floorFor(target, 1080),
     /** Start lower than the target (a lighter mode chosen because the upload is slow). */
     start = target,
   ) {

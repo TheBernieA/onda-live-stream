@@ -28,7 +28,7 @@ import { DipTrace, type DipEnd, type DipSummary } from '../engine/dipTrace';
 import type { HealthSample } from '../engine/health';
 import { Recovery, RESTORE_SAMPLES } from '../engine/recovery';
 import { anyReachable, endpointOf, type Endpoint } from '../engine/reachability';
-import { UploadGuard } from '../engine/uploadGuard';
+import { floorFor, UploadGuard } from '../engine/uploadGuard';
 import type { Logger } from '../engine/logger';
 import {
   lighterProfile,
@@ -298,7 +298,7 @@ export class Session {
     const carried = this.guard?.current;
     this.guard =
       direction === 'lighter' && lighter && carried && this.want.stream
-        ? new UploadGuard(lighter.videoKbps, undefined, carried)
+        ? new UploadGuard(lighter.videoKbps, floorFor(lighter.videoKbps, lighter.height), carried)
         : null;
     this.restarts = 0;
     if (this.want.record) this.part += 1;
@@ -388,7 +388,8 @@ export class Session {
         hardwareEncoder: encoder !== 'libx264',
       });
     this.profile = profile;
-    if (this.want.stream) this.guard ??= new UploadGuard(profile.videoKbps);
+    if (this.want.stream)
+      this.guard ??= new UploadGuard(profile.videoKbps, floorFor(profile.videoKbps, profile.height));
     const videoKbps = this.want.stream && this.guard ? this.guard.current : profile.videoKbps;
     const { width, height } = streamSize(profile.height);
     const fps = profile.fps;
