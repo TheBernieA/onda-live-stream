@@ -66,6 +66,15 @@ _Updated 2026-11-24._
 - [ ] A one-click voice preset, a de-esser, a fully parametric EQ.
 - [ ] "Add audio input" in the mixer (shows "soon"); rename and reorder strips.
 - [ ] Music playlist (queue, shuffle, crossfade, ducking under the mic).
+- [ ] From Lampstand's mixer (built there 2026-11-25, `feature/pro-mixer`): a semi-parametric EQ
+  (movable shelves, mid frequency and Q), ducking under voices, a LUFS loudness meter on the
+  stream (−14 target), compressor gain-reduction readouts, channel presets, polarity flip.
+- [ ] A de-esser (tames harsh "s" sounds on a voice).
+- [ ] Adjustable send levels: each channel's send to a bus has its own level (on/off today).
+- [ ] Audio follows the active scene or camera: a channel comes up when its scene or camera is
+  live and goes down when it isn't (vMix's "audio follow video").
+- [ ] Link two channels as a stereo pair (one fader, mute and processing for both).
+- [ ] Saved mixer snapshots: store the whole mix and recall it in one click.
 
 ## 4. Platforms
 - [x] YouTube viewers and likes while live (`src/electron/youtube/liveStats.ts`, every 30 s);

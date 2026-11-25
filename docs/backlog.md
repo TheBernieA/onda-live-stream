@@ -54,6 +54,12 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Bus B mix-minus to guests | Planned | With guest calls. |
 | Desktop audio | Built (macOS 14.2+) | `getDisplayMedia` answered by main with `{ video: <the asking frame>, audio: 'loopback' }` (CoreAudio tap; no screen access). Without System Audio Recording permission the track arrives ended: the mixer row says so and opens Settings. Onda's own sound is left out (`restrictOwnAudio`, measured across windows). Next: Windows test, app audio (one app's sound). |
 | App audio (one app's sound) | Investigate | |
+| Mixer: from Lampstand | Planned | Lampstand's mixer (`feature/pro-mixer`) has a semi-parametric EQ, ducking under voices, a BS.1770 loudness meter (−14 LUFS), gain-reduction readouts, presets and polarity: port them (its `stripSettings`, `loudness`, `ducking` and `mixer.worklet.js` are pure and tested). |
+| De-esser | Planned | A split-band compressor on the "s" range (about 5–8 kHz) of a voice. |
+| Adjustable send levels | Planned | Each channel's send to a bus at its own level, not just on or off. |
+| Audio follows video | Planned | A channel comes up while its scene or camera is live and goes down otherwise. |
+| Stereo-linked channels | Planned | Two channels as one stereo pair: one fader, mute and processing. |
+| Mixer snapshots | Planned | Store the whole mix and recall it in one click. |
 | "Add audio input" button in the mixer | Planned | Shows "soon" today. |
 | Disable Windows audio ducking | Investigate | Only matters if capture uses a communications stream. |
 | Low-latency audio buffering (NDI/DeckLink) | Investigate | PRISM has it. |
