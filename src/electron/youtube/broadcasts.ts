@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { IngestView } from '../ipcContract';
 
 /**
  * Finding the account's live broadcast and reading it (YouTube Data API). Shared by chat, stream
@@ -181,5 +182,83 @@ export function youtubeGet(
     const res = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) throw new YouTubeError(res.status, await reasonOf(res));
     return (await res.json()) as unknown;
+  };
+}
+
+const IngestSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        status: z
+          .object({
+            streamStatus: z.string().optional(),
+            healthStatus: z
+              .object({
+                status: z.string().optional(),
+                configurationIssues: z
+                  .array(
+                    z.object({
+                      type: z.string().optional(),
+                      severity: z.string().optional(),
+                      reason: z.string().optional(),
+                    }),
+                  )
+                  .optional(),
+              })
+              .optional(),
+          })
+          .optional(),
+      }),
+    )
+    .optional(),
+});
+
+const BoundSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        status: z
+          .object({
+            lifeCycleStatus: z.string().optional(),
+            privacyStatus: z.string().optional(),
+          })
+          .optional(),
+        contentDetails: z
+          .object({
+            boundStreamId: z.string().optional(),
+            enableAutoStart: z.boolean().optional(),
+          })
+          .optional(),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * YouTube's view of one stream key (by its stream id, never the key): whether its ingest is
+ * receiving, how healthy it finds the stream, and the state of the broadcast that key feeds.
+ * Onda's own "on air" only means ffmpeg is sending; this is what reaches viewers.
+ */
+export async function ingestView(get: YouTubeGet, streamId: string): Promise<IngestView> {
+  const [streams, broadcasts] = await Promise.all([
+    get(`${YOUTUBE_API}/liveStreams?part=status&id=${encodeURIComponent(streamId)}`),
+    get(
+      `${YOUTUBE_API}/liveBroadcasts?part=status,contentDetails&mine=true&broadcastType=all&maxResults=10`,
+    ),
+  ]);
+  const s = IngestSchema.parse(streams).items?.[0]?.status;
+  const b = (BoundSchema.parse(broadcasts).items ?? []).find(
+    (x) =>
+      x.contentDetails?.boundStreamId === streamId && x.status?.lifeCycleStatus !== 'complete',
+  );
+  return {
+    stream: s?.streamStatus ?? null,
+    health: s?.healthStatus?.status ?? null,
+    issues: (s?.healthStatus?.configurationIssues ?? [])
+      .filter((i) => i.severity === 'error' || i.severity === 'warning')
+      .map((i) => i.type ?? i.reason ?? 'issue'),
+    broadcast: b?.status?.lifeCycleStatus ?? null,
+    privacy: b?.status?.privacyStatus ?? null,
+    autoStart: b?.contentDetails?.enableAutoStart ?? null,
   };
 }

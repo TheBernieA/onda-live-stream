@@ -22,6 +22,7 @@ export {
   type EncoderSupport,
   type LiveInfo,
   type LiveInfoResult,
+  type IngestView,
   type LiveStats,
 } from '../../electron/ipcContract';
 export type { SessionStartRequest } from '../../electron/sessionPlan';

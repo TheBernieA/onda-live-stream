@@ -344,7 +344,11 @@ reloaded, so its videos, music and effects carry on). Notices: `shell/recoveryNo
 list, cached 10 min), a channel's keys by name and saving one for a destination (page:
 `state/streamKeys` `channels`/`takeChannelKey`, `platforms/ChannelKeys.tsx`); chat, live stats
 and stream info all use the key's channel, never just the first connected;
-`LiveStatsService` follows the session, posts `LiveStats` to `state/liveStats.ts`).
+`LiveStatsService` follows the session, posts `LiveStats` to `state/liveStats.ts`; with the
+key's `streamId` it also reads YouTube's own view, `ingestView` (stream active/inactive, health
+good/ok/bad/noData, the bound broadcast's state, privacy, auto-start), logs `youtube sees` on
+each change, and the page turns it into `youtubeProblem`: Health banner, channel chip, a notice.
+Onda's "On air" only means ffmpeg is sending; this is whether viewers get it).
 
 **Reconnecting** is ported (below): a channel that drops after being live, or ffmpeg exiting
 then, goes to `reconnectLater` (status `error: 'reconnecting'`, RECONNECTING pill, notices

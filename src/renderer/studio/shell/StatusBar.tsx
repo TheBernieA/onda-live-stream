@@ -35,6 +35,7 @@ import { useUiStore } from '../state/ui';
 import { SectionLabel } from '../components/SectionLabel';
 import { Divider } from '../components/Divider';
 import { useSessionStore } from '../state/session';
+import { useLiveStatsStore, youtubeProblem } from '../state/liveStats';
 
 const last = (list: number[]): number | undefined => list[list.length - 1];
 
@@ -212,6 +213,7 @@ function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: S
           ? STATE_BADGE.live
           : STATE_BADGE.rec;
   const conn = connectionSummary(status);
+  const youtube = youtubeProblem(useLiveStatsStore((s) => s.stats.youtube));
   const kbps = live && sentKbps(live) > 0 ? sentKbps(live) : undefined;
   const targetOnly = live?.kbpsSource === 'target' && !live.adaptedKbps;
   const target = Math.max(1000, ...history.kbps) * 1.15;
@@ -230,6 +232,11 @@ function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: S
           {badge?.label}
         </span>
       </div>
+      {running && status.streaming && youtube && (
+        <div className="mb-3 rounded-lg bg-warn/10 px-3 py-2 text-[12px] text-warn">
+          <strong className="font-semibold">{youtube.title}.</strong> {youtube.body}
+        </div>
+      )}
       {live?.advice && (
         <div className="mb-3 rounded-lg bg-warn/10 px-3 py-2 text-[12px] text-warn">
           {ADVICE[live.advice]}

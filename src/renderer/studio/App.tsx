@@ -18,7 +18,7 @@ import { guardSelection } from './state/selectionGuard';
 import { showCameraOnOpen } from './scenes/showCameraOnOpen';
 import { followLiveStats } from './state/liveStats';
 import { useApplyLiveInfo } from './shell/useApplyLiveInfo';
-import { useSessionProblems } from './shell/useSessionProblems';
+import { useSessionProblems, useYouTubeProblems } from './shell/useSessionProblems';
 import { followRelief } from './state/relief';
 import { followSession } from './state/session';
 import { startProgramFeed } from './program/feed';
@@ -38,6 +38,7 @@ export function App() {
   useEffect(() => followLiveStats(), []);
   useEffect(() => void showCameraOnOpen(), []);
   useSessionProblems();
+  useYouTubeProblems();
   useApplyLiveInfo();
 
   return (

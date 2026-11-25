@@ -195,4 +195,24 @@ export interface LiveStats {
   state: 'off' | 'live' | 'noBroadcast' | 'otherChannel' | 'notConnected' | 'quota' | 'error';
   viewers: number | null;
   likes: number | null;
+  /**
+   * What YouTube's own ingest sees of the stream key (absent when the key's stream isn't known):
+   * Onda's "on air" only means it is sending; this says whether viewers can watch.
+   */
+  ingest?: IngestView;
+}
+
+/** What YouTube itself sees of a stream key while Onda sends to it (youtube/broadcasts.ts). */
+export interface IngestView {
+  /** The key's stream: 'active' (receiving), 'inactive' (nothing arriving), 'ready', 'error'. */
+  stream: string | null;
+  /** YouTube's stream health: 'good', 'ok', 'bad', 'noData'. */
+  health: string | null;
+  /** YouTube's own complaints (error and warning severity), e.g. "bitrateLow". */
+  issues: string[];
+  /** The broadcast the key feeds: 'ready', 'testing', 'live'…; null: none bound to it. */
+  broadcast: string | null;
+  privacy: string | null;
+  /** That broadcast starts by itself when data arrives (false: Go live in YouTube Studio). */
+  autoStart: boolean | null;
 }

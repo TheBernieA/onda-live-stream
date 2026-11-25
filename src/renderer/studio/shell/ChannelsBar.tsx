@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { ChevronRight, Plus, ThumbsUp, Users } from 'lucide-react';
 import { PlatformMark } from '../components/PlatformMark';
 import { Switch } from '../components/Switch';
-import { liveStatsProblem, useLiveStatsStore } from '../state/liveStats';
+import { liveStatsProblem, useLiveStatsStore, youtubeProblem } from '../state/liveStats';
 import { cn } from '../lib/cn';
 import { MAX_DESTINATIONS, PLATFORMS } from '../platforms/platforms';
 import { useLayoutStore } from '../state/layout';
@@ -178,17 +178,20 @@ function Readings({ platform }: { platform: Destination['platform'] }) {
   const stats = useLiveStatsStore((s) => (platform === 'youtube' ? s.stats.youtube : undefined));
   const live = stats?.state === 'live';
   const problem = liveStatsProblem(stats);
+  const seen = platform === 'youtube' ? youtubeProblem(stats) : null;
   const tip =
     platform !== 'youtube'
       ? SIGN_IN_HINT
-      : live
-        ? 'Watching now · likes (YouTube, every 30 s)'
-        : (problem ?? 'Viewers and likes show while you’re live');
+      : seen
+        ? `${seen.title}. ${seen.body}`
+        : live
+          ? 'Watching now · likes (YouTube, every 30 s)'
+          : (problem ?? 'Viewers and likes show while you’re live');
   return (
     <span
       className={cn(
         'mt-0.5 flex items-center gap-2 text-[10.5px]',
-        stats?.state === 'otherChannel' ? 'text-warn' : 'text-ink-3',
+        stats?.state === 'otherChannel' || seen ? 'text-warn' : 'text-ink-3',
       )}
       data-tip={tip}
     >

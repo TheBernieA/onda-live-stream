@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Logger } from '../../engine/logger';
 import type { KeyChannel, LiveStats } from '../ipcContract';
-import { broadcastStats, channelStreams, findLiveBroadcast, type YouTubeGet } from './broadcasts';
+import {
+  broadcastStats,
+  channelStreams,
+  findLiveBroadcast,
+  ingestView,
+  type YouTubeGet,
+} from './broadcasts';
 import { LiveStatsService } from './liveStats';
 
 /** A YouTube answering by URL; records the calls. */
@@ -150,5 +156,59 @@ describe('LiveStatsService', () => {
     );
     t.svc.follow(true);
     expect(await t.step()).toEqual({ platform: 'youtube', state: 'live', viewers: 7, likes: 1 });
+  });
+});
+
+describe('ingestView: what YouTube sees of a stream key', () => {
+  it('its stream status and health, and the broadcast bound to it', async () => {
+    const { get, calls } = api({
+      '/liveStreams': {
+        items: [
+          {
+            status: {
+              streamStatus: 'active',
+              healthStatus: {
+                status: 'bad',
+                configurationIssues: [
+                  { type: 'bitrateLow', severity: 'warning' },
+                  { type: 'gopSizeOver', severity: 'info' },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      '/liveBroadcasts': {
+        items: [
+          { status: { lifeCycleStatus: 'complete' }, contentDetails: { boundStreamId: 'S' } },
+          { status: { lifeCycleStatus: 'live' }, contentDetails: { boundStreamId: 'other' } },
+          {
+            status: { lifeCycleStatus: 'ready', privacyStatus: 'public' },
+            contentDetails: { boundStreamId: 'S', enableAutoStart: false },
+          },
+        ],
+      },
+    });
+    expect(await ingestView(get, 'S')).toEqual({
+      stream: 'active',
+      health: 'bad',
+      issues: ['bitrateLow'],
+      broadcast: 'ready',
+      privacy: 'public',
+      autoStart: false,
+    });
+    expect(calls[0]).toContain('id=S');
+  });
+
+  it('nothing known: all null', async () => {
+    const { get } = api({});
+    expect(await ingestView(get, 'S')).toEqual({
+      stream: null,
+      health: null,
+      issues: [],
+      broadcast: null,
+      privacy: null,
+      autoStart: null,
+    });
   });
 });

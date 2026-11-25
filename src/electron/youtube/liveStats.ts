@@ -1,7 +1,13 @@
 import type { Logger } from '../../engine/logger';
 import type { Fetch } from '../accounts/google';
-import type { KeyChannel, LiveStats } from '../ipcContract';
-import { broadcastStats, findLiveBroadcast, YouTubeError, youtubeGet } from './broadcasts';
+import type { IngestView, KeyChannel, LiveStats } from '../ipcContract';
+import {
+  broadcastStats,
+  findLiveBroadcast,
+  ingestView,
+  YouTubeError,
+  youtubeGet,
+} from './broadcasts';
 
 /** Between readings while live (each is one or two cheap API calls). */
 export const STATS_POLL_MS = 30_000;
@@ -42,6 +48,8 @@ export class LiveStatsService {
   private videos = new Map<string, string>();
   private targets: KeyChannel[] | null = null;
   private run = 0;
+  /** YouTube's view as last logged (a line only when it changes). */
+  private lastSeen = '';
 
   constructor(private readonly d: LiveStatsDeps) {}
 
@@ -54,6 +62,7 @@ export class LiveStatsService {
     this.cancel = null;
     this.videos.clear();
     this.targets = null;
+    this.lastSeen = '';
     if (live) this.later(FIRST_MS);
     else this.d.post(reading('off'));
   }
@@ -86,15 +95,44 @@ export class LiveStatsService {
       if (this.targets.some((t) => t.state === 'unknown')) return reading('error');
       return reading('notConnected');
     }
-    const found = await Promise.all(ids.map((id) => this.readChannel(id)));
+    const [found, ingest] = await Promise.all([
+      Promise.all(ids.map((id) => this.readChannel(id))),
+      this.readIngest(),
+    ]);
     const live = found.filter((f) => f !== null);
-    if (live.length === 0) return reading('noBroadcast');
-    return {
-      platform: 'youtube',
-      state: 'live',
-      viewers: sum(live.map((f) => f.viewers)),
-      likes: sum(live.map((f) => f.likes)),
-    };
+    const result: LiveStats = live.length
+      ? {
+          platform: 'youtube',
+          state: 'live',
+          viewers: sum(live.map((f) => f.viewers)),
+          likes: sum(live.map((f) => f.likes)),
+        }
+      : reading('noBroadcast');
+    if (ingest) result.ingest = ingest;
+    this.logSeen(result);
+    return result;
+  }
+
+  /**
+   * What YouTube's ingest sees of the first streamed key whose stream is known (one is enough to
+   * tell "YouTube isn't getting it" from "it's there"). Null when no key's stream is known or
+   * YouTube won't say; the viewers and likes still come.
+   */
+  private async readIngest(): Promise<IngestView | null> {
+    const t = this.targets?.find((x) => x.state === 'channel' && x.streamId);
+    if (t?.state !== 'channel' || !t.streamId) return null;
+    const token = await this.d.accessToken(t.id);
+    if (!token) return null;
+    return ingestView(youtubeGet(this.d.fetch, token), t.streamId).catch(() => null);
+  }
+
+  /** One line whenever YouTube's view changes: what it sees is what viewers get. */
+  private logSeen(r: LiveStats): void {
+    const seen = { state: r.state, ...r.ingest };
+    const key = JSON.stringify(seen);
+    if (key === this.lastSeen) return;
+    this.lastSeen = key;
+    this.d.log.info('youtube sees', seen);
   }
 
   private async readChannel(

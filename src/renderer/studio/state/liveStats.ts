@@ -35,3 +35,47 @@ export function liveStatsProblem(s: LiveStats | undefined): string | null {
       return null;
   }
 }
+
+export interface YouTubeProblem {
+  /** Which problem (a notice is given once per kind). */
+  kind: 'notReceiving' | 'poor' | 'notStarted' | 'private';
+  title: string;
+  body: string;
+}
+
+const UPLOAD_HELP =
+  'Your upload isn’t carrying the stream: move closer to the router, use a wired connection, stop other uploads, or pick a lighter quality. A phone hotspot is often too unsteady for live video.';
+
+/**
+ * What YouTube itself says about the stream, when that isn't "fine". Onda shows "On air" as soon
+ * as it is sending; this is the check that it reaches viewers. Null: fine, or YouTube didn't say.
+ */
+export function youtubeProblem(s: LiveStats | undefined): YouTubeProblem | null {
+  const v = s?.ingest;
+  if (!s || s.state === 'off' || !v) return null;
+  if (v.stream === 'inactive' || v.stream === 'ready' || v.health === 'noData')
+    return {
+      kind: 'notReceiving',
+      title: 'YouTube isn’t receiving your stream',
+      body: `Onda is sending, but YouTube says nothing is arriving, so viewers see nothing. ${UPLOAD_HELP}`,
+    };
+  if (v.health === 'bad')
+    return {
+      kind: 'poor',
+      title: 'YouTube gets too little of your stream',
+      body: `YouTube rates the stream’s health as bad: viewers see buffering, or the stream may not show as live. ${UPLOAD_HELP}`,
+    };
+  if ((v.broadcast === 'ready' || v.broadcast === 'testing') && v.autoStart !== true)
+    return {
+      kind: 'notStarted',
+      title: 'Your YouTube event hasn’t started',
+      body: 'YouTube is receiving the stream, but the event is waiting for you: press Go live in YouTube Studio (or turn on Auto-start in the event’s settings).',
+    };
+  if (v.privacy === 'private')
+    return {
+      kind: 'private',
+      title: 'Your YouTube stream is private',
+      body: 'Only you can see it. Change its visibility in YouTube Studio for viewers to find it.',
+    };
+  return null;
+}

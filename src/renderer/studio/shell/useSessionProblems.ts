@@ -3,6 +3,7 @@ import type { StreamStatus } from '../contract';
 import { useSessionStore } from '../state/session';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
+import { useLiveStatsStore, youtubeProblem } from '../state/liveStats';
 import { recoveryNotices } from './recoveryNotices';
 
 /** The session's problems, in words (status.error keys from src/electron/session.ts). */
@@ -105,4 +106,21 @@ export function useSessionProblems(): void {
       }
     }
   }, [status, notify, lighten, restore]);
+}
+
+/**
+ * Tells the creator when YouTube itself says the stream isn't reaching viewers (not receiving,
+ * bad health, the event not started, private): once per problem, again only after it cleared.
+ */
+export function useYouTubeProblems(): void {
+  const problem = youtubeProblem(useLiveStatsStore((s) => s.stats.youtube));
+  const notify = useUiStore((s) => s.notify);
+  const said = useRef<string | null>(null);
+  const kind = problem?.kind ?? null;
+  useEffect(() => {
+    if (kind === said.current) return;
+    said.current = kind;
+    if (problem) notify({ tone: 'error', title: problem.title, body: problem.body });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per kind, not per reading
+  }, [kind, notify]);
 }
