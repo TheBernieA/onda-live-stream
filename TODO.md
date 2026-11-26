@@ -62,17 +62,26 @@ _Updated 2026-11-24._
 - [x] Advanced EQ (from Lampstand): 6 bands + low/high cuts, a channel window (floating or the
   Channel dock) with a draggable graph over a live spectrum, dynamics, presets with import and
   export (also APO/REW text EQs), and a sound desk link for OSC desks.
-- [ ] Desk link on a real desk (X32/M32, X Air): checked only against a pretend desk.
+- [ ] Desk link on a real desk (X32/M32, X Air): checked only against a pretend desk. Check
+  every address and value scale; add the X32's low-cut slope and high cut if its firmware has them.
+- [ ] Desks that aren't OSC (Allen & Heath MIDI over TCP, Yamaha); Behringer Wing and Soundcraft
+  Ui profiles once their OSC is confirmed; import X32 .chn / scene files.
+- [ ] Click through the file dialogs: presets Import… / Export, Import a desk profile (tested
+  through their IPC handlers only). Desk link on Windows (a UDP firewall prompt?).
+- [ ] Spectrum for Media and guest channels: the studio builds strips only for mics and desktop
+  audio, so their EQ graph has no live sound behind it.
+- [ ] EQ extras: solo a band (hear its range in headphones), a second channel's spectrum to compare,
+  more than one EQ undo step.
 - [ ] The stream's own levels while live, sent from the stream window to the mixer.
 - [ ] Meters and Listen only run while the mixer panel is open; decide whether Listen should
   carry on when the panel is hidden.
 - [ ] Better noise suppression (an RNNoise worklet) than the browser's own.
-- [ ] A one-click voice preset, a de-esser, a fully parametric EQ.
+- [ ] A one-click voice preset (built-in presets in the Presets tab are a start).
 - [ ] "Add audio input" in the mixer (shows "soon"); rename and reorder strips.
 - [ ] Music playlist (queue, shuffle, crossfade, ducking under the mic).
-- [ ] From Lampstand's mixer (built there 2026-11-25, `feature/pro-mixer`): a semi-parametric EQ
-  (movable shelves, mid frequency and Q), ducking under voices, a LUFS loudness meter on the
-  stream (−14 target), compressor gain-reduction readouts, channel presets, polarity flip.
+- [ ] Still in Lampstand's mixer only (`feature/pro-mixer`): ducking under voices, a LUFS loudness
+  meter on the stream (−14 target), polarity flip. (The EQ, presets, desk link and gain-reduction
+  readout are ported.)
 - [ ] A de-esser (tames harsh "s" sounds on a voice).
 - [ ] Adjustable send levels: each channel's send to a bus has its own level (on/off today).
 - [ ] Audio follows the active scene or camera: a channel comes up when its scene or camera is

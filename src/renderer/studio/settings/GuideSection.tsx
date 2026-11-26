@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   AudioLines,
+  Bookmark,
   Captions,
   Columns2,
   GripVertical,
@@ -8,6 +9,7 @@ import {
   Images,
   Layers,
   Radio,
+  SlidersHorizontal,
   Tv,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -45,7 +47,19 @@ const STEPS: Step[] = [
   {
     icon: AudioLines,
     title: 'Set up your sound',
-    body: 'Each input has a fader, mute (M), solo (headphones) and buses: M is the stream, A your headphones, B the guests’ return. The sliders button opens EQ, compressor, gate and noise suppression.',
+    body: 'Each input has a fader, mute (M), solo (headphones) and buses: M is the stream, A your headphones, B the guests’ return. Add microphones and desktop audio in Settings › Audio.',
+    action: { label: 'Audio', to: 'audio' },
+  },
+  {
+    icon: SlidersHorizontal,
+    title: 'Shape each voice',
+    body: 'The sliders button on a mixer row opens its channel window. EQ: drag a point over the live sound (Alt-drag or the scroll wheel for its width, Shift for fine steps, double-click to add or reset; arrows, [ ] and Delete work on the selected point); Bypass compares. Dynamics has the gate and compressor. Float the window or dock it as the Channel panel.',
+  },
+  {
+    icon: Bookmark,
+    title: 'Keep presets, link your desk',
+    body: 'Presets saves a channel’s EQ or whole sound to use on any channel, and imports or exports files (Equalizer APO and REW EQs too). With a digital desk on your network (X32/M32, X Air, or any OSC desk with a profile), link it in Settings › Audio › Sound desk, then use the channel window’s Desk tab to read a desk channel or send one to it; every send can be undone.',
+    action: { label: 'Sound desk', to: 'audio' },
   },
   {
     icon: Tv,
@@ -107,7 +121,7 @@ export function GuideSection() {
               <span className="grid size-9 place-items-center rounded-xl bg-raised">
                 <s.icon size={17} />
               </span>
-              <span className="font-mono text-xs text-ink-3">0{i + 1}</span>
+              <span className="font-mono text-xs text-ink-3">{String(i + 1).padStart(2, '0')}</span>
             </div>
             <h3 className="mt-3 text-[14px] font-semibold">{s.title}</h3>
             <p className="mt-1 flex-1 text-[12.5px] leading-relaxed text-ink-3">{s.body}</p>
