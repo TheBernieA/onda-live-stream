@@ -168,7 +168,7 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   the Edit scene front first, laid out like OBS/Prism: compact one-line rows (kind icon, name =
   the item's own `label` else `itemLabel`, `itemDetail` as its tooltip, a red tally when viewers
   see it via `liveView.isOnAir`), eye (state) and lock (`locked`: no move/resize on the picture)
-  always at the right; drag to reorder (`moveItem`), double-click to edit, right-click for
+  always at the right, then ⋯; drag to reorder (`moveItem`), double-click to edit, ⋯ or right-click for
   rename, duplicate, Put/Update on Live (`livePut`, `putOnLive`: one item without sending the
   scene), front/back. Footer: OBS's − ⚙ ↑ ↓ on the selected source, then quick adds; adding
   everything else is the header's +.

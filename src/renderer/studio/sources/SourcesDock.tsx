@@ -19,6 +19,7 @@ import {
   Lock,
   LockOpen,
   Minus,
+  MoreHorizontal,
   Pencil,
   Plus,
   Radio,
@@ -69,7 +70,7 @@ function useEditItem(): (sceneId: string, it: SceneItem, stage: StageKey) => voi
 /**
  * What the scene being worked on holds, laid out like OBS and Prism: one compact row per source
  * (front first) with its kind, name, an on-air tally, and show / lock always at the right; drag
- * to reorder, double-click to edit, right-click for the rest. Under the list, OBS's toolbar acts
+ * to reorder, double-click to edit, ⋯ or right-click for the rest. Under the list, OBS's toolbar acts
  * on the selected source (remove, edit, up, down); adding is the header's +.
  */
 export function SourcesDock() {
@@ -331,6 +332,16 @@ function SourceRow({
           className={cn(!locked && 'text-ink-3 opacity-60 hover:opacity-100')}
           onClick={() => update(sceneId, it.id, { locked: !locked })}
         />
+        <IconButton
+          icon={MoreHorizontal}
+          label="Options"
+          size="sm"
+          active={menuOpen}
+          onClick={() => {
+            if (!menuOpen) pick();
+            setMenuOpen(!menuOpen);
+          }}
+        />
       </div>
       <RowMenu
         item={it}
@@ -389,7 +400,7 @@ function RenameField({
   );
 }
 
-/** Right-click on a source: everything else it can do. */
+/** ⋯ or right-click on a source: everything else it can do. */
 function RowMenu({
   item: it,
   sceneId,
