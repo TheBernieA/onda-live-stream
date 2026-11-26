@@ -73,7 +73,7 @@ const TOAST_ACTION_MS = 12_000;
 let nextToast = 1;
 
 /**
- * Leaving the Text panel lets go of the selection, so it opens on its gallery next time rather
+ * Leaving the Text (or Visualizer) panel lets go of the selection, so it opens on its gallery next time rather
  * than on the text being edited when it closed (the toolbar's Edit text selects first, then
  * opens it).
  */
@@ -81,7 +81,8 @@ function leaveText(
   s: { drawer: Drawer | null; selected: Selection | null },
   next: Drawer | null,
 ): { selected?: null } {
-  return s.drawer === 'text' && next !== 'text' && s.selected ? { selected: null } : {};
+  const editor = s.drawer === 'text' || s.drawer === 'visualizer';
+  return editor && next !== s.drawer && s.selected ? { selected: null } : {};
 }
 
 export const useUiStore = create<UiState>()((set, get) => ({

@@ -56,12 +56,14 @@ export function ProgramSound() {
 
 function MicStrip({ channel }: { channel: Channel }) {
   const mix = streamMix();
-  const { deviceId, denoise } = channel;
+  const { id, deviceId, denoise } = channel;
   useChannelStrip(mix?.ctx ?? null, `${deviceId}|${denoise}`, stripParams(channel, false), (s) => {
     if (!mix) return () => undefined;
     s.toMaster.connect(mix.master);
+    const unout = mix.addOut(id, s.toMaster);
     const stop = captureMic(mix.ctx, deviceId, denoise, s.input);
     return () => {
+      unout();
       stop();
       s.toMaster.disconnect();
     };
@@ -74,8 +76,10 @@ function DesktopStrip({ channel }: { channel: Channel }) {
   useChannelStrip(mix?.ctx ?? null, 'desktop', stripParams(channel, false), (s) => {
     if (!mix) return () => undefined;
     s.toMaster.connect(mix.master);
+    const unout = mix.addOut(channel.id, s.toMaster);
     const stop = captureDesktop(mix.ctx, s.input, () => undefined);
     return () => {
+      unout();
       stop();
       s.toMaster.disconnect();
     };
@@ -89,7 +93,9 @@ function MediaStrip({ channel }: { channel: Channel }) {
     if (!mix) return () => undefined;
     mix.media.connect(s.input);
     s.toMaster.connect(mix.master);
+    const unout = mix.addOut(channel.id, s.toMaster);
     return () => {
+      unout();
       mix.media.disconnect(s.input);
       s.toMaster.disconnect();
     };

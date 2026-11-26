@@ -48,6 +48,7 @@ import { useStudioStore } from '../state/studio';
 import { useUiStore, type StageKey } from '../state/ui';
 import { EXIT_MS, motionAnimation } from '../text/motion';
 import { TextGraphic } from '../text/TextGraphic';
+import { VisualizerView } from '../visualizer/VisualizerView';
 import { AnchorBadge, usePlacementDrag } from './usePlacementDrag';
 import { percent } from '../lib/format';
 import { NO_ITEMS } from '../scenes/sceneItems';
@@ -244,10 +245,13 @@ function StageItem({
  * Pictures and cameras tell their real shape once loaded; the item takes it (within what a
  * saved item allows), and Live follows (scenes/liveView.ts › followFact).
  */
-function useLearnAspect(sceneId: string, item: SceneItem): (aspect: number) => void {
+function useLearnAspect(
+  sceneId: string,
+  item: MediaSceneItem | CameraSceneItem,
+): (aspect: number) => void {
   const update = useStudioStore((s) => s.updateItem);
   return (raw) => {
-    if (!Number.isFinite(raw) || raw <= 0 || item.type === 'text') return;
+    if (!Number.isFinite(raw) || raw <= 0) return;
     const a = clampAspect(raw);
     if (Math.abs(a - item.aspect) > 0.005) update(sceneId, item.id, { aspect: a });
   };
@@ -272,6 +276,8 @@ function ItemView({
       return <CameraView item={item} sceneId={sceneId} stageKey={stageKey} />;
     case 'text':
       return <TextGraphic item={item} />;
+    case 'visualizer':
+      return <VisualizerView item={item} />;
   }
 }
 
@@ -448,6 +454,14 @@ function ItemToolbar({
       )}
       {item.type === 'text' && (
         <IconButton size="sm" icon={Pencil} label="Edit text" onClick={() => openDrawer('text')} />
+      )}
+      {item.type === 'visualizer' && (
+        <IconButton
+          size="sm"
+          icon={Pencil}
+          label="Edit visualizer"
+          onClick={() => openDrawer('visualizer')}
+        />
       )}
       <IconButton size="sm" icon={Check} label="Done (Esc)" onClick={() => select(null)} />
       <Divider className="mx-0.5" />

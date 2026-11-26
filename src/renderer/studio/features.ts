@@ -1,5 +1,6 @@
 import {
   AudioLines,
+  AudioWaveform,
   Captions,
   Clapperboard,
   EyeOff,
@@ -169,10 +170,17 @@ export const FEATURES = {
     icon: Type,
     status: 'available',
   },
+  visualizer: {
+    title: 'Audio visualizer',
+    description:
+      'Sources › Add source › Audio visualizer: bars, mirrored bars, a wave or a ring that move with the master or any mixer input, in any colour, with its own bar count and sensitivity. Move and resize it on the picture like any source.',
+    icon: AudioWaveform,
+    status: 'available',
+  },
   widgets: {
     title: 'Overlays and widgets',
     description:
-      'Chat overlay, stickers and GIFs, music playlist, audio visualizer, background templates, clock and countdown, viewer count and goals, and your phone as a camera.',
+      'Chat overlay, stickers and GIFs, music playlist, background templates, clock and countdown, viewer count and goals, and your phone as a camera.',
     icon: Sticker,
     status: 'soon',
   },

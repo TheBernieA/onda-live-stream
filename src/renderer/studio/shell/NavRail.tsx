@@ -32,7 +32,7 @@ export function NavRail() {
         active={inSettings && section === 'destinations'}
         onClick={() => openSettings('destinations')}
       />
-      {DRAWER_IDS.map((d) => (
+      {DRAWER_IDS.filter((d) => DRAWERS[d].rail).map((d) => (
         <DrawerItem key={d} drawer={d} />
       ))}
       {!inSettings && (

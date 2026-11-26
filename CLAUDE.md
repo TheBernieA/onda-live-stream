@@ -173,6 +173,15 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   scene), front/back. Footer: OBS's − ⚙ ↑ ↓ on the selected source, then quick adds; adding
   everything else is the header's +.
   Lock and name changes follow Live at once (`followFact`), so they never count as unsent.
+- **Audio visualizer** (`visualizer/`; Sources › Add source › Audio visualizer opens the
+  `visualizer` drawer, which has no rail button: `DRAWERS[d].rail`): scene items of type
+  `visualizer` (style bars / mirror / wave / circle, `source` 'master' or a channel id, colour,
+  bars, sensitivity). `visualizer.ts` is the pure maths (log-spaced `bandLevels`, `smoothLevels`,
+  `wavePoints`; tested); `VisualizerView` draws a canvas per frame from an AnalyserNode: in the
+  stream window `streamMix().analyser` (master = after the limiter; channels register their strip
+  output with `addOut` in `ProgramSound`), in the studio `studioMix().analyser` (there while the
+  mixer dock makes the studio's sound). `drawers/VisualizerPanel` is its properties (new: live
+  preview + Preview/Go live; selected: edits in place). Shared colour dots: `components/Swatches`.
 - **Scenes and studio mode** (`scenes/sceneModel.ts`): Onda always opens in studio mode (the
   switch and the Edit scene aren't saved; Edit starts on what's live). `activeSceneId` is Live (what the stream
   shows); in studio mode selecting a scene sets `previewSceneId` (Edit) and `takeLive` sends it

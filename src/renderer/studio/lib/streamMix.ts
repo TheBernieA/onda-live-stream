@@ -22,6 +22,9 @@ class StreamMix {
   /** Media (videos, background track, cover music) comes in here, to the Media channel's strip. */
   readonly media = this.ctx.createGain();
   private readonly sources = new WeakMap<HTMLMediaElement, MediaElementAudioSourceNode>();
+  /** Each channel's output (after its strip), for the visualizer. */
+  private readonly outs = new Map<string, AudioNode>();
+  private readonly analysers = new WeakMap<AudioNode, AnalyserNode>();
 
   constructor() {
     this.master.connect(this.limiter);
@@ -46,6 +49,20 @@ class StreamMix {
     l.release.value = 0.1;
   }
 
+  /** A channel's output, for the visualizer; returns the undo. */
+  addOut(id: string, node: AudioNode): () => void {
+    this.outs.set(id, node);
+    return () => {
+      if (this.outs.get(id) === node) this.outs.delete(id);
+    };
+  }
+
+  /** What the visualizer reads: 'master' (what the stream sends) or a channel; null if absent. */
+  analyser(source: string): AnalyserNode | null {
+    const node = source === 'master' ? this.limiter : this.outs.get(source);
+    return node ? tapOf(this.ctx, node, this.analysers) : null;
+  }
+
   /** Take a media element's sound into the mix (once per element; its volume and mute apply). */
   attach(el: HTMLMediaElement): void {
     if (this.sources.has(el)) return;
@@ -53,6 +70,23 @@ class StreamMix {
     src.connect(this.media);
     this.sources.set(el, src);
   }
+}
+
+/** One analyser per node, made on first use (it only listens: nothing goes on from it). */
+export function tapOf(
+  ctx: BaseAudioContext,
+  node: AudioNode,
+  cache: WeakMap<AudioNode, AnalyserNode>,
+): AnalyserNode {
+  let a = cache.get(node);
+  if (!a) {
+    a = ctx.createAnalyser();
+    a.fftSize = 2048;
+    a.smoothingTimeConstant = 0.5;
+    node.connect(a);
+    cache.set(node, a);
+  }
+  return a;
 }
 
 let mix: StreamMix | null = null;

@@ -17,7 +17,7 @@ describe('source catalogue', () => {
 });
 
 describe('what works now', () => {
-  it('cameras, media and text open their panels; the rest are on their way', () => {
+  it('cameras, media, text and the visualizer open their panels; the rest are on their way', () => {
     const now = SOURCE_KINDS.filter((k) => k.opens).map((k) => `${k.id}>${k.opens}`);
     expect(now).toEqual([
       'camera>cameras',
@@ -25,6 +25,7 @@ describe('what works now', () => {
       'image>media',
       'text>text',
       'text-template>text',
+      'visualizer>visualizer',
     ]);
   });
 });

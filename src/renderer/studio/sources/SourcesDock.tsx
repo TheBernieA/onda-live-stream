@@ -57,13 +57,14 @@ const quick = SOURCE_KINDS.filter((k) => QUICK.includes(k.id));
 /** A row being dragged over another: the line shows above or below it. */
 type DropAt = { id: string; above: boolean };
 
-/** Its editor: text opens the Text panel on it; the rest show their toolbar on the picture. */
+/** Its editor: text and visualizers open their panel on it; the rest show their toolbar on the picture. */
 function useEditItem(): (sceneId: string, it: SceneItem, stage: StageKey) => void {
   const select = useUiStore((s) => s.select);
   const openDrawer = useUiStore((s) => s.openDrawer);
   return (sceneId, it, stage) => {
     select({ sceneId, itemId: it.id, stage });
     if (it.type === 'text') openDrawer('text');
+    if (it.type === 'visualizer') openDrawer('visualizer');
   };
 }
 
@@ -448,7 +449,13 @@ function RowMenu({
     >
       <MenuItem
         icon={it.type === 'text' ? Pencil : Settings2}
-        label={it.type === 'text' ? 'Edit text' : 'Edit on the picture'}
+        label={
+          it.type === 'text'
+            ? 'Edit text'
+            : it.type === 'visualizer'
+              ? 'Edit visualizer'
+              : 'Edit on the picture'
+        }
         onSelect={run(onEdit)}
       />
       <MenuItem icon={TextCursorInput} label="Rename" onSelect={run(onRename)} />

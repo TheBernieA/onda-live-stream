@@ -1,4 +1,5 @@
 import type { ChannelStrip } from '../audio/channelStrip';
+import { tapOf } from './streamMix';
 /**
  * The studio's own mix, for your eyes and ears only (the stream window makes the stream's): every
  * microphone through its channel strip, read by the mixer's meters, and bus A (your headphones)
@@ -47,6 +48,17 @@ class StudioMix {
     return () => {
       if (this.strips.get(id) === strip) this.strips.delete(id);
     };
+  }
+
+  private readonly analysers = new WeakMap<AudioNode, AnalyserNode>();
+
+  /**
+   * What the visualizer reads in the studio: 'master' or a channel's output (there while the
+   * mixer makes its sound); null if absent.
+   */
+  analyser(source: string): AnalyserNode | null {
+    const node = source === 'master' ? this.master : this.strips.get(source)?.toMaster;
+    return node ? tapOf(this.ctx, node, this.analysers) : null;
   }
 
   strip(id: string): ChannelStrip | undefined {

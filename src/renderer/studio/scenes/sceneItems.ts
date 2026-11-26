@@ -4,6 +4,7 @@ import { CAMERA_QUALITIES } from '../lib/cameraPool';
 import { ANCHORS } from '../overlay/logoPlacement';
 import { TEXT_MOTIONS } from '../text/motion';
 import { TEXT_ALIGNS, TEXT_LOOKS, TEXT_TEMPLATES, TEXT_WEIGHTS } from '../text/templates';
+import { VIS_STYLES } from '../visualizer/visualizer';
 
 /**
  * What a scene shows: cameras, media (pictures and videos from the library) and text, each in a box on
@@ -86,11 +87,27 @@ export const CameraSceneItemSchema = z.object({
   effect: CameraEffectSchema.prefault(DEFAULT_EFFECT),
 });
 
+export const VisualizerSceneItemSchema = z.object({
+  ...base,
+  type: z.literal('visualizer'),
+  /** What it follows: 'master' or a mixer channel's id. */
+  source: z.string().min(1).max(64),
+  style: z.enum(VIS_STYLES),
+  /** '' white. */
+  color: z.string().max(20),
+  /** How many bars (bars, mirrored, circle). */
+  bars: z.number().int().min(8).max(96),
+  /** Lifts quiet sound (1 = as is). */
+  sensitivity: z.number().min(0.5).max(4),
+});
+
 export const SceneItemSchema = z.discriminatedUnion('type', [
   MediaSceneItemSchema,
   TextSceneItemSchema,
   CameraSceneItemSchema,
+  VisualizerSceneItemSchema,
 ]);
+export type VisualizerSceneItem = z.infer<typeof VisualizerSceneItemSchema>;
 export type CameraSceneItem = z.infer<typeof CameraSceneItemSchema>;
 export type MediaSceneItem = z.infer<typeof MediaSceneItemSchema>;
 export type TextSceneItem = z.infer<typeof TextSceneItemSchema>;
