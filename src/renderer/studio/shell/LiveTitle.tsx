@@ -4,8 +4,9 @@ import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { PlatformMark } from '../components/PlatformMark';
 import { SectionLabel } from '../components/SectionLabel';
+import { Segmented } from '../components/Segmented';
 import { Switch } from '../components/Switch';
-import { mediaUrl, type LiveInfoResult } from '../contract';
+import { mediaUrl, type BroadcastPrivacy, type LiveInfoResult } from '../contract';
 import { cn } from '../lib/cn';
 import { PLATFORMS, tightestLimit, titleFits, titleLength } from '../platforms/platforms';
 import { useStreamKeysStore } from '../state/streamKeys';
@@ -64,6 +65,12 @@ export function LiveTitle() {
   );
 }
 
+const PRIVACY_OPTIONS: { value: BroadcastPrivacy; label: string }[] = [
+  { value: 'public', label: 'Public' },
+  { value: 'unlisted', label: 'Unlisted' },
+  { value: 'private', label: 'Private' },
+];
+
 function StreamInfoDialog({ onClose }: { onClose: () => void }) {
   const title = useStudioStore((s) => s.title);
   const setTitle = useStudioStore((s) => s.setTitle);
@@ -76,6 +83,9 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
   const length = titleLength(title);
   const titleOver = limit !== undefined && length > limit;
   const descLength = titleLength(description);
+  const privacy = useStudioStore((s) => s.privacy);
+  const setPrivacy = useStudioStore((s) => s.setPrivacy);
+  const hasYouTube = enabled.some((d) => d.platform === 'youtube');
 
   const applying = useLiveInfoStore((s) => s.applying);
   const results = useLiveInfoStore((s) => s.results);
@@ -128,6 +138,20 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
               )}
             />
           </Field>
+          {hasYouTube && (
+            <Field label="Who can watch on YouTube">
+              <Segmented
+                label="Who can watch on YouTube"
+                value={privacy}
+                options={PRIVACY_OPTIONS}
+                onChange={setPrivacy}
+              />
+              <p className="mt-1.5 text-[11.5px] text-ink-3">
+                When your stream key has no YouTube event, Onda creates one as you go live, with
+                this title and description.
+              </p>
+            </Field>
+          )}
           <Field label="Description" count={`${descLength}/${DESCRIPTION_MAX}`}>
             <textarea
               value={description}

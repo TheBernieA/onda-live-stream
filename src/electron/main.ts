@@ -16,6 +16,7 @@ import { thumbnailFrom } from './liveInfo/thumbnail';
 import { ProgramWindow } from './programWindow';
 import { Session } from './session';
 import { LiveStatsService } from './youtube/liveStats';
+import { AutoBroadcast } from './youtube/autoBroadcast';
 import { registerIpc, streamKeyName } from './ipc';
 import { Channels, type ChatEvent } from './ipcContract';
 import { MediaLibrary } from './media/mediaLibrary';
@@ -151,7 +152,19 @@ void app.whenReady().then(() => {
     isOurPage,
     log: log.child('program'),
   });
+  // The YouTube event for each key Onda goes live on (made when the key has none).
+  const autoBroadcast = new AutoBroadcast({
+    channels: (ids) =>
+      Promise.all(
+        ids.map((id) => keyChannels.ofDestination(id).catch(() => ({ state: 'unknown' as const }))),
+      ),
+    accessToken: (id) => accounts.accessToken('youtube', id),
+    fetch: (input, init) => fetch(input, init),
+    post: (r) => postToPages(Channels.youtubeEvent, r),
+    log: log.child('youtube-event'),
+  });
   const liveStats = new LiveStatsService({
+    onUnbound: (channel, streamId) => autoBroadcast.heal(channel, streamId),
     channels: () =>
       Promise.all(
         (session?.streamingTo('youtube') ?? []).map((id) =>
@@ -183,6 +196,7 @@ void app.whenReady().then(() => {
   const profile = MainProfile.enabled()
     ? new MainProfile(join(app.getPath('userData'), 'logs'), log.child('profile'))
     : null;
+  let wasStreaming = false;
   session = new Session({
     program,
     getKey: (id) => secrets.get(streamKeyName(id)),
@@ -198,6 +212,9 @@ void app.whenReady().then(() => {
         void profile?.start();
       }
       postToPages(Channels.sessionStatus, status);
+      // The stream ended (not a restart or reconnect): end the YouTube events Onda made for it.
+      if (wasStreaming && !status.streaming) void autoBroadcast.finish();
+      wasStreaming = status.streaming;
       // Through a restart ('starting' again) too, so the readings don't blink off.
       const onAir = status.streaming && (status.state === 'live' || status.state === 'starting');
       liveStats.follow(onAir && (session?.streamingTo('youtube').length ?? 0) > 0);
@@ -228,6 +245,7 @@ void app.whenReady().then(() => {
     chat,
     keyChannels,
     session,
+    autoBroadcast,
     liveInfo,
     desk,
     log: log.child('ipc'),

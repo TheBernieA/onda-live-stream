@@ -6,6 +6,10 @@
  */
 export {
   ACCOUNT_PLATFORMS,
+  BROADCAST_PRIVACY,
+  type BroadcastInfo,
+  type BroadcastPrivacy,
+  type YouTubeEventResult,
   CHAT_MAX_LENGTH,
   type AccountPlatform,
   type AccountStatus,

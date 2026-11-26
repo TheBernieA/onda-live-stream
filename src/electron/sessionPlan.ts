@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { StreamSettingsSchema, type StreamDestination } from '../engine/types';
+import { BROADCAST_PRIVACY } from './ipcContract';
 
 /**
  * What the studio sends to go live: its channels as it keeps them, and the stream settings.
@@ -54,6 +55,14 @@ export const SessionRequestSchema = z.object({
   record: z.boolean(),
   destinations: z.array(SessionDestinationSchema).max(8),
   settings: StreamSettingsSchema,
+  /** For the YouTube event Onda makes when a key has none (absent: Onda doesn't make one). */
+  broadcast: z
+    .object({
+      title: z.string().max(500),
+      description: z.string().max(5000),
+      privacy: z.enum(BROADCAST_PRIVACY),
+    })
+    .optional(),
 });
 
 export const SessionStopSchema = z.object({ stream: z.boolean(), record: z.boolean() });

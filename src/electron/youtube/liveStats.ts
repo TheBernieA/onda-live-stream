@@ -22,6 +22,8 @@ export interface LiveStatsDeps {
   dropToken: (channelId: string) => void;
   fetch: Fetch;
   post: (s: LiveStats) => void;
+  /** YouTube receives a key's stream but no event uses it (Onda can make one). */
+  onUnbound?: (channel: { id: string; name: string }, streamId: string) => void;
   log: Logger;
   schedule?: (fn: () => void, ms: number) => () => void;
 }
@@ -123,7 +125,10 @@ export class LiveStatsService {
     if (t?.state !== 'channel' || !t.streamId) return null;
     const token = await this.d.accessToken(t.id);
     if (!token) return null;
-    return ingestView(youtubeGet(this.d.fetch, token), t.streamId).catch(() => null);
+    const view = await ingestView(youtubeGet(this.d.fetch, token), t.streamId).catch(() => null);
+    if (view?.stream === 'active' && view.broadcast === null)
+      this.d.onUnbound?.({ id: t.id, name: t.name }, t.streamId);
+    return view;
   }
 
   /** One line whenever YouTube's view changes: what it sees is what viewers get. */

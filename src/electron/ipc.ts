@@ -10,6 +10,7 @@ import type { Accounts } from './accounts/accounts';
 import type { ChatHub } from './chat/chatHub';
 import type { LiveInfoService } from './liveInfo/liveInfo';
 import type { KeyChannels } from './youtube/keyChannels';
+import type { AutoBroadcast } from './youtube/autoBroadcast';
 import type { Session } from './session';
 import { noteActivity } from './stallWatch';
 import { SessionRequestSchema, SessionStopSchema } from './sessionPlan';
@@ -114,6 +115,7 @@ interface IpcDeps {
   accounts: Accounts;
   chat: ChatHub;
   keyChannels: KeyChannels;
+  autoBroadcast: AutoBroadcast;
   session: Session;
   liveInfo: LiveInfoService;
   desk: DeskLink;
@@ -136,6 +138,7 @@ export function registerIpc({
   accounts,
   chat,
   keyChannels,
+  autoBroadcast,
   session,
   liveInfo,
   desk,
@@ -322,7 +325,11 @@ export function registerIpc({
 
   // Going live and recording: the studio asks, main runs ffmpeg (keys never leave main).
   handle(Channels.sessionStart, SessionRequestSchema, (req) => {
+    const wasStreaming = session.current.streaming;
     session.start(req);
+    // Going live (not a change while live): each YouTube key gets an event if it has none.
+    if (req.stream && !wasStreaming && req.broadcast)
+      void autoBroadcast.prepare(session.streamingTo('youtube'), req.broadcast);
     return Promise.resolve(session.current);
   });
   handle(Channels.sessionStop, SessionStopSchema, (what) => {

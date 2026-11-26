@@ -385,7 +385,14 @@ and stream info all use the key's channel, never just the first connected;
 key's `streamId` it also reads YouTube's own view, `ingestView` (stream active/inactive, health
 good/ok/bad/noData, the bound broadcast's state, privacy, auto-start), logs `youtube sees` on
 each change, and the page turns it into `youtubeProblem`: Health banner, channel chip, a notice.
-Onda's "On air" only means ffmpeg is sending; this is whether viewers get it).
+Onda's "On air" only means ffmpeg is sending; this is whether viewers get it). **YouTube events**
+(`youtube/autoBroadcast.ts`, `AutoBroadcast`): going live (`sessionStart` with `broadcast`: title,
+description, privacy from the studio store, set in the stream info dialog) gives each YouTube key
+an event if none is bound to it (liveBroadcasts.insert: auto-start, no monitor stream, auto-stop
+off; bind; started with a transition if auto-start doesn't take); an event already on the key is
+used as it is. `LiveStatsService.onUnbound` → `heal` (at most every 2 min) remakes one that went
+away mid-stream; the stream ending (`streaming` → false) `finish`es (completes) only the events
+Onda made. Results reach the page as `youtubeEvent` notices (`state/liveStats.ts`).
 
 **Reconnecting** is ported (below): a channel that drops after being live, or ffmpeg exiting
 then, goes to `reconnectLater` (status `error: 'reconnecting'`, RECONNECTING pill, notices

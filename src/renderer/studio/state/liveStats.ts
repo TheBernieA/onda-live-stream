@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { AccountPlatform, LiveStats } from '../contract';
+import type { AccountPlatform, LiveStats, YouTubeEventResult } from '../contract';
+import { useUiStore } from './ui';
 
 interface LiveStatsState {
   /** The newest readings per platform (absent: none yet). */
@@ -71,7 +72,7 @@ export function youtubeProblem(s: LiveStats | undefined): YouTubeProblem | null 
       title: 'YouTube receives your stream but isn’t showing it',
       body: v.others.length
         ? 'Your YouTube live event uses a different stream key from the one Onda sends to. In YouTube Studio › Go live › Stream, check which key is selected and use that one in Onda (Channels › YouTube › stream key), or select Onda’s key there.'
-        : 'No YouTube live event uses the stream key Onda sends to. Open YouTube Studio › Go live (it creates the event), check the stream key selected there is the one Onda uses, and make sure live streaming is enabled on the channel.',
+        : 'No YouTube live event uses the stream key Onda sends to, and Onda couldn’t make one (see the notice before this). Open YouTube Studio › Go live (it creates the event), check the stream key selected there is the one Onda uses, and make sure live streaming is enabled on the channel.',
     };
   if ((v.broadcast === 'ready' || v.broadcast === 'testing') && v.autoStart !== true)
     return {
@@ -92,3 +93,35 @@ export function youtubeProblem(s: LiveStats | undefined): YouTubeProblem | null 
 // uses (the rest, the stream feed and the session status among them, keeps the old one), so
 // reload the page instead. The session and the stream window carry on.
 if (import.meta.hot) import.meta.hot.accept(() => location.reload());
+
+const PRIVACY_WORD = { public: 'public', unlisted: 'unlisted', private: 'private' } as const;
+
+/** What to tell the creator about the YouTube event on going live (null: nothing to say). */
+export function youtubeEventNotice(
+  r: YouTubeEventResult,
+): { tone: 'info' | 'error'; title: string; body: string } | null {
+  switch (r.state) {
+    case 'created':
+      return {
+        tone: 'info',
+        title: 'YouTube event created',
+        body: `${r.channel} had no live event for this stream key, so Onda made one (${PRIVACY_WORD[r.privacy]}). It starts as the video arrives and ends when you end the stream.`,
+      };
+    case 'existing':
+      return null;
+    case 'failed':
+      return {
+        tone: 'error',
+        title: 'Couldn’t create the YouTube event',
+        body: `${r.reason} Viewers won’t see the stream until an event uses this key: YouTube Studio › Go live makes one.`,
+      };
+  }
+}
+
+/** Tells the creator what Onda did about the YouTube event (for as long as the page is open). */
+export function followYouTubeEvents(): () => void {
+  return window.onda.youtubeEvent.on((r) => {
+    const n = youtubeEventNotice(r);
+    if (n) useUiStore.getState().notify(n);
+  });
+}

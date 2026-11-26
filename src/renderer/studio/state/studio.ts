@@ -11,6 +11,7 @@ import * as liveView from '../scenes/liveView';
 import type { LiveView } from '../scenes/liveView';
 import { ANCHORS, type LogoPlacement } from '../overlay/logoPlacement';
 import { PLATFORM_IDS } from '../platforms/platforms';
+import { BROADCAST_PRIVACY, type BroadcastPrivacy } from '../contract';
 
 const DestinationSchema = z.object({
   id: z.string().min(1).max(64),
@@ -51,6 +52,8 @@ const StudioSchema = z.object({
   /** The stream's description and thumbnail (a library picture), set once for every channel. */
   description: z.string().max(5000).prefault(''),
   thumbnailId: z.string().max(64).nullable().prefault(null),
+  /** Who can watch the YouTube event Onda makes when a key has none. */
+  privacy: z.enum(BROADCAST_PRIVACY).prefault('public'),
   destinations: z.array(DestinationSchema).max(8),
   scenes: z.array(SceneSchema).min(1).max(scenes.MAX_SCENES),
   activeSceneId: z.string(),
@@ -76,6 +79,7 @@ interface StudioState extends Studio {
   setTitle: (title: string) => void;
   setDescription: (description: string) => void;
   setThumbnail: (mediaId: string | null) => void;
+  setPrivacy: (privacy: BroadcastPrivacy) => void;
   /** Add an item to the Edit scene (studio mode) or the Live one; its scene's id. */
   addItem: (to: scenes.StageTarget, item: SceneItem) => string;
   updateItem: (sceneId: string, id: string, patch: Partial<SceneItem>) => void;
@@ -122,6 +126,7 @@ export const useStudioStore = create<StudioState>()(
       title: '',
       description: '',
       thumbnailId: null,
+      privacy: 'public',
       destinations: [],
       scenes: firstScenes,
       activeSceneId: firstScenes[0]?.id ?? '',
@@ -147,6 +152,7 @@ export const useStudioStore = create<StudioState>()(
       setTitle: (title) => set({ title }),
       setDescription: (description) => set({ description }),
       setThumbnail: (thumbnailId) => set({ thumbnailId }),
+      setPrivacy: (privacy) => set({ privacy }),
       addDestination: (d) => {
         const id = newId();
         set((s) => ({ destinations: [...s.destinations, { ...d, id, enabled: true }] }));
@@ -265,6 +271,7 @@ export const useStudioStore = create<StudioState>()(
         title: s.title,
         description: s.description,
         thumbnailId: s.thumbnailId,
+        privacy: s.privacy,
         destinations: s.destinations,
         scenes: s.scenes,
         activeSceneId: s.activeSceneId,

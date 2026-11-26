@@ -44,6 +44,8 @@ export const Channels = {
   accountsChanged: 'onda:account:changed',
   /** main → page: LiveStats (viewers, likes) while live on a signed-in platform. */
   liveStats: 'onda:live-stats',
+  /** main → page: YouTubeEventResult (Onda found or made the YouTube event on going live). */
+  youtubeEvent: 'onda:youtube-event',
   /** studio → main → stream window: a part of what Live shows and plays (ProgramPart). */
   programPush: 'onda:program:push',
   programPart: 'onda:program:part',
@@ -213,6 +215,23 @@ export interface LiveInfo {
   /** A picture from the media library, or none. */
   thumbnailId: string | null;
 }
+
+/** Who can watch a YouTube event Onda makes. */
+export const BROADCAST_PRIVACY = ['public', 'unlisted', 'private'] as const;
+export type BroadcastPrivacy = (typeof BROADCAST_PRIVACY)[number];
+
+/** What a YouTube event Onda makes is set up with (going live). */
+export interface BroadcastInfo {
+  title: string;
+  description: string;
+  privacy: BroadcastPrivacy;
+}
+
+/** What Onda did about a YouTube key's event on going live. */
+export type YouTubeEventResult =
+  | { state: 'existing'; channel: string }
+  | { state: 'created'; channel: string; privacy: BroadcastPrivacy; videoId: string }
+  | { state: 'failed'; channel: string; reason: string };
 
 /** What happened on one account when the information was applied. */
 export interface LiveInfoResult {

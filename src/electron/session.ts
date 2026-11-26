@@ -270,7 +270,9 @@ export class Session {
     // again.
     d.program.onReopen(() => {
       if (this.pipeline !== 'gpu' || !this.child) return;
-      this.d.log.warn('stream window reopened or reloaded while encoding on the GPU; restarting the encoder');
+      this.d.log.warn(
+        'stream window reopened or reloaded while encoding on the GPU; restarting the encoder',
+      );
       if (this.want.record) this.part += 1;
       this.dropBacklog = true;
       void this.spawnEncoder();

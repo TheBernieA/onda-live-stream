@@ -17,7 +17,7 @@ import { useUiStore } from './state/ui';
 import { Workspace } from './studio/Workspace';
 import { guardSelection } from './state/selectionGuard';
 import { showCameraOnOpen } from './scenes/showCameraOnOpen';
-import { followLiveStats } from './state/liveStats';
+import { followLiveStats, followYouTubeEvents } from './state/liveStats';
 import { useApplyLiveInfo } from './shell/useApplyLiveInfo';
 import { useSessionProblems, useYouTubeProblems } from './shell/useSessionProblems';
 import { followRelief } from './state/relief';
@@ -37,6 +37,7 @@ export function App() {
   useEffect(() => followSession(), []);
   useEffect(() => followRelief(), []);
   useEffect(() => followLiveStats(), []);
+  useEffect(() => followYouTubeEvents(), []);
   useEffect(() => void showCameraOnOpen(), []);
   useSessionProblems();
   useYouTubeProblems();

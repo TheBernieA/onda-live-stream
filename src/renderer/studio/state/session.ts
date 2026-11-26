@@ -24,7 +24,7 @@ interface SessionState {
 
 /** What main needs to go live: the channels and the stream settings, as the studio has them. */
 function request(what: { stream: boolean; record: boolean }) {
-  const { destinations } = useStudioStore.getState();
+  const { destinations, title, description, privacy } = useStudioStore.getState();
   const p = usePrefsStore.getState();
   return {
     ...what,
@@ -43,6 +43,8 @@ function request(what: { stream: boolean; record: boolean }) {
       autoLighten: p.autoLighten,
       recording: { folder: null, recordWhileStreaming: p.recordWhileStreaming },
     }),
+    // For the YouTube event Onda makes when the stream key has none.
+    broadcast: { title, description, privacy },
   };
 }
 
