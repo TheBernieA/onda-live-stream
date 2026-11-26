@@ -15,7 +15,7 @@ import { ScenesDock } from './ScenesDock';
 import { SourcesActions, SourcesDock } from '../sources/SourcesDock';
 import { ChatDock } from '../chat/ChatDock';
 import { GuestsDock } from './GuestsDock';
-import { ChannelDock } from '../mixer/channel/ChannelWindow';
+import { ChannelActions, ChannelDock } from '../mixer/channel/ChannelWindow';
 
 /** The drag payload type for a dock being moved. */
 export const DOCK_MIME = 'application/x-onda-dock';
@@ -52,5 +52,11 @@ export const DOCKS: Record<DockId, DockDef> = {
     Actions: MixerActions,
   },
   // The channel window, docked (hidden until the window is docked from its header).
-  channel: { title: 'Channel', icon: SlidersHorizontal, grow: 1.8, Body: ChannelDock },
+  channel: {
+    title: 'Channel',
+    icon: SlidersHorizontal,
+    grow: 1.8,
+    Body: ChannelDock,
+    Actions: ChannelActions,
+  },
 };

@@ -223,8 +223,9 @@ export function ChannelWindow({ mode }: { mode: 'floating' | 'docked' }) {
         onPointerUp={endMove}
         onPointerCancel={endMove}
         className={cn(
-          'flex h-11 shrink-0 items-center gap-2 border-b border-line bg-raised px-2',
-          floating && 'cursor-grab active:cursor-grabbing',
+          'flex shrink-0 items-center gap-2 border-b border-line bg-raised px-2',
+          // Docked, the panel can be narrow: wrap rather than push buttons out of reach.
+          floating ? 'h-11 cursor-grab active:cursor-grabbing' : 'min-h-11 flex-wrap py-1.5',
         )}
       >
         <ChannelPicker ch={ch} />
@@ -264,14 +265,18 @@ export function ChannelWindow({ mode }: { mode: 'floating' | 'docked' }) {
           label={off ? `Unlock ${ch.name}` : `Lock ${ch.name} (no accidental changes)`}
           onClick={() => useMixerStore.getState().update(ch.id, { locked: !off })}
         />
-        <span className="mx-0.5 h-5 w-px bg-line-strong" />
-        <IconButton
-          icon={floating ? PanelBottom : SquareArrowOutUpRight}
-          size="sm"
-          label={floating ? 'Dock (as the Channel panel)' : 'Float as a window'}
-          onClick={() => setDocked(floating)}
-        />
-        {floating && <IconButton icon={X} size="sm" label="Close" onClick={closeChannel} />}
+        {floating && (
+          <>
+            <span className="mx-0.5 h-5 w-px bg-line-strong" />
+            <IconButton
+              icon={PanelBottom}
+              size="sm"
+              label="Dock (as the Channel panel)"
+              onClick={() => setDocked(true)}
+            />
+            <IconButton icon={X} size="sm" label="Close" onClick={closeChannel} />
+          </>
+        )}
       </header>
 
       {off && (
@@ -326,4 +331,25 @@ export function FloatingChannelWindow() {
 /** The Channel dock's body. */
 export function ChannelDock() {
   return <ChannelWindow mode="docked" />;
+}
+
+/**
+ * The Channel dock's header button: float the window again. In the dock's own header so it's
+ * always within reach, however narrow the panel, and even with no channel open (then it opens
+ * the first one, so the floating window has something to show).
+ */
+export function ChannelActions() {
+  return (
+    <IconButton
+      icon={SquareArrowOutUpRight}
+      size="sm"
+      label="Float as a window"
+      onClick={() => {
+        const mixer = useMixerStore.getState();
+        const first = mixer.channels[0];
+        if (!mixer.editing && first) mixer.edit(first.id);
+        setDocked(false);
+      }}
+    />
+  );
 }
