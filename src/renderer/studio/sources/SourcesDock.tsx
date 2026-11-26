@@ -5,28 +5,31 @@ import {
   type DragEvent,
   type KeyboardEvent,
   type MouseEvent,
+  type RefObject,
 } from 'react';
 import {
+  ArrowDown,
   ArrowDownToLine,
+  ArrowUp,
   ArrowUpToLine,
   Copy,
   Eye,
   EyeOff,
-  GripVertical,
   Image,
   Lock,
   LockOpen,
-  MoreHorizontal,
+  Minus,
   Pencil,
   Plus,
   Radio,
-  SlidersHorizontal,
+  Settings2,
   TextCursorInput,
   Trash,
   Type,
   Webcam,
 } from 'lucide-react';
-import { Button, IconButton } from '../components/Button';
+import { IconButton } from '../components/Button';
+import { Divider } from '../components/Divider';
 import { MenuItem } from '../components/Popover';
 import { cn } from '../lib/cn';
 import { useDismiss } from '../lib/useDismiss';
@@ -43,7 +46,7 @@ import { NO_ITEMS, type SceneItem } from '../scenes/sceneItems';
 import { sceneFor } from '../scenes/sceneModel';
 import { removeSceneItem } from '../state/deletions';
 import { useStudioStore } from '../state/studio';
-import { editStage, useUiStore } from '../state/ui';
+import { editStage, useUiStore, type StageKey } from '../state/ui';
 import { SOURCE_KINDS } from './catalog';
 
 /** The ones people add first, one click away. */
@@ -53,10 +56,21 @@ const quick = SOURCE_KINDS.filter((k) => QUICK.includes(k.id));
 /** A row being dragged over another: the line shows above or below it. */
 type DropAt = { id: string; above: boolean };
 
+/** Its editor: text opens the Text panel on it; the rest show their toolbar on the picture. */
+function useEditItem(): (sceneId: string, it: SceneItem, stage: StageKey) => void {
+  const select = useUiStore((s) => s.select);
+  const openDrawer = useUiStore((s) => s.openDrawer);
+  return (sceneId, it, stage) => {
+    select({ sceneId, itemId: it.id, stage });
+    if (it.type === 'text') openDrawer('text');
+  };
+}
+
 /**
- * What the scene being worked on holds, front first (like OBS and Prism): each row shows its
- * kind, name and a detail line, an on-air tally, and lock / show; drag to reorder, double-click
- * to edit, right-click or ⋯ for the rest.
+ * What the scene being worked on holds, laid out like OBS and Prism: one compact row per source
+ * (front first) with its kind, name, an on-air tally, and show / lock always at the right; drag
+ * to reorder, double-click to edit, right-click for the rest. Under the list, OBS's toolbar acts
+ * on the selected source (remove, edit, up, down); adding is the header's +.
  */
 export function SourcesDock() {
   const studioMode = useStudioStore((s) => s.studioMode);
@@ -66,6 +80,10 @@ export function SourcesDock() {
   const moveItem = useStudioStore((s) => s.moveItem);
   const openPicker = useUiStore((s) => s.openSourcePicker);
   const openDrawer = useUiStore((s) => s.openDrawer);
+  const selectedId = useUiStore((s) =>
+    s.selected?.sceneId === sceneId ? s.selected.itemId : null,
+  );
+  const edit = useEditItem();
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<DropAt | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -95,15 +113,6 @@ export function SourcesDock() {
             </button>
           ))}
         </div>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Plus}
-          onClick={() => openPicker()}
-          className="self-start"
-        >
-          All sources
-        </Button>
       </div>
     );
   }
@@ -119,16 +128,20 @@ export function SourcesDock() {
     setDragging(null);
     setDropAt(null);
   };
+  // The selected source, and where it sits (items are back to front: up = towards the front).
+  const at = selectedId ? items.findIndex((it) => it.id === selectedId) : -1;
+  const chosen = at >= 0 ? items[at] : undefined;
 
   return (
     <div className="flex h-full flex-col">
-      <ul className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-1.5" aria-label="Sources">
+      <ul className="flex flex-1 flex-col overflow-y-auto px-1.5 py-1" aria-label="Sources">
         {[...items].reverse().map((it) => (
           <SourceRow
             key={it.id}
             item={it}
             sceneId={sceneId}
             stage={stage}
+            selected={selectedId === it.id}
             dragging={dragging === it.id}
             dropLine={dropAt?.id === it.id && dragging !== it.id ? dropAt.above : null}
             menuOpen={menuFor === it.id}
@@ -145,20 +158,46 @@ export function SourcesDock() {
           />
         ))}
       </ul>
-      <div className="flex shrink-0 items-center gap-1 border-t border-line p-2">
-        {/* Icons only, so the row fits a narrow panel; the tooltip names each. */}
-        <IconButton icon={Webcam} label="Add a camera" onClick={() => openDrawer('cameras')} />
-        <IconButton icon={Image} label="Add media" onClick={() => openDrawer('media')} />
-        <IconButton icon={Type} label="Add text" onClick={() => openDrawer('text')} />
-        <Button
+      <div className="flex shrink-0 items-center gap-0.5 border-t border-line px-1.5 py-1">
+        {/* OBS's toolbar: acts on the selected source. */}
+        <IconButton
+          icon={Minus}
+          label="Remove selected"
           size="sm"
-          variant="primary"
-          icon={Plus}
-          onClick={() => openPicker()}
-          className="ml-auto"
-        >
-          Add source
-        </Button>
+          disabled={!chosen}
+          onClick={() => chosen && void removeSceneItem(sceneId, chosen.id)}
+        />
+        <IconButton
+          icon={Settings2}
+          label="Edit selected"
+          size="sm"
+          disabled={!chosen}
+          onClick={() => chosen && edit(sceneId, chosen, stage)}
+        />
+        <IconButton
+          icon={ArrowUp}
+          label="Move up (to the front)"
+          size="sm"
+          disabled={!chosen || at === items.length - 1}
+          onClick={() => chosen && moveItem(sceneId, chosen.id, at + 1)}
+        />
+        <IconButton
+          icon={ArrowDown}
+          label="Move down (to the back)"
+          size="sm"
+          disabled={!chosen || at === 0}
+          onClick={() => chosen && moveItem(sceneId, chosen.id, at - 1)}
+        />
+        <Divider className="mx-1" />
+        {/* Quick adds, one click into their panels (the header's + lists every kind). */}
+        <IconButton
+          icon={Webcam}
+          label="Add a camera"
+          size="sm"
+          onClick={() => openDrawer('cameras')}
+        />
+        <IconButton icon={Image} label="Add media" size="sm" onClick={() => openDrawer('media')} />
+        <IconButton icon={Type} label="Add text" size="sm" onClick={() => openDrawer('text')} />
       </div>
     </div>
   );
@@ -167,7 +206,8 @@ export function SourcesDock() {
 interface RowProps {
   item: SceneItem;
   sceneId: string;
-  stage: ReturnType<typeof editStage>;
+  stage: StageKey;
+  selected: boolean;
   dragging: boolean;
   /** Where the drop line shows: true above, false below, null none. */
   dropLine: boolean | null;
@@ -185,6 +225,7 @@ function SourceRow({
   item: it,
   sceneId,
   stage,
+  selected,
   dragging,
   dropLine,
   menuOpen,
@@ -198,20 +239,13 @@ function SourceRow({
 }: RowProps) {
   const update = useStudioStore((s) => s.updateItem);
   const onAir = useStudioStore((s) => isOnAir(s, sceneId, it.id));
-  const selected = useUiStore(
-    (s) => s.selected?.sceneId === sceneId && s.selected.itemId === it.id,
-  );
   const select = useUiStore((s) => s.select);
-  const openDrawer = useUiStore((s) => s.openDrawer);
+  const edit = useEditItem();
+  const row = useRef<HTMLLIElement>(null);
   const show = visibilityAction(it);
   const locked = it.locked === true;
 
   const pick = (): void => select({ sceneId, itemId: it.id, stage });
-  /** Its editor: text opens the Text panel on it; the rest show their toolbar on the picture. */
-  const edit = (): void => {
-    pick();
-    if (it.type === 'text') openDrawer('text');
-  };
   const above = (e: DragEvent<HTMLElement>): boolean => {
     const r = e.currentTarget.getBoundingClientRect();
     return e.clientY < r.top + r.height / 2;
@@ -224,6 +258,7 @@ function SourceRow({
 
   return (
     <li
+      ref={row}
       draggable={!renaming}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move';
@@ -246,62 +281,41 @@ function SourceRow({
       {dropLine !== null && (
         <span
           className={cn(
-            'pointer-events-none absolute inset-x-2 z-10 h-0.5 rounded-full bg-accent',
+            'pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-full bg-accent',
             dropLine ? '-top-px' : '-bottom-px',
           )}
         />
       )}
       <div
         className={cn(
-          'group flex h-11 items-center gap-1 rounded-[10px] pr-1 pl-0.5 transition',
-          selected ? 'bg-accent/15 text-ink' : 'hover:bg-white/[0.04]',
+          'flex h-8 items-center gap-0.5 rounded-md pr-0.5 pl-2 transition',
+          selected ? 'bg-accent/20 text-ink' : 'hover:bg-white/[0.04]',
         )}
       >
-        <GripVertical
-          size={13}
-          aria-hidden
-          className="shrink-0 cursor-grab text-ink-3 opacity-0 transition group-hover:opacity-100"
-        />
         <button
           type="button"
           onClick={pick}
-          onDoubleClick={edit}
-          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+          onDoubleClick={() => edit(sceneId, it, stage)}
+          data-tip={itemDetail(it)}
+          className={cn(
+            'flex h-full min-w-0 flex-1 items-center gap-2 text-left',
+            !it.visible && 'opacity-45',
+          )}
         >
-          <span
-            className={cn(
-              'grid size-7 shrink-0 place-items-center rounded-md bg-white/[0.05]',
-              !it.visible && 'opacity-50',
-            )}
-          >
-            {createElement(itemIcon(it), { size: 14, className: 'text-ink-2' })}
-          </span>
-          <span className={cn('min-w-0 flex-1', !it.visible && 'opacity-50')}>
-            {renaming ? (
-              <RenameField item={it} sceneId={sceneId} done={() => setRenaming(false)} />
-            ) : (
-              <span className="block truncate text-[12.5px] leading-tight">{itemLabel(it)}</span>
-            )}
-            <span className="block truncate text-[11px] leading-tight text-ink-3">
-              {it.visible ? itemDetail(it) : `Hidden · ${itemDetail(it)}`}
-            </span>
-          </span>
+          {createElement(itemIcon(it), { size: 14, className: 'shrink-0 text-ink-3' })}
+          {renaming ? (
+            <RenameField item={it} sceneId={sceneId} done={() => setRenaming(false)} />
+          ) : (
+            <span className="min-w-0 truncate text-[12.5px]">{itemLabel(it)}</span>
+          )}
+          {onAir && (
+            <span
+              className="size-1.5 shrink-0 rounded-full bg-live"
+              data-tip="On Live: viewers see it"
+              aria-label="On Live"
+            />
+          )}
         </button>
-        {onAir && (
-          <span
-            className="mx-1 size-1.5 shrink-0 rounded-full bg-live"
-            data-tip="On Live: viewers see it"
-            aria-label="On Live"
-          />
-        )}
-        <IconButton
-          icon={locked ? Lock : LockOpen}
-          label={locked ? 'Unlock' : 'Lock in place'}
-          size="sm"
-          active={locked}
-          className={cn(!locked && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
-          onClick={() => update(sceneId, it.id, { locked: !locked })}
-        />
         <IconButton
           icon={it.visible ? Eye : EyeOff}
           label={show.label}
@@ -309,15 +323,24 @@ function SourceRow({
           className={cn(!it.visible && 'text-ink-3')}
           onClick={() => update(sceneId, it.id, { visible: !it.visible })}
         />
-        <RowMenu
-          item={it}
-          sceneId={sceneId}
-          open={menuOpen}
-          setOpen={setMenuOpen}
-          onEdit={edit}
-          onRename={() => setRenaming(true)}
+        <IconButton
+          icon={locked ? Lock : LockOpen}
+          label={locked ? 'Unlock' : 'Lock in place'}
+          size="sm"
+          active={locked}
+          className={cn(!locked && 'text-ink-3 opacity-60 hover:opacity-100')}
+          onClick={() => update(sceneId, it.id, { locked: !locked })}
         />
       </div>
+      <RowMenu
+        item={it}
+        sceneId={sceneId}
+        anchor={row}
+        open={menuOpen}
+        setOpen={setMenuOpen}
+        onEdit={() => edit(sceneId, it, stage)}
+        onRename={() => setRenaming(true)}
+      />
     </li>
   );
 }
@@ -361,15 +384,16 @@ function RenameField({
       onBlur={(e) => commit(e.currentTarget.value)}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
-      className="h-5 w-full rounded-[4px] bg-black/40 px-1 text-[12.5px] leading-tight text-ink ring-1 ring-accent outline-none"
+      className="h-6 min-w-0 flex-1 rounded-[4px] bg-black/40 px-1 text-[12.5px] text-ink ring-1 ring-accent outline-none"
     />
   );
 }
 
-/** ⋯ (and right-click): everything else a source can do. */
+/** Right-click on a source: everything else it can do. */
 function RowMenu({
   item: it,
   sceneId,
+  anchor,
   open,
   setOpen,
   onEdit,
@@ -377,12 +401,13 @@ function RowMenu({
 }: {
   item: SceneItem;
   sceneId: string;
+  /** The row: the menu opens under it, and clicks in it don't close the menu. */
+  anchor: RefObject<HTMLLIElement | null>;
   open: boolean;
   setOpen: (open: boolean) => void;
   onEdit: () => void;
   onRename: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
   const update = useStudioStore((s) => s.updateItem);
   const raise = useStudioStore((s) => s.raiseItem);
   const lower = useStudioStore((s) => s.lowerItem);
@@ -394,87 +419,75 @@ function RowMenu({
   const select = useUiStore((s) => s.select);
   const stage = editStage(useStudioStore((s) => s.studioMode));
   const close = (): void => setOpen(false);
-  useDismiss(ref, open, close);
-  const panel = useTopLayer<HTMLDivElement>(ref, open, { side: 'bottom', align: 'end' });
+  useDismiss(anchor, open, close);
+  const panel = useTopLayer<HTMLDivElement>(anchor, open, { side: 'bottom', align: 'end' });
   const run = (f: () => void) => () => {
     close();
     f();
   };
   const show = visibilityAction(it);
+  if (!open) return null;
 
   return (
-    <div ref={ref} className="relative">
-      <IconButton
-        icon={MoreHorizontal}
-        label="More"
-        size="sm"
-        active={open}
-        onClick={() => setOpen(!open)}
+    <div
+      ref={panel}
+      popover="manual"
+      role="menu"
+      className={`animate-pop ${TOP_LAYER} w-56 overflow-auto rounded-2xl border border-line-strong bg-overlay p-1.5 text-ink shadow-(--shadow-float)`}
+    >
+      <MenuItem
+        icon={it.type === 'text' ? Pencil : Settings2}
+        label={it.type === 'text' ? 'Edit text' : 'Edit on the picture'}
+        onSelect={run(onEdit)}
       />
-      {open && (
-        <div
-          ref={panel}
-          popover="manual"
-          role="menu"
-          className={`animate-pop ${TOP_LAYER} w-56 overflow-auto rounded-2xl border border-line-strong bg-overlay p-1.5 text-ink shadow-(--shadow-float)`}
-        >
-          <MenuItem
-            icon={it.type === 'text' ? Pencil : SlidersHorizontal}
-            label={it.type === 'text' ? 'Edit text' : 'Edit on the picture'}
-            onSelect={run(onEdit)}
-          />
-          <MenuItem icon={TextCursorInput} label="Rename" onSelect={run(onRename)} />
-          <MenuItem
-            icon={Copy}
-            label="Duplicate"
-            onSelect={run(() => {
-              const copy = duplicate(sceneId, it.id);
-              select({ sceneId, itemId: copy, stage });
-            })}
-          />
-          {put && (
-            <MenuItem
-              icon={Radio}
-              label={put === 'add' ? 'Put on Live' : 'Update on Live'}
-              hint={
-                put === 'add' ? 'Only this, without sending the scene' : 'Live shows an older copy'
-              }
-              onSelect={run(() => putOnLive(sceneId, it.id))}
-            />
-          )}
-          <div className="mx-2 my-1 h-px bg-line" />
-          <MenuItem
-            icon={ArrowUpToLine}
-            label="Bring to front"
-            disabled={isFront}
-            onSelect={run(() => raise(sceneId, it.id))}
-          />
-          <MenuItem
-            icon={ArrowDownToLine}
-            label="Send to back"
-            disabled={isBack}
-            onSelect={run(() => lower(sceneId, it.id))}
-          />
-          <MenuItem
-            icon={it.locked ? LockOpen : Lock}
-            label={it.locked ? 'Unlock' : 'Lock in place'}
-            onSelect={run(() => update(sceneId, it.id, { locked: !it.locked }))}
-          />
-          <MenuItem
-            icon={it.visible ? EyeOff : Eye}
-            label={show.label}
-            onSelect={run(() => update(sceneId, it.id, { visible: !it.visible }))}
-          />
-          <div className="mx-2 my-1 h-px bg-line" />
-          <MenuItem
-            icon={Trash}
-            label="Remove"
-            hint="Delete"
-            tone="danger"
-            onSelect={run(() => void removeSceneItem(sceneId, it.id))}
-          />
-        </div>
+      <MenuItem icon={TextCursorInput} label="Rename" onSelect={run(onRename)} />
+      <MenuItem
+        icon={Copy}
+        label="Duplicate"
+        onSelect={run(() => {
+          const copy = duplicate(sceneId, it.id);
+          select({ sceneId, itemId: copy, stage });
+        })}
+      />
+      {put && (
+        <MenuItem
+          icon={Radio}
+          label={put === 'add' ? 'Put on Live' : 'Update on Live'}
+          hint={put === 'add' ? 'Only this, without sending the scene' : 'Live shows an older copy'}
+          onSelect={run(() => putOnLive(sceneId, it.id))}
+        />
       )}
+      <div className="mx-2 my-1 h-px bg-line" />
+      <MenuItem
+        icon={ArrowUpToLine}
+        label="Bring to front"
+        disabled={isFront}
+        onSelect={run(() => raise(sceneId, it.id))}
+      />
+      <MenuItem
+        icon={ArrowDownToLine}
+        label="Send to back"
+        disabled={isBack}
+        onSelect={run(() => lower(sceneId, it.id))}
+      />
+      <MenuItem
+        icon={it.locked ? LockOpen : Lock}
+        label={it.locked ? 'Unlock' : 'Lock in place'}
+        onSelect={run(() => update(sceneId, it.id, { locked: !it.locked }))}
+      />
+      <MenuItem
+        icon={it.visible ? EyeOff : Eye}
+        label={show.label}
+        onSelect={run(() => update(sceneId, it.id, { visible: !it.visible }))}
+      />
+      <div className="mx-2 my-1 h-px bg-line" />
+      <MenuItem
+        icon={Trash}
+        label="Remove"
+        hint="Delete"
+        tone="danger"
+        onSelect={run(() => void removeSceneItem(sceneId, it.id))}
+      />
     </div>
   );
 }
