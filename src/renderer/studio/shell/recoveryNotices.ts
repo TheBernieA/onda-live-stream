@@ -83,5 +83,14 @@ export function recoveryNotices(
       action: { label: `Back to ${to}`, does: 'restore' },
     });
   }
+  // No sound reaching viewers (a muted mic or master, Cover's mic muting, a lost device).
+  if (live && status.silent && !before?.silent)
+    out.push({
+      tone: 'error',
+      title: 'Your stream has no sound',
+      body: 'Viewers have heard nothing for 15 seconds. Check the Microphone and Master aren’t muted or turned all the way down, that Cover isn’t muting your mics, and that Settings › Audio uses the right microphone.',
+    });
+  else if (live && !status.silent && before?.silent)
+    out.push({ tone: 'info', title: 'Your stream has sound again' });
   return out;
 }

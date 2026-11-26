@@ -7,6 +7,7 @@ import { lookup } from 'node:dns/promises';
 import { createInterface } from 'node:readline';
 import type { Writable } from 'node:stream';
 import { AudioClock } from '../engine/audioClock';
+import { pcmPeak, SoundWatch } from '../engine/soundWatch';
 import { BitrateController } from '../engine/bitrate';
 import { resolveDestinations } from '../engine/destinations';
 import {
@@ -156,6 +157,8 @@ export class Session {
   private child: ChildProcess | null = null;
   private pump: FramePump | null = null;
   private audio: AudioClock | null = null;
+  /** Whether the stream has any sound (a muted mic looks fine from the studio). */
+  private readonly sound = new SoundWatch();
   /** Guards every await: a newer start or stop overtakes an older one. */
   private seq = 0;
   private restarts = 0;
@@ -665,14 +668,21 @@ export class Session {
       this.pageDropped = 0;
       this.rateAt = 0;
       this.rateBytes = 0;
+      this.sound.start(Date.now());
       this.d.program.onPcm((chunk) => {
-        if (this.encodeLive) audio.write(chunk);
+        if (!this.encodeLive) return;
+        audio.write(chunk);
+        this.sound.hear(pcmPeak(chunk), Date.now());
       });
       this.d.program.encode({ width, height, fps, kbps: videoKbps } satisfies EncodeConfig);
     } else {
       const frameBytes = width * height * 4;
       const black = Buffer.alloc(frameBytes);
-      this.d.program.onPcm((chunk) => audio.write(chunk));
+      this.sound.start(Date.now());
+      this.d.program.onPcm((chunk) => {
+        audio.write(chunk);
+        this.sound.hear(pcmPeak(chunk), Date.now());
+      });
       const pump = new FramePump(fps, {
         write: () => {
           if (!video?.writable || video.writableLength > frameBytes * 3) return false;
@@ -1165,6 +1175,7 @@ export class Session {
         loopMaxMs: Math.round((this.loopDelay?.max ?? 0) / 1e6),
         loopP99Ms: Math.round((this.loopDelay?.percentile(99) ?? 0) / 1e6),
         ...this.audio?.report(),
+        peakDb: this.sound.takePeakDb(),
       });
       this.loopDelay?.reset();
       this.paints = 0;
@@ -1196,6 +1207,7 @@ export class Session {
         }
       } else this.fileKbps = 0;
       if (!this.child || this.status.state !== 'live') return;
+      this.checkSound();
       const pump = this.frameCounts();
       const late = pump.dropped - dropped;
       // Late because the upload stalled, or while starting: not the computer's doing.
@@ -1429,6 +1441,15 @@ export class Session {
       return;
     }
     this.fail('reconnectFailed');
+  }
+
+  /** Live with no sound for 15 s: say so (and when it's back). */
+  private checkSound(): void {
+    const silent = this.sound.silent(Date.now());
+    if (silent === this.status.silent) return;
+    if (silent) this.d.log.warn('stream has no sound', { forS: 15 });
+    else this.d.log.info('stream sound is back');
+    this.set({ silent }, true);
   }
 
   private set(patch: Partial<StreamStatus>, now = false): void {

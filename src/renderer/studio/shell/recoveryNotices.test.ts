@@ -75,3 +75,14 @@ describe('notices while coping with a computer that can’t keep up', () => {
     expect(offer?.action).toEqual({ label: 'Back to 1080p 30 fps', does: 'restore' });
   });
 });
+
+describe('a stream with no sound', () => {
+  it('warns once when it goes silent, and says when the sound is back', () => {
+    expect(titles(s({ silent: false }), s({ silent: true }))).toEqual(['Your stream has no sound']);
+    expect(titles(s({ silent: true }), s({ silent: true }))).toEqual([]);
+    expect(titles(s({ silent: true }), s({ silent: false }))).toEqual([
+      'Your stream has sound again',
+    ]);
+    expect(titles(null, s({ state: 'starting', silent: true }))).toEqual([]);
+  });
+});
