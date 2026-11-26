@@ -159,6 +159,15 @@ answers; such a connection times out within 5 s (`STALLED_WRITE_US`). Measured a
 server that accepts and never answers: before, "live" at once and a reconnect every 6 s forever;
 now restarts with backoff and the stuck-start switch at 15 s.
 
+**LIVE means a server answered.** ffmpeg runs at `-loglevel level+verbose`; the session reads
+one verbose line, `Successfully connected to <address> port <n>` (`parseConnected`), and drops
+the rest of verbose (`splitLevel`), so the log and the failure parsers see what they saw at info.
+A stream goes LIVE only once ffmpeg's clock passes 1 s and a stream server has answered (direct
+SRT/UDP links and recording count at once: nothing answers there). Each channel turns ok when
+its own server answers (matched by port and address; ffmpeg reports the IP, so the name is
+resolved too), or when every server has. Local server: LIVE at 1.3 s; one that never answers:
+stays Connecting until it times out.
+
 **Upload guard vs adaptive bitrate.** The GPU pipeline changes the encoder's bitrate on the fly
 (above); the CPU pipeline can't, so `uploadGuard.ts` restarts ffmpeg lower instead. A session uses
 one or the other, never both. The bitrate controller's floor is 12 % of each mode's bitrate (at

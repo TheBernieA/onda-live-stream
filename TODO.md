@@ -31,8 +31,9 @@ _Updated 2026-11-24._
   server that never answers; the YouTube/Facebook switch itself not tried on the real services.
 - [x] "On air" needs 10 s live (`ON_AIR_MS`): through the output queue ffmpeg's clock ran even
   when a server never answered, so it looked live and reconnected forever.
-- [ ] The LIVE pill still shows for those first seconds before a server has answered (ffmpeg's
-  clock runs through the queue). Show "Connecting" until on air, or read the RTMP handshake.
+- [x] LIVE waits for a stream server to answer (ffmpeg's "Successfully connected", read at
+  verbose and the rest of verbose dropped); a channel shows ok once its own server answers. Checked
+  against a local server (LIVE at 1.3 s) and one that never answers (stays Connecting).
 - [x] Health panel live (stream tiles + history, encoder CPU/memory, "computer struggling"
   advice); log file in userData/logs.
 - [ ] Late frames come in bursts (ffmpeg briefly not taking input; 7–29 in 3 min recording on

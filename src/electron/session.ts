@@ -3,6 +3,7 @@ import { mkdirSync, statSync } from 'node:fs';
 import { constants as osConstants, cpus, setPriority, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { monitorEventLoopDelay, type IntervalHistogram } from 'node:perf_hooks';
+import { lookup } from 'node:dns/promises';
 import { createInterface } from 'node:readline';
 import type { Writable } from 'node:stream';
 import { AudioClock } from '../engine/audioClock';
@@ -22,10 +23,12 @@ import {
   encoderFailed,
   freeName,
   hasFallbackIngest,
+  parseConnected,
   parseProgress,
   pickEncoder,
   recordingName,
   redactKeys,
+  splitLevel,
 } from '../engine/ffmpegArgs';
 import { FlvFeed } from '../engine/flvFeed';
 import { FramePump } from '../engine/framePump';
@@ -211,6 +214,15 @@ export class Session {
   private down = new Set<string>();
   /** Each channel's server (for checking the network before a restart). */
   private endpointById = new Map<string, Endpoint>();
+  /**
+   * This run's stream servers that answered (ffmpeg connected to them), how many connections
+   * opened, and each channel's server addresses (its name and what the name resolves to: ffmpeg
+   * reports the address it connected to). LIVE waits for a server to answer: ffmpeg's clock
+   * runs through the output queue even when none does.
+   */
+  private answered = new Set<string>();
+  private connections = 0;
+  private addressesById = new Map<string, Set<string>>();
   /** Which pipeline this run encodes on (docs/engine.md). */
   private pipeline: 'gpu' | 'cpu' = 'cpu';
   /** What the hardware encoder said about each size (capsKey), and who's waiting to hear. */
@@ -547,6 +559,20 @@ export class Session {
       const e = streams[i] ? endpointOf(streams[i]) : null;
       if (e) this.endpointById.set(id, e);
     });
+    this.answered = new Set();
+    this.connections = 0;
+    this.addressesById = new Map();
+    for (const id of this.outputs) {
+      const e = this.endpointById.get(id);
+      if (!e) continue;
+      const known = new Set([e.host]);
+      this.addressesById.set(id, known);
+      // Best effort, alongside ffmpeg's own lookup (same resolver): to tell which channel's
+      // server answered when there are several. Without it, the count still decides.
+      lookup(e.host, { all: true })
+        .then((list) => list.forEach((a) => known.add(a.address)))
+        .catch(() => undefined);
+    }
 
     let record: string | null = null;
     if (this.want.record) {
@@ -834,11 +860,16 @@ export class Session {
 
   private onLine(raw: string, seq: number): void {
     if (seq !== this.seq) return;
-    const line = redactKeys(raw);
+    const { level, text } = splitLevel(raw);
+    const line = redactKeys(text);
+    const connected = parseConnected(line);
+    if (connected) return this.onConnected(connected);
+    // ffmpeg runs at verbose only for that line: the rest of verbose is noise.
+    if (level === 'verbose' || level === 'debug' || level === 'trace') return;
     const p = parseProgress(line);
     if (p) {
       this.progressAt = performance.now();
-      const live = this.status.state === 'starting' && p.time > 1;
+      const live = this.status.state === 'starting' && p.time > 1 && this.serverAnswered();
       // Back after a drop or a catch-up restart: the timer keeps counting from the first time.
       const since =
         this.everLive && this.status.since ? this.status.since : new Date().toISOString();
@@ -886,7 +917,9 @@ export class Session {
                 state: 'live',
                 since,
                 destinations: this.status.destinations.map((x) =>
-                  x.state === 'connecting' ? { ...x, state: 'ok' as const } : x,
+                  x.state === 'connecting' && this.reached(x.id)
+                    ? { ...x, state: 'ok' as const }
+                    : x,
                 ),
               }
             : {}),
@@ -1231,6 +1264,48 @@ export class Session {
     if (this.restartTimer) clearTimeout(this.restartTimer);
     this.restartTimer = null;
     this.reconnecting = false;
+  }
+
+  /**
+   * Has anything reached a server? Recording only, or a direct link (SRT/UDP: nothing answers
+   * to confirm), counts at once; a stream service once ffmpeg has connected to one.
+   */
+  private serverAnswered(): boolean {
+    if (!this.want.stream) return true;
+    return this.outputs.some((id) => !this.endpointById.has(id)) || this.connections > 0;
+  }
+
+  /** This channel's server answered (or it has none that can: a direct link). */
+  private reached(id: string): boolean {
+    if (!this.endpointById.has(id) || this.answered.has(id)) return true;
+    // As many connections as stream servers: all of them answered, whichever is which.
+    const servers = this.outputs.filter((x) => this.endpointById.has(x)).length;
+    return this.connections >= servers;
+  }
+
+  /** ffmpeg connected to a stream server: that channel is getting through. */
+  private onConnected(c: { host: string; port: number }): void {
+    this.connections += 1;
+    const id = this.outputs.find(
+      (x) =>
+        !this.answered.has(x) &&
+        this.endpointById.get(x)?.port === c.port &&
+        !!this.addressesById.get(x)?.has(c.host),
+    );
+    if (id) this.answered.add(id);
+    this.d.log.info('server answered', { channel: id ?? null, port: c.port });
+    // Already live (another channel answered first): this one is through now too.
+    if (this.status.state !== 'live') return;
+    this.set(
+      {
+        destinations: this.status.destinations.map((x) =>
+          x.state === 'connecting' && this.outputs.includes(x.id) && this.reached(x.id)
+            ? { ...x, state: 'ok' as const }
+            : x,
+        ),
+      },
+      true,
+    );
   }
 
   /** On air (first time, or back after a drop). */

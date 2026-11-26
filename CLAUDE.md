@@ -387,7 +387,9 @@ a quick refusal of a first start tries them once (`switchToFallbackIngest`), els
 `destinationFailed` with the reason; a first start not on air after `STUCK_START_MS` switches
 too; an ffmpeg without good TLS uses them from the start (`hasGoodTls`). **On air** = live for
 `ON_AIR_MS` (10 s): only then is a drop an outage (`reconnectLater`); before, it's a failed
-start (backoff). A hardware encoder that fails at once is dropped (`brokenEncoders`).
+start (backoff). A hardware encoder that fails at once is dropped (`brokenEncoders`). **LIVE** waits
+for a stream server to answer (ffmpeg's verbose "Successfully connected", `parseConnected`; the
+rest of verbose dropped by `splitLevel`); each channel turns ok when its own server answers.
 
 **Still to port from the blueprint below:** preview frames for other windows.
 
