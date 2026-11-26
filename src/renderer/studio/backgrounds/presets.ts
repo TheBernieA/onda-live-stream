@@ -6,15 +6,16 @@ import goldenMist from '../assets/backgrounds/golden-mist.jpg';
 import alpenglow from '../assets/backgrounds/alpenglow.jpg';
 import mountainDusk from '../assets/backgrounds/mountain-dusk.jpg';
 import goldenHour from '../assets/backgrounds/golden-hour.jpg';
-import roomLiving from '../assets/backgrounds/room-living.jpg';
-import roomSofa from '../assets/backgrounds/room-sofa.jpg';
-import roomLounge from '../assets/backgrounds/room-lounge.jpg';
-import roomOffice from '../assets/backgrounds/room-office.jpg';
 import roomBookshelf from '../assets/backgrounds/room-bookshelf.jpg';
+import roomSofa from '../assets/backgrounds/room-sofa.jpg';
+import roomDesk from '../assets/backgrounds/room-desk.jpg';
+import roomGallery from '../assets/backgrounds/room-gallery.jpg';
+import roomArt from '../assets/backgrounds/room-art.jpg';
+import roomKitchen from '../assets/backgrounds/room-kitchen.jpg';
+import roomOffice from '../assets/backgrounds/room-office.jpg';
 import roomBrick from '../assets/backgrounds/room-brick.jpg';
-import roomWood from '../assets/backgrounds/room-wood.jpg';
-import roomDining from '../assets/backgrounds/room-dining.jpg';
-import roomVintage from '../assets/backgrounds/room-vintage.jpg';
+import roomCafe from '../assets/backgrounds/room-cafe.jpg';
+import roomMural from '../assets/backgrounds/room-mural.jpg';
 import aurora from '../assets/backgrounds/aurora.svg';
 import neonGrid from '../assets/backgrounds/neon-grid.svg';
 import ocean from '../assets/backgrounds/ocean.svg';
@@ -28,15 +29,16 @@ import sunset from '../assets/backgrounds/sunset.svg';
  * new one = a file there, its source in the README, and an entry here.
  */
 export const BACKGROUND_PRESETS = [
-  { id: 'room-living', name: 'Living room', url: roomLiving, group: 'rooms' },
-  { id: 'room-sofa', name: 'Sofa wall', url: roomSofa, group: 'rooms' },
-  { id: 'room-lounge', name: 'Lounge', url: roomLounge, group: 'rooms' },
-  { id: 'room-office', name: 'Minimal office', url: roomOffice, group: 'rooms' },
   { id: 'room-bookshelf', name: 'Bookshelf', url: roomBookshelf, group: 'rooms' },
-  { id: 'room-brick', name: 'Brick loft', url: roomBrick, group: 'rooms' },
-  { id: 'room-wood', name: 'Wood panels', url: roomWood, group: 'rooms' },
-  { id: 'room-dining', name: 'Dining room', url: roomDining, group: 'rooms' },
-  { id: 'room-vintage', name: 'Vintage corner', url: roomVintage, group: 'rooms' },
+  { id: 'room-sofa', name: 'Sofa wall', url: roomSofa, group: 'rooms' },
+  { id: 'room-desk', name: 'Creator desk', url: roomDesk, group: 'rooms' },
+  { id: 'room-gallery', name: 'Wood wall', url: roomGallery, group: 'rooms' },
+  { id: 'room-art', name: 'Art wall', url: roomArt, group: 'rooms' },
+  { id: 'room-kitchen', name: 'Kitchen', url: roomKitchen, group: 'rooms' },
+  { id: 'room-office', name: 'Minimal office', url: roomOffice, group: 'rooms' },
+  { id: 'room-brick', name: 'Brick wall', url: roomBrick, group: 'rooms' },
+  { id: 'room-cafe', name: 'Café shelves', url: roomCafe, group: 'rooms' },
+  { id: 'room-mural', name: 'Mural', url: roomMural, group: 'rooms' },
   { id: 'aurora', name: 'Aurora', url: aurora, group: 'graphics' },
   { id: 'studio', name: 'Studio', url: studio, group: 'graphics' },
   { id: 'sunset', name: 'Sunset', url: sunset, group: 'graphics' },
@@ -53,7 +55,11 @@ export const BACKGROUND_PRESETS = [
   { id: 'golden-hour', name: 'Golden hour', url: goldenHour, group: 'scenery' },
 ] as const;
 
-/** How the picker groups them: rooms (behind you, with a green screen), scenery, graphics. */
+/**
+ * How the picker groups them. Rooms are what a webcam sees behind someone at a desk (a wall or
+ * shelves a metre or two away, at seated eye level, softened a little as a camera focused on a
+ * face would), so with a green screen or background removal you look like you're there.
+ */
 export const PRESET_GROUPS = [
   { id: 'rooms', name: 'Rooms' },
   { id: 'scenery', name: 'Scenery' },
