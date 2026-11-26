@@ -87,3 +87,8 @@ export function youtubeProblem(s: LiveStats | undefined): YouTubeProblem | null 
     };
   return null;
 }
+
+// Development: a hot update would leave a second copy of this store that only part of the page
+// uses (the rest, the stream feed and the session status among them, keeps the old one), so
+// reload the page instead. The session and the stream window carry on.
+if (import.meta.hot) import.meta.hot.accept(() => location.reload());

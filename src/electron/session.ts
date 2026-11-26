@@ -266,10 +266,11 @@ export class Session {
   constructor(private readonly d: SessionDeps) {
     d.program.onVideo((f) => this.writeVideo(f));
     d.program.onEncoderReport((r) => this.onEncoderReport(r));
-    // The stream window crashed and came back: an encoder on its page has to start again.
+    // The stream window crashed and came back, or reloaded: an encoder on its page has to start
+    // again.
     d.program.onReopen(() => {
       if (this.pipeline !== 'gpu' || !this.child) return;
-      this.d.log.warn('stream window reopened while encoding on the GPU; restarting the encoder');
+      this.d.log.warn('stream window reopened or reloaded while encoding on the GPU; restarting the encoder');
       if (this.want.record) this.part += 1;
       this.dropBacklog = true;
       void this.spawnEncoder();
