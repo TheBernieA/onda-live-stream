@@ -4,7 +4,7 @@
  * every move is unit-tested.
  */
 
-export const DOCK_IDS = ['scenes', 'sources', 'chat', 'guests', 'mixer'] as const;
+export const DOCK_IDS = ['scenes', 'sources', 'chat', 'guests', 'mixer', 'channel'] as const;
 export type DockId = (typeof DOCK_IDS)[number];
 
 /** Docks sit on the right or along the bottom (never the left: the picture gets the room). */
@@ -35,14 +35,21 @@ const HOME_ZONE: Record<DockId, Zone> = {
   chat: 'right',
   guests: 'right',
   mixer: 'bottom',
+  channel: 'bottom',
 };
+
+/**
+ * Docks that stay hidden until asked for (the channel window docked): hidden in the default
+ * layout, and in layouts saved before they existed.
+ */
+const HIDDEN_UNTIL_USED: readonly DockId[] = ['channel'];
 
 export const DEFAULT_LAYOUT: DockLayout = {
   zones: {
     right: ['chat', 'guests'],
     bottom: ['scenes', 'sources', 'mixer'],
   },
-  hidden: [],
+  hidden: ['channel'],
   collapsed: ['guests'],
   sizes: { right: 340, bottom: 270 },
   weights: {},
@@ -124,7 +131,11 @@ export function normalizeLayout(s: StoredLayout): DockLayout {
     bottom: keep(s.zones.bottom),
   };
   const hidden = keep(s.hidden);
-  for (const id of DOCK_IDS) if (!seen.has(id)) zones[HOME_ZONE[id]].push(id);
+  for (const id of DOCK_IDS)
+    if (!seen.has(id)) {
+      if (HIDDEN_UNTIL_USED.includes(id)) hidden.push(id);
+      else zones[HOME_ZONE[id]].push(id);
+    }
   const sizes = {
     right: clamp(s.sizes.right, SIZE_LIMITS.right),
     bottom: clamp(s.sizes.bottom, SIZE_LIMITS.bottom),

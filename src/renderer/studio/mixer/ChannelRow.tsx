@@ -1,3 +1,4 @@
+import { openChannel } from '../state/channelWindow';
 import type { ReactNode } from 'react';
 import {
   Disc3,
@@ -35,7 +36,6 @@ const FX: { key: 'eq' | 'comp' | 'gate'; short: string; name: string }[] = [
 /** One input as a row: name and level, then mute, solo, fader over meter, and buses. */
 export function ChannelRow({ ch }: { ch: Channel }) {
   const update = useMixerStore((s) => s.update);
-  const edit = useMixerStore((s) => s.edit);
   const Icon = KIND_ICON[ch.kind];
   return (
     // A container: in a narrow mixer the quick effect toggles step aside (they're also in
@@ -78,10 +78,9 @@ export function ChannelRow({ ch }: { ch: Channel }) {
         <button
           type="button"
           aria-label={`Processing for ${ch.name}`}
-          data-tip={ch.locked ? 'Unlock to change the processing' : 'Processing'}
+          data-tip="Processing: EQ, dynamics, presets, desk"
           data-tip-side="top"
-          disabled={ch.locked}
-          onClick={() => edit(ch.id)}
+          onClick={() => openChannel(ch.id)}
           className="grid size-6 shrink-0 place-items-center rounded-md text-ink-3 transition hover:bg-white/10 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
         >
           <SlidersHorizontal size={13} />

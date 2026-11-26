@@ -13,6 +13,7 @@ import { useMixerStore } from '../state/mixer';
 import { usePrefsStore } from '../state/prefs';
 import { useUiStore } from '../state/ui';
 import { Card, PageHeader } from './parts';
+import { DeskCard } from './DeskCard';
 
 const DISABLED = 'disabled';
 
@@ -65,6 +66,7 @@ export function AudioSection() {
       <Inputs devices={devices} />
       <MetersCard />
       <Monitoring devices={devices} />
+      <DeskCard />
     </>
   );
 }

@@ -200,7 +200,17 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   saved layouts with a left zone send those docks home). A side zone whose docks are all
   collapsed shrinks to slim tabs. **Mixer sound**: `audio/stripParams.ts` (pure, tested: a channel's settings as numbers; sections that are off are neutral, never rewired) drives `audio/channelStrip.ts` (WebAudio: trim → delay → gate (`gate.worklet.js`) → low cut → EQ → compressor → make-up → fader → pan → sends + meter tap) via `useChannelStrip`/`captureMic` (denoise = the capture's noiseSuppression). The stream window builds one per mic and for Media (`program/ProgramSound`); the studio builds its own for meters and Listen (`lib/studioMix.ts`, `mixer/StudioSound` in the mixer dock; `mixer/Meter` draws per frame). Solo and bus A affect only headphones. **Desktop audio**: `captureDesktop` calls getDisplayMedia; main (`security/hardening.ts`) answers with the asking frame as the (dropped) picture and `audio: 'loopback'`, so Onda never sees the screen; macOS 14.2+ needs System Audio Recording (in dev it belongs to the app that launched Electron); an ended track = no permission (`desktopProblem`, shown on the mixer row; retried on window focus). `restrictOwnAudio: true` keeps Onda's own sound (every window) out, so media isn't doubled. Desktop never goes to bus A (it would feed back). Docks in a zone share it by `weights` (flex grow); the divider between
   two expanded neighbours drags their shares (`splitShares`), double-click evens them. The mixer is rows (`mixer/ChannelRow.tsx`: horizontal fader
-  over a stereo meter, mute, solo, buses); processing opens in a popup (`ChannelEditor`).
+  over a stereo meter, mute, solo, buses); processing opens in the **channel window** (`mixer/channel/`, state in
+  `state/channelWindow.ts`): it floats over the studio or docks as the Channel dock (hidden until
+  docked; `HIDDEN_UNTIL_USED` keeps it hidden in older layouts). Tabs: EQ (`EqGraph`: the strip's
+  real response from `audio/eqFilters.ts` over a live spectrum from the studio strip, nodes to
+  drag; `EqBands` knobs), Dynamics, Input, Presets, Desk. The EQ is 6 bands + low/high cuts
+  (`mixerModel` `EqSchema`; the old 3-band EQ converts on load). Presets, imported EQs and desks
+  share Lampstand's device-neutral model and fitting (`src/engine/audio/`: `processing.ts`,
+  `eqText.ts`, `desk.ts` profiles, `osc.ts`; tested); `audio/channelProcessing.ts` converts Onda
+  channels. Presets and desk settings are per-computer stores (`state/presets.ts`,
+  `state/desk.ts`); the desk's profile and address go with each IPC call to main's
+  `electron/desk/deskLink.ts` (UDP, Zod-checked, one request at a time).
 - **Docks registry**: `docks/registry.tsx` maps each `DockId` to its title, icon, body, header actions and
   feature. A new dock = an id in `DOCK_IDS` + `HOME_ZONE`, and a registry entry.
 - **Look ("studio-grade")**: neutral graphite surfaces (`bg`, `panel`, `raised`, `overlay`), hairline

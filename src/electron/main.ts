@@ -1,3 +1,4 @@
+import { DeskLink } from './desk/deskLink';
 import { app, BrowserWindow, powerSaveBlocker, shell } from 'electron';
 import { join } from 'node:path';
 import { configureFfmpeg } from '../engine/ffmpeg';
@@ -216,6 +217,9 @@ void app.whenReady().then(() => {
     },
     log: log.child('live-info'),
   });
+  // The sound desk link (OSC): no socket until the creator reads or sends something.
+  const desk = new DeskLink(log.child('desk'));
+  app.on('will-quit', () => desk.close());
   registerIpc({
     isOurPage,
     media,
@@ -225,6 +229,7 @@ void app.whenReady().then(() => {
     keyChannels,
     session,
     liveInfo,
+    desk,
     log: log.child('ipc'),
   });
   // The page stops following chat when its panel closes; if the window closes or its page

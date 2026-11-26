@@ -8,6 +8,8 @@ import { useMediaStore } from './media';
 import { useStreamKeysStore } from './streamKeys';
 import { useStudioStore } from './studio';
 import { useUiStore } from './ui';
+import { useDeskStore } from './desk';
+import { usePresetsStore } from './presets';
 import type { AccountPlatform } from '../contract';
 
 /**
@@ -127,5 +129,41 @@ export function disconnectAccount(
       action: 'Disconnect',
     },
     () => useAccountsStore.getState().disconnect(platform, channel.id),
+  );
+}
+
+/** Delete one of the creator's processing presets. */
+export function deletePreset(id: string): Promise<void> {
+  const s = usePresetsStore.getState();
+  const preset = s.presets.find((p) => p.id === id);
+  if (!preset) return Promise.resolve();
+  return confirmThen(
+    {
+      title: `Delete the preset “${preset.name}”?`,
+      body: 'Channels it was applied to keep their sound; only the saved preset goes.',
+      action: 'Delete preset',
+    },
+    () => s.setPresets(usePresetsStore.getState().presets.filter((p) => p.id !== id)),
+  );
+}
+
+/** Remove an imported sound desk profile (the built-in ones stay). */
+export function removeDeskProfile(id: string): Promise<void> {
+  const s = useDeskStore.getState();
+  const profile = s.custom.find((p) => p.id === id);
+  if (!profile) return Promise.resolve();
+  return confirmThen(
+    {
+      title: `Remove the desk profile “${profile.name}”?`,
+      body: 'Import its file again to use that desk.',
+      action: 'Remove profile',
+    },
+    () => {
+      const now = useDeskStore.getState();
+      now.set({
+        custom: now.custom.filter((p) => p.id !== id),
+        ...(now.profile === id ? { profile: 'behringer-xair' } : {}),
+      });
+    },
   );
 }

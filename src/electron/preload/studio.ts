@@ -13,7 +13,14 @@ import {
   type LiveInfoResult,
   type LiveStats,
   type EncoderSupport,
+  type DeskRead,
+  type DeskResult,
+  type DeskTargetArg,
+  type DeskWritten,
+  type PresetImport,
 } from '../ipcContract';
+import type { DeskProfile } from '../../engine/audio/deskSchema';
+import type { Processing, ProcessingPreset } from '../../engine/audio/processingSchema';
 import type { MediaItem } from '../mediaTypes';
 import { listen } from './listen';
 import type { SessionStartRequest } from '../sessionPlan';
@@ -138,6 +145,49 @@ const api = {
     send: (text: string): Promise<ChatSendResult | null> =>
       ipcRenderer.invoke(Channels.chatSend, text) as Promise<ChatSendResult | null>,
     onEvent: (cb: (e: ChatEvent) => void): (() => void) => listen(Channels.chatEvent, cb),
+  },
+  /** A digital sound desk over the network (OSC): its profile and address go with each call. */
+  desk: {
+    status: (
+      t: DeskTargetArg,
+    ): Promise<DeskResult<{ answering: boolean; error: string | null }> | null> =>
+      ipcRenderer.invoke(Channels.deskStatus, t) as Promise<DeskResult<{
+        answering: boolean;
+        error: string | null;
+      }> | null>,
+    read: (target: DeskTargetArg, channel: number): Promise<DeskResult<DeskRead> | null> =>
+      ipcRenderer.invoke(Channels.deskRead, {
+        target,
+        channel,
+      }) as Promise<DeskResult<DeskRead> | null>,
+    write: (
+      target: DeskTargetArg,
+      channel: number,
+      processing: Processing,
+    ): Promise<DeskResult<DeskWritten> | null> =>
+      ipcRenderer.invoke(Channels.deskWrite, {
+        target,
+        channel,
+        processing,
+      }) as Promise<DeskResult<DeskWritten> | null>,
+    channels: (
+      t: DeskTargetArg,
+    ): Promise<DeskResult<{ channel: number; name: string | null }[]> | null> =>
+      ipcRenderer.invoke(Channels.deskChannels, t) as Promise<DeskResult<
+        { channel: number; name: string | null }[]
+      > | null>,
+    importProfile: (): Promise<{ profile: DeskProfile | null; file: string | null } | null> =>
+      ipcRenderer.invoke(Channels.deskImportProfile) as Promise<{
+        profile: DeskProfile | null;
+        file: string | null;
+      } | null>,
+  },
+  /** Processing presets as files: save some, or read a presets file or a text EQ. */
+  presets: {
+    export: (presets: ProcessingPreset[], name: string): Promise<boolean | null> =>
+      ipcRenderer.invoke(Channels.presetsExport, { presets, name }) as Promise<boolean | null>,
+    import: (): Promise<PresetImport | null> =>
+      ipcRenderer.invoke(Channels.presetsImport) as Promise<PresetImport | null>,
   },
   /** Viewers and likes while live on a signed-in platform. */
   liveStats: {

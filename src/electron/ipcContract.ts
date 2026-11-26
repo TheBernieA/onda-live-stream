@@ -1,4 +1,8 @@
 import type { StreamEncoderId } from '../engine/types';
+import type { EqTextResult } from '../engine/audio/eqText';
+import type { FitNote } from '../engine/audio/processing';
+import type { DeskProfile } from '../engine/audio/deskSchema';
+import type { Processing, ProcessingPreset } from '../engine/audio/processingSchema';
 
 /**
  * Onda's IPC: channel names and what crosses them. Shared by main and the preload (names and
@@ -58,7 +62,35 @@ export const Channels = {
   sessionStatus: 'onda:session:status',
   /** studio → main: put the stream's title, description and thumbnail on every channel. */
   liveInfoApply: 'onda:live-info:apply',
+  /** Sound desk (OSC): is it answering, read or set a channel's processing, its channel names. */
+  deskStatus: 'onda:desk:status',
+  deskRead: 'onda:desk:read',
+  deskWrite: 'onda:desk:write',
+  deskChannels: 'onda:desk:channels',
+  /** Pick a desk profile file (checked, returned; the page keeps it). */
+  deskImportProfile: 'onda:desk:import-profile',
+  /** Processing presets to a file the creator picks, and a presets file or text EQ back. */
+  presetsExport: 'onda:presets:export',
+  presetsImport: 'onda:presets:import',
 } as const;
+
+/** A sound desk request's answer, or what went wrong (said to the creator). */
+export type DeskResult<T> = { ok: true; value: T } | { ok: false; error: string };
+/** Where a desk is and how to speak to it (the page sends it with each request). */
+export interface DeskTargetArg {
+  profile: DeskProfile;
+  host: string;
+  port: number;
+}
+export type DeskRead = { name: string | null; processing: Processing };
+export type DeskWritten = { notes: FitNote[]; previous: Processing | null };
+
+/** What a picked file held: Onda (or Lampstand) presets, or a text EQ to turn into one. */
+export type PresetImport =
+  | { kind: 'none' }
+  | { kind: 'presets'; file: string; presets: ProcessingPreset[] }
+  | { kind: 'eqText'; file: string; eq: EqTextResult }
+  | { kind: 'unreadable'; file: string };
 
 /** Platforms Onda can sign in to so far. */
 export const ACCOUNT_PLATFORMS = ['youtube'] as const;

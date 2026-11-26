@@ -52,3 +52,27 @@ describe('locking', () => {
     ).toBe(false);
   });
 });
+
+describe('the EQ', () => {
+  it('a mix saved with the old 3-band EQ loads into the same sound', () => {
+    const old = { ...newChannel('mic', 'Microphone', 'mic') } as Record<string, unknown>;
+    old.eq = { on: true, lowCut: true, low: -3, mid: 2, high: 4 };
+    const ch = ChannelSchema.parse(old);
+    expect(ch.eq.lowCut).toBe(true);
+    expect(ch.eq.lowCutHz).toBe(80);
+    expect(ch.eq.bands[0]).toMatchObject({ type: 'lowShelf', hz: 120, db: -3 });
+    expect(ch.eq.bands[2]).toMatchObject({ type: 'bell', hz: 1000, db: 2, q: 0.9 });
+    expect(ch.eq.bands[5]).toMatchObject({ type: 'highShelf', hz: 8000, db: 4 });
+    expect(ch.eq.highCut).toBe(false);
+    // The old low cut only worked with the EQ on: an EQ that was off keeps it off.
+    old.eq = { on: false, lowCut: true, low: 0, mid: 0, high: 0 };
+    expect(ChannelSchema.parse(old).eq.lowCut).toBe(false);
+  });
+
+  it('a new voice channel: rumble off and a little air, like before', () => {
+    const eq = newChannel('mic', 'Microphone', 'mic').eq;
+    expect(eq).toMatchObject({ on: true, lowCut: true, lowCutHz: 80 });
+    expect(eq.bands[5]?.db).toBe(2);
+    expect(newChannel('desktop', 'Desktop audio', 'desktop').eq.lowCut).toBe(false);
+  });
+});

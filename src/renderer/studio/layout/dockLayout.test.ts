@@ -44,16 +44,16 @@ describe('dock layout', () => {
   it('hides and shows a dock back in its home zone', () => {
     const hidden = hideDock(moveDock(L, 'chat', 'bottom', 0), 'chat');
     expect([...hidden.zones.right, ...hidden.zones.bottom]).not.toContain('chat');
-    expect(hidden.hidden).toEqual(['chat']);
+    expect(hidden.hidden).toEqual(['channel', 'chat']);
     const shown = showDock(hidden, 'chat');
     expect(shown.zones.right.at(-1)).toBe('chat');
-    expect(shown.hidden).toEqual([]);
+    expect(shown.hidden).toEqual(['channel']);
     expect(showDock(L, 'chat')).toBe(L);
   });
 
   it('moving a hidden dock shows it', () => {
     const l = moveDock(hideDock(L, 'mixer'), 'mixer', 'right', 0);
-    expect(l.hidden).toEqual([]);
+    expect(l.hidden).toEqual(['channel']);
     expect(l.zones.right[0]).toBe('mixer');
   });
 
@@ -78,10 +78,20 @@ describe('dock layout', () => {
     });
     expect(l.zones.right).toEqual(['chat', 'guests']);
     expect(l.zones.bottom).toEqual(['scenes', 'sources']);
-    expect(l.hidden).toEqual(['mixer']);
+    // The Channel dock (newer than this layout) stays hidden until the window is docked.
+    expect(l.hidden).toEqual(['mixer', 'channel']);
     expect(l.collapsed).toEqual(['chat']);
     expect(all(l).sort()).toEqual([...DOCK_IDS].sort());
     expect(l.sizes).toEqual({ right: SIZE_LIMITS.right[0], bottom: SIZE_LIMITS.bottom[1] });
+  });
+});
+
+describe('the Channel dock', () => {
+  it('starts hidden, and shows in the bottom zone when the window is docked', () => {
+    expect(L.hidden).toContain('channel');
+    const shown = showDock(L, 'channel');
+    expect(shown.zones.bottom.at(-1)).toBe('channel');
+    expect(shown.hidden).not.toContain('channel');
   });
 });
 

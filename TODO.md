@@ -59,6 +59,10 @@ _Updated 2026-11-24._
 - [ ] Packaged Mac app: `NSAudioCaptureUsageDescription` in Info.plist (System Audio Recording).
 - [ ] The Media channel's meter in the studio. Media plays straight to the monitoring device,
   outside the studio's mix, so its meter stays empty.
+- [x] Advanced EQ (from Lampstand): 6 bands + low/high cuts, a channel window (floating or the
+  Channel dock) with a draggable graph over a live spectrum, dynamics, presets with import and
+  export (also APO/REW text EQs), and a sound desk link for OSC desks.
+- [ ] Desk link on a real desk (X32/M32, X Air): checked only against a pretend desk.
 - [ ] The stream's own levels while live, sent from the stream window to the mixer.
 - [ ] Meters and Listen only run while the mixer panel is open; decide whether Listen should
   carry on when the panel is hidden.

@@ -75,7 +75,7 @@ export const FEATURES = {
   mixer: {
     title: 'Pro audio mixer',
     description:
-      'Every microphone and the Media channel with trim, sync delay, noise gate, noise suppression, low cut, 3-band EQ and compressor, then fader and pan, into the master with its limiter: what you set is what viewers hear. Live meters on every strip; lock a strip, or the whole mixer, against accidental changes; Listen puts bus A (or the soloed channels) in your headphones. Desktop audio: everything your computer plays (macOS 14.2+ asks once for System Audio Recording). Coming: the guest bus.',
+      'Every microphone and the Media channel with trim, sync delay, noise gate, noise suppression, a 6-band parametric EQ with low and high cuts (12/24/48 dB/oct) and compressor, then fader and pan, into the master with its limiter: what you set is what viewers hear. Live meters on every strip; lock a strip, or the whole mixer, against accidental changes; Listen puts bus A (or the soloed channels) in your headphones. Each channel opens a channel window (floating, or docked as the Channel panel): an EQ graph to drag over a live spectrum, dynamics with the compressor’s curve and gain reduction, saved presets (import and export, also Equalizer APO / REW EQs), and a sound desk link: read a digital desk’s channel and send presets to it (X32/M32 and X Air built in, any OSC desk with a profile file). Desktop audio: everything your computer plays (macOS 14.2+ asks once for System Audio Recording). Coming: the guest bus.',
     icon: AudioLines,
     status: 'available',
   },

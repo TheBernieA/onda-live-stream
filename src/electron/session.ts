@@ -389,7 +389,10 @@ export class Session {
       });
     this.profile = profile;
     if (this.want.stream)
-      this.guard ??= new UploadGuard(profile.videoKbps, floorFor(profile.videoKbps, profile.height));
+      this.guard ??= new UploadGuard(
+        profile.videoKbps,
+        floorFor(profile.videoKbps, profile.height),
+      );
     const videoKbps = this.want.stream && this.guard ? this.guard.current : profile.videoKbps;
     const { width, height } = streamSize(profile.height);
     const fps = profile.fps;

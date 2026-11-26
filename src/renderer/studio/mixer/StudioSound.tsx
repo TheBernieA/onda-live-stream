@@ -67,6 +67,7 @@ function StudioStrip({
     s.toMaster.connect(mix.master);
     s.toMonitor.connect(mix.monitor);
     const unmeter = mix.addMeter(id, s.meter);
+    const unstrip = mix.addStrip(id, s);
     const stop =
       channel.kind === 'desktop'
         ? captureDesktop(mix.ctx, s.input, (p) => useMixerStore.getState().setDesktopProblem(p))
@@ -74,6 +75,7 @@ function StudioStrip({
     return () => {
       stop();
       unmeter();
+      unstrip();
       s.toMaster.disconnect();
       s.toMonitor.disconnect();
     };

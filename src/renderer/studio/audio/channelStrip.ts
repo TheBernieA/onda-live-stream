@@ -1,5 +1,8 @@
 import gateUrl from './gate.worklet.js?url';
-import { EQ_BANDS, type StripParams } from './stripParams';
+import { CUT_STAGES, HPF_OFF_HZ, type FilterStage } from './eqFilters';
+import { spectrumBands } from './spectrum';
+import { EQ_BAND_COUNT } from './mixerModel';
+import type { StripParams } from './stripParams';
 
 const loaded = new WeakMap<BaseAudioContext, Promise<void>>();
 
@@ -16,9 +19,12 @@ function loadGate(ctx: BaseAudioContext): Promise<void> {
 /** Smoothing for every change, so a fader move or a switch never clicks. */
 const GLIDE = 0.02;
 
+/** The EQ window's analysers: what goes into the EQ and what comes out. */
+const SCOPE_FFT = 8192;
+
 /**
- * One mixer channel's sound, in the order the processing popup shows it:
- * trim → sync delay → gate → low cut → EQ (low shelf, mid bell, high shelf) → compressor →
+ * One mixer channel's sound, in the order the channel window shows it:
+ * trim → sync delay → gate → low cut → high cut → six EQ bands → compressor →
  * make-up → fader → pan, then the sends (stream, headphones) and a stereo meter tap.
  * Used by the stream window (what viewers hear) and the studio (meters and headphones).
  */
@@ -30,11 +36,12 @@ export class ChannelStrip {
   readonly toMonitor: GainNode;
   private readonly delay: DelayNode;
   private readonly gate: AudioWorkletNode;
-  private readonly lowCut: BiquadFilterNode;
-  private readonly low: BiquadFilterNode;
-  private readonly mid: BiquadFilterNode;
-  private readonly high: BiquadFilterNode;
-  private readonly comp: DynamicsCompressorNode;
+  /** The low cut's biquads, the high cut's, then the bands. */
+  private readonly filters: BiquadFilterNode[];
+  private readonly eqIn: AudioNode;
+  private readonly eqOut: AudioNode;
+  private scope: { pre: AnalyserNode; post: AnalyserNode } | null = null;
+  readonly comp: DynamicsCompressorNode;
   private readonly makeup: GainNode;
   private readonly fader: GainNode;
   private readonly panner: StereoPannerNode;
@@ -49,10 +56,13 @@ export class ChannelStrip {
     this.input = ctx.createGain();
     this.delay = ctx.createDelay(1.05);
     this.gate = new AudioWorkletNode(ctx, 'onda-gate');
-    this.lowCut = biquad(ctx, 'highpass', 10, 0.707);
-    this.low = biquad(ctx, 'lowshelf', EQ_BANDS.lowHz);
-    this.mid = biquad(ctx, 'peaking', EQ_BANDS.midHz, EQ_BANDS.midQ);
-    this.high = biquad(ctx, 'highshelf', EQ_BANDS.highHz);
+    this.filters = [
+      ...Array.from({ length: CUT_STAGES }, () => biquad(ctx, 'highpass', HPF_OFF_HZ, -3)),
+      ...Array.from({ length: CUT_STAGES }, () => biquad(ctx, 'lowpass', ctx.sampleRate / 2, -3)),
+      ...Array.from({ length: EQ_BAND_COUNT }, () => biquad(ctx, 'peaking', 1000)),
+    ];
+    this.eqIn = this.filters[0] ?? this.gate;
+    this.eqOut = this.filters[this.filters.length - 1] ?? this.gate;
     this.comp = ctx.createDynamicsCompressor();
     this.makeup = ctx.createGain();
     this.fader = ctx.createGain();
@@ -66,10 +76,7 @@ export class ChannelStrip {
       this.input,
       this.delay,
       this.gate,
-      this.lowCut,
-      this.low,
-      this.mid,
-      this.high,
+      ...this.filters,
       this.comp,
       this.makeup,
       this.fader,
@@ -99,10 +106,11 @@ export class ChannelStrip {
     glide(this.input.gain, p.trim);
     glide(this.delay.delayTime, p.delaySec);
     this.gate.parameters.get('threshold')?.setValueAtTime(p.gateDb, t);
-    glide(this.lowCut.frequency, p.lowCutHz);
-    glide(this.low.gain, p.lowDb);
-    glide(this.mid.gain, p.midDb);
-    glide(this.high.gain, p.highDb);
+    const stages = [...p.hpf, ...p.lpf, ...p.bands];
+    this.filters.forEach((f, i) => {
+      const s = stages[i];
+      if (s) this.setStage(f, s, glide);
+    });
     glide(this.comp.threshold, p.comp.thresholdDb);
     glide(this.comp.ratio, p.comp.ratio);
     glide(this.comp.knee, p.comp.kneeDb);
@@ -115,7 +123,57 @@ export class ChannelStrip {
     glide(this.toMonitor.gain, p.toMonitor);
   }
 
+  /** Set a biquad to a stage (its type only when it changes: rare, and the only click). */
+  private setStage(
+    f: BiquadFilterNode,
+    s: FilterStage,
+    glide: (p: AudioParam, v: number) => void,
+  ): void {
+    if (f.type !== s.type) f.type = s.type;
+    glide(f.frequency, Math.min(s.hz, this.ctx.sampleRate / 2));
+    glide(f.Q, s.q);
+    glide(f.gain, s.db);
+  }
+
+  /** How much the compressor is turning the sound down now, in dB (0 or less). */
+  get reduction(): number {
+    return Math.min(0, this.comp.reduction);
+  }
+
+  /** Start or stop measuring the spectrum before and after the EQ (the channel window's graph). */
+  watch(on: boolean): void {
+    if (on === !!this.scope) return;
+    if (!on) {
+      this.scope?.pre.disconnect();
+      this.scope?.post.disconnect();
+      this.scope = null;
+      return;
+    }
+    const make = (): AnalyserNode => {
+      const a = this.ctx.createAnalyser();
+      a.fftSize = SCOPE_FFT;
+      a.smoothingTimeConstant = 0.55;
+      a.minDecibels = -120;
+      a.maxDecibels = 0;
+      return a;
+    };
+    this.scope = { pre: make(), post: make() };
+    this.eqIn.connect(this.scope.pre);
+    this.eqOut.connect(this.scope.post);
+  }
+
+  /** The spectrum into and out of the EQ, as dB bands (null when not watched). */
+  spectrum(buf: Float32Array<ArrayBuffer>): { pre: number[]; post: number[] } | null {
+    if (!this.scope) return null;
+    const read = (a: AnalyserNode): number[] => {
+      a.getFloatFrequencyData(buf);
+      return spectrumBands(buf, this.ctx.sampleRate);
+    };
+    return { pre: read(this.scope.pre), post: read(this.scope.post) };
+  }
+
   dispose(): void {
+    this.watch(false);
     for (const n of this.nodes) n.disconnect();
   }
 }

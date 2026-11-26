@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { FloatingChannelWindow } from './mixer/channel/ChannelWindow';
 import { CoverMusic } from './cover/CoverMusic';
 import { TooltipLayer } from './components/TooltipLayer';
 import { DestinationDialog } from './platforms/DestinationDialog';
@@ -60,6 +61,7 @@ export function App() {
       <StatusBar />
       <DestinationDialog />
       <AddSourceDialog />
+      <FloatingChannelWindow />
       <ConfirmDialog />
       <CoverMusic />
       <Toasts />

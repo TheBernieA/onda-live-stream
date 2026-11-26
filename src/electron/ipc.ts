@@ -25,12 +25,52 @@ import type { MediaLibrary } from './media/mediaLibrary';
 import { MAX_IMPORT } from './media/mediaLibrary';
 import { MEDIA_EXTENSIONS } from './mediaTypes';
 import type { SecretStore } from './secretStore';
+import { readFile, stat, writeFile } from 'node:fs/promises';
+import { basename } from 'node:path';
+import { readDeskProfileFile } from '../engine/audio/desk';
+import { DeskProfileSchema } from '../engine/audio/deskSchema';
+import { parseEqText } from '../engine/audio/eqText';
+import { presetFileText, readPresetFile } from '../engine/audio/processing';
+import { ProcessingPresetSchema, ProcessingSchema } from '../engine/audio/processingSchema';
+import { DeskError, type DeskLink } from './desk/deskLink';
+import type { DeskResult, PresetImport } from './ipcContract';
 
 const DestinationId = z.string().min(1).max(64);
 const SaveKey = z.object({ id: DestinationId, key: z.string().min(1).max(2000) });
 const Ids = z.array(DestinationId).max(16);
 const Platform = z.enum(ACCOUNT_PLATFORMS);
 const ChannelId = z.string().min(1).max(128);
+/** Where a sound desk is (a host name or address only) and how to speak to it. */
+const DeskTarget = z.object({
+  profile: DeskProfileSchema,
+  host: z
+    .string()
+    .trim()
+    .min(1)
+    .max(253)
+    .regex(/^[A-Za-z0-9.:\-[\]]+$/),
+  port: z.number().int().min(0).max(65_535),
+});
+const DeskChannel = z.number().int().min(1).max(128);
+/** The largest presets file, text EQ or desk profile read (1 MB). */
+const MAX_SMALL_TEXT = 1024 * 1024;
+
+/** A small text file the creator picked (presets, an EQ, a desk profile); null if it's too big. */
+async function readSmallText(file: string): Promise<string | null> {
+  return (await stat(file)).size > MAX_SMALL_TEXT ? null : readFile(file, 'utf8');
+}
+
+/** A desk request's answer, or the reason it failed in words (never a stack). */
+async function deskResult<T>(job: () => Promise<T>): Promise<DeskResult<T>> {
+  try {
+    return { ok: true, value: await job() };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof DeskError ? err.message : 'The sound desk didn’t do that.',
+    };
+  }
+}
 
 /** Stream keys are saved under this name in the secret store. */
 export const streamKeyName = (destinationId: string): string => `stream-key:${destinationId}`;
@@ -76,6 +116,7 @@ interface IpcDeps {
   keyChannels: KeyChannels;
   session: Session;
   liveInfo: LiveInfoService;
+  desk: DeskLink;
   log: Logger;
 }
 
@@ -97,6 +138,7 @@ export function registerIpc({
   keyChannels,
   session,
   liveInfo,
+  desk,
   log,
 }: IpcDeps): void {
   const handle = <S extends z.ZodType, R>(
@@ -111,6 +153,17 @@ export function registerIpc({
       if (!args.success) return null;
       return fn(args.data);
     });
+  };
+
+  /** One file the creator picks (its path stays in main). */
+  const pickFile = async (
+    title: string,
+    filters: Electron.FileFilter[],
+  ): Promise<string | null> => {
+    const win = BrowserWindow.getFocusedWindow();
+    const options: Electron.OpenDialogOptions = { title, properties: ['openFile'], filters };
+    const res = await (win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
+    return res.canceled ? null : (res.filePaths[0] ?? null);
   };
 
   handle(Channels.detectEncoders, z.undefined(), detectEncoders);
@@ -159,6 +212,64 @@ export function registerIpc({
         return false;
       }),
   );
+
+  // Sound desk: the page sends the desk's profile and address with each request.
+  handle(Channels.deskStatus, DeskTarget, (t) => deskResult(() => desk.status(t)));
+  handle(Channels.deskRead, z.object({ target: DeskTarget, channel: DeskChannel }), (a) =>
+    deskResult(() => desk.read(a.target, a.channel)),
+  );
+  handle(
+    Channels.deskWrite,
+    z.object({ target: DeskTarget, channel: DeskChannel, processing: ProcessingSchema }),
+    (a) => deskResult(() => desk.write(a.target, a.channel, a.processing)),
+  );
+  handle(Channels.deskChannels, DeskTarget, (t) => deskResult(() => desk.channels(t)));
+  handle(Channels.deskImportProfile, z.undefined(), async () => {
+    const file = await pickFile('Import a sound desk profile', [
+      { name: 'Desk profile', extensions: ['json'] },
+    ]);
+    if (!file) return { profile: null, file: null };
+    const text = await readSmallText(file);
+    return { profile: text === null ? null : readDeskProfileFile(text), file: basename(file) };
+  });
+
+  // Processing presets: files the creator picks. Only their text crosses (never a path).
+  handle(
+    Channels.presetsExport,
+    z.object({
+      presets: z.array(ProcessingPresetSchema).min(1).max(500),
+      name: z.string().max(80),
+    }),
+    async ({ presets, name }) => {
+      const win = BrowserWindow.getFocusedWindow();
+      const safe = name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Onda presets';
+      const options: Electron.SaveDialogOptions = {
+        title: 'Export presets',
+        defaultPath: `${safe}.onda-presets.json`,
+        filters: [{ name: 'Presets', extensions: ['json'] }],
+      };
+      const res = await (win
+        ? dialog.showSaveDialog(win, options)
+        : dialog.showSaveDialog(options));
+      if (res.canceled || !res.filePath) return false;
+      await writeFile(res.filePath, presetFileText(presets), 'utf8');
+      return true;
+    },
+  );
+  handle(Channels.presetsImport, z.undefined(), async (): Promise<PresetImport> => {
+    const file = await pickFile('Import presets or an EQ', [
+      { name: 'Presets or EQ (Onda, Lampstand, Equalizer APO, REW)', extensions: ['json', 'txt'] },
+      { name: 'All files', extensions: ['*'] },
+    ]);
+    if (!file) return { kind: 'none' };
+    const name = basename(file);
+    const text = await readSmallText(file);
+    if (text === null) return { kind: 'unreadable', file: name };
+    const presets = readPresetFile(text);
+    if (presets) return { kind: 'presets', file: name, presets };
+    const eq = parseEqText(text);
+    return eq ? { kind: 'eqText', file: name, eq } : { kind: 'unreadable', file: name };
+  });
 
   handle(Channels.mediaList, z.undefined(), () => media.list());
   handle(Channels.mediaPick, z.undefined(), async () => {

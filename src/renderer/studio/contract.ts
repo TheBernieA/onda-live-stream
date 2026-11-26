@@ -24,6 +24,11 @@ export {
   type LiveInfoResult,
   type IngestView,
   type LiveStats,
+  type DeskRead,
+  type DeskResult,
+  type DeskTargetArg,
+  type DeskWritten,
+  type PresetImport,
 } from '../../electron/ipcContract';
 export type { SessionStartRequest } from '../../electron/sessionPlan';
 export type { StreamStatus } from '../../engine/types';

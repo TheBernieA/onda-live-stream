@@ -11,7 +11,10 @@ const FINE: IngestView = {
   autoStart: true,
   others: [],
 };
-const stats = (ingest: Partial<IngestView> | null, state: LiveStats['state'] = 'live'): LiveStats => ({
+const stats = (
+  ingest: Partial<IngestView> | null,
+  state: LiveStats['state'] = 'live',
+): LiveStats => ({
   platform: 'youtube',
   state,
   viewers: null,

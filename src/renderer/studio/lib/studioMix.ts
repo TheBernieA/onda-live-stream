@@ -1,3 +1,4 @@
+import type { ChannelStrip } from '../audio/channelStrip';
 /**
  * The studio's own mix, for your eyes and ears only (the stream window makes the stream's): every
  * microphone through its channel strip, read by the mixer's meters, and bus A (your headphones)
@@ -16,6 +17,8 @@ class StudioMix {
   readonly monitor = this.ctx.createGain();
   readonly masterMeter: MeterTap;
   private readonly taps = new Map<string, MeterTap>();
+  /** Each sounding channel's strip (the channel window reads its spectrum and compressor). */
+  private readonly strips = new Map<string, ChannelStrip>();
   private sink = 'default';
 
   constructor() {
@@ -37,6 +40,17 @@ class StudioMix {
     return () => {
       if (this.taps.get(id) === tap) this.taps.delete(id);
     };
+  }
+
+  addStrip(id: string, strip: ChannelStrip): () => void {
+    this.strips.set(id, strip);
+    return () => {
+      if (this.strips.get(id) === strip) this.strips.delete(id);
+    };
+  }
+
+  strip(id: string): ChannelStrip | undefined {
+    return this.strips.get(id);
   }
 
   listen(on: boolean, gain: number): void {
@@ -63,6 +77,9 @@ export function studioMix(): StudioMix {
   mix ??= new StudioMix();
   return mix;
 }
+
+/** A channel's strip in the studio (null while it isn't sounding here). */
+export const studioStrip = (id: string): ChannelStrip | undefined => mix?.strip(id);
 
 /** The meter for a channel id ('master' for the stream bus), if it's sounding in the studio. */
 export const studioMeter = (id: string): MeterTap | undefined => mix?.meter(id);
