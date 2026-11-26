@@ -1,0 +1,153 @@
+import { z } from 'zod';
+import { CameraEffectSchema, DEFAULT_EFFECT } from '../effects/effect';
+import { CAMERA_QUALITIES } from '../lib/cameraPool';
+import { ANCHORS } from '../overlay/logoPlacement';
+import { TEXT_TEMPLATES } from '../text/templates';
+
+/**
+ * What a scene shows: cameras, media (pictures and videos from the library) and text, each in a box on
+ * the picture. Placement is the logo's model (overlay/logoPlacement.ts): pinned to one of nine
+ * spots, or placed freely, with a width.
+ */
+const PlacementSchema = z.object({
+  anchor: z.enum(ANCHORS).nullable(),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  size: z.number().min(0.03).max(1),
+  margin: z.number().min(0).max(0.1),
+});
+
+const base = {
+  id: z.string().min(1).max(64),
+  placement: PlacementSchema,
+  visible: z.boolean(),
+};
+
+export const MediaSceneItemSchema = z.object({
+  ...base,
+  type: z.literal('media'),
+  mediaId: z.string().min(1).max(64),
+  kind: z.enum(['video', 'image']),
+  name: z.string().max(260),
+  /** Height / width (updated once the file is loaded). */
+  aspect: z.number().positive().max(20),
+  loop: z.boolean(),
+  muted: z.boolean(),
+});
+
+export const TextSceneItemSchema = z.object({
+  ...base,
+  type: z.literal('text'),
+  template: z.enum(TEXT_TEMPLATES),
+  title: z.string().max(300),
+  subtitle: z.string().max(120),
+  /** The bar's colour; '' follows the studio's accent. */
+  accent: z.string().max(20),
+  /** Scrolling speed for marquees (1 = normal). */
+  speed: z.number().min(0.25).max(4),
+});
+
+export const CameraSceneItemSchema = z.object({
+  ...base,
+  type: z.literal('camera'),
+  deviceId: z.string().min(1).max(300),
+  /** The camera's name when it was added (shown if it isn't plugged in). */
+  name: z.string().max(260),
+  quality: z.enum(CAMERA_QUALITIES),
+  /** Shown flipped, like a mirror (natural for a face camera). */
+  mirror: z.boolean(),
+  /** Height / width (updated once the camera's picture arrives). */
+  aspect: z.number().positive().max(20),
+  /** Background effect: blur, remove, green screen (effects/effect.ts). */
+  effect: CameraEffectSchema.prefault(DEFAULT_EFFECT),
+});
+
+export const SceneItemSchema = z.discriminatedUnion('type', [
+  MediaSceneItemSchema,
+  TextSceneItemSchema,
+  CameraSceneItemSchema,
+]);
+export type CameraSceneItem = z.infer<typeof CameraSceneItemSchema>;
+export type MediaSceneItem = z.infer<typeof MediaSceneItemSchema>;
+export type TextSceneItem = z.infer<typeof TextSceneItemSchema>;
+export type SceneItem = z.infer<typeof SceneItemSchema>;
+export type Placement = z.infer<typeof PlacementSchema>;
+
+/** Shapes an item may have (height / width), as its schema allows. */
+export const clampAspect = (a: number): number => Math.min(20, Math.max(0.05, a));
+
+/** Items per scene id, back to front. */
+export type SceneItems = Record<string, SceneItem[]>;
+
+export function addItem(all: SceneItems, sceneId: string, item: SceneItem): SceneItems {
+  return { ...all, [sceneId]: [...(all[sceneId] ?? []), item] };
+}
+
+export function updateItem(
+  all: SceneItems,
+  sceneId: string,
+  id: string,
+  patch: Partial<SceneItem>,
+): SceneItems {
+  const list = all[sceneId];
+  if (!list) return all;
+  return {
+    ...all,
+    [sceneId]: list.map((it) => (it.id === id ? ({ ...it, ...patch } as SceneItem) : it)),
+  };
+}
+
+export function removeItem(all: SceneItems, sceneId: string, id: string): SceneItems {
+  const list = all[sceneId];
+  return list ? { ...all, [sceneId]: list.filter((it) => it.id !== id) } : all;
+}
+
+/** Bring an item to the front of its scene. */
+export function raiseItem(all: SceneItems, sceneId: string, id: string): SceneItems {
+  const list = all[sceneId];
+  const item = list?.find((it) => it.id === id);
+  return list && item ? { ...all, [sceneId]: [...list.filter((it) => it.id !== id), item] } : all;
+}
+
+/** A file left the library: it leaves every scene too. */
+export function removeMedia(all: SceneItems, mediaId: string): SceneItems {
+  return Object.fromEntries(
+    Object.entries(all).map(([scene, list]) => [
+      scene,
+      list.filter((it) => it.type !== 'media' || it.mediaId !== mediaId),
+    ]),
+  );
+}
+
+/** A scene was deleted: its items go with it. */
+export function dropScene(all: SceneItems, sceneId: string): SceneItems {
+  return Object.fromEntries(Object.entries(all).filter(([scene]) => scene !== sceneId));
+}
+
+/** A scene with nothing in it (one shared empty list, so store selectors stay stable). */
+export const NO_ITEMS: readonly SceneItem[] = [];
+
+const CORNERS = ['top-right', 'top-left', 'bottom-right', 'bottom-left'] as const;
+
+/**
+ * Where a new picture (media or camera) goes: the first corner no visible picture is pinned to
+ * (top right first). Text has its own places.
+ */
+export function freeCorner(list: readonly SceneItem[]): (typeof CORNERS)[number] {
+  const taken = new Set(
+    list.filter((i) => i.type !== 'text' && i.visible).map((i) => i.placement.anchor),
+  );
+  return CORNERS.find((c) => !taken.has(c)) ?? 'top-right';
+}
+
+/** A picture in the first free corner, at a third of the width: where new media and cameras go. */
+export const cornerPlacement = (inScene: readonly SceneItem[]): Placement => ({
+  anchor: freeCorner(inScene),
+  x: 0,
+  y: 0,
+  size: 0.32,
+  margin: 0.025,
+});
+
+/** The whole picture. */
+export const FULL_FRAME: Placement = { anchor: 'center', x: 0, y: 0, size: 1, margin: 0 };

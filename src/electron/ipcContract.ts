@@ -1,0 +1,255 @@
+import type { StreamEncoderId } from '../engine/types';
+import type { EqTextResult } from '../engine/audio/eqText';
+import type { FitNote } from '../engine/audio/processing';
+import type { DeskProfile } from '../engine/audio/deskSchema';
+import type { Processing, ProcessingPreset } from '../engine/audio/processingSchema';
+
+/**
+ * Onda's IPC: channel names and what crosses them. Shared by main and the preload (names and
+ * types only, so the sandboxed preload stays tiny).
+ */
+export const Channels = {
+  /** Which encoders work on this computer (asked by Settings › Output). */
+  detectEncoders: 'onda:detect-encoders',
+  /** Save a destination's stream key in the OS keychain. Keys only ever go this way. */
+  saveStreamKey: 'onda:stream-key:save',
+  /** Which destinations have a key saved (never the keys). */
+  savedStreamKeys: 'onda:stream-key:saved',
+  forgetStreamKey: 'onda:stream-key:forget',
+  /** Which channel each destination's key belongs to (KeyChannel; never the keys). */
+  streamKeyChannels: 'onda:stream-key:channels',
+  /** A connected channel's stream keys, by name; and saving one of them for a destination. */
+  channelStreamKeys: 'onda:stream-key:of-channel',
+  useChannelStreamKey: 'onda:stream-key:use-channel',
+  /** Open the system's privacy settings where desktop audio is allowed (a fixed page only). */
+  openSoundPrivacy: 'onda:system:sound-privacy',
+  /** Onda's own CPU and memory use, for the status bar. */
+  appMetrics: 'onda:app-metrics',
+  /** The media library: list, pick files (native dialog), add dropped files, remove. */
+  mediaList: 'onda:media:list',
+  mediaPick: 'onda:media:pick',
+  mediaAdd: 'onda:media:add',
+  mediaRemove: 'onda:media:remove',
+  /** Platform accounts: sign in (in the browser), stop waiting, who is connected, disconnect. */
+  accountConnect: 'onda:account:connect',
+  accountCancel: 'onda:account:cancel',
+  accountStatus: 'onda:account:status',
+  accountDisconnect: 'onda:account:disconnect',
+  /** Chat: start or stop following (while the Chat panel shows), send a message, events out. */
+  chatWatch: 'onda:chat:watch',
+  chatSend: 'onda:chat:send',
+  /** main → page: ChatEvent. */
+  chatEvent: 'onda:chat:event',
+  /** main → page: an account was connected, disconnected or dropped by its platform. */
+  accountsChanged: 'onda:account:changed',
+  /** main → page: LiveStats (viewers, likes) while live on a signed-in platform. */
+  liveStats: 'onda:live-stats',
+  /** studio → main → stream window: a part of what Live shows and plays (ProgramPart). */
+  programPush: 'onda:program:push',
+  programPart: 'onda:program:part',
+  /** stream window → main: its page is ready for parts; a batch of the stream's sound. */
+  programReady: 'onda:program:ready',
+  programPcm: 'onda:program:pcm',
+  /** studio → main: go live / record, stop; main → studio: the session's status. */
+  sessionStart: 'onda:session:start',
+  sessionStop: 'onda:session:stop',
+  /** studio → main: this computer can't keep up; restart the stream one mode lighter. */
+  sessionLighten: 'onda:session:lighten',
+  /** studio → main: it's been keeping up; go back up one mode, towards the settings. */
+  sessionRestore: 'onda:session:restore',
+  /** studio → main: "Lighten by itself" switched (applies to the running session too). */
+  sessionAutoLighten: 'onda:session:auto-lighten',
+  sessionStatus: 'onda:session:status',
+  /** studio → main: put the stream's title, description and thumbnail on every channel. */
+  liveInfoApply: 'onda:live-info:apply',
+  /** Sound desk (OSC): is it answering, read or set a channel's processing, its channel names. */
+  deskStatus: 'onda:desk:status',
+  deskRead: 'onda:desk:read',
+  deskWrite: 'onda:desk:write',
+  deskChannels: 'onda:desk:channels',
+  /** Pick a desk profile file (checked, returned; the page keeps it). */
+  deskImportProfile: 'onda:desk:import-profile',
+  /** Processing presets to a file the creator picks, and a presets file or text EQ back. */
+  presetsExport: 'onda:presets:export',
+  presetsImport: 'onda:presets:import',
+} as const;
+
+/** A sound desk request's answer, or what went wrong (said to the creator). */
+export type DeskResult<T> = { ok: true; value: T } | { ok: false; error: string };
+/** Where a desk is and how to speak to it (the page sends it with each request). */
+export interface DeskTargetArg {
+  profile: DeskProfile;
+  host: string;
+  port: number;
+}
+export type DeskRead = { name: string | null; processing: Processing };
+export type DeskWritten = { notes: FitNote[]; previous: Processing | null };
+
+/** What a picked file held: Onda (or Lampstand) presets, or a text EQ to turn into one. */
+export type PresetImport =
+  | { kind: 'none' }
+  | { kind: 'presets'; file: string; presets: ProcessingPreset[] }
+  | { kind: 'eqText'; file: string; eq: EqTextResult }
+  | { kind: 'unreadable'; file: string };
+
+/** Platforms Onda can sign in to so far. */
+export const ACCOUNT_PLATFORMS = ['youtube'] as const;
+export type AccountPlatform = (typeof ACCOUNT_PLATFORMS)[number];
+
+/** What the page learns about a connected channel: its id and name, never a token. */
+export interface ConnectedAccount {
+  id: string;
+  name: string;
+}
+/** Every connected channel, per platform (one Google account can hold several channels). */
+export type AccountStatus = Record<AccountPlatform, ConnectedAccount[]>;
+
+/**
+ * Whose channel a destination's stream key opens, as found by main (the key never leaves it).
+ * 'other': a key no connected channel has; 'notConnected': no channel connected to check
+ * against; 'unknown': couldn't check (offline, API allowance used up).
+ */
+export type KeyChannel =
+  | {
+      state: 'channel';
+      platform: AccountPlatform;
+      id: string;
+      name: string;
+      /** Which of the channel's stream keys it is (its id there, never the key). */
+      streamId?: string;
+    }
+  | { state: 'other' | 'notConnected' | 'noKey' | 'unknown' };
+
+/** One of a connected channel's stream keys, by its name on the platform (never the key). */
+export interface ChannelStreamKey {
+  id: string;
+  title: string;
+}
+
+export type ConnectFailure =
+  /** Onda was built without the platform's app credentials. */
+  | 'notConfigured'
+  /** Another sign-in started, or the person pressed Cancel. */
+  | 'cancelled'
+  /** The person said no on the platform's page. */
+  | 'denied'
+  /** Some permissions were unticked on the consent page. */
+  | 'scopes'
+  /** The Google account has no YouTube channel. */
+  | 'noChannel'
+  | 'timeout'
+  | 'failed';
+export type ConnectResult =
+  { ok: true; account: ConnectedAccount } | { ok: false; reason: ConnectFailure };
+
+export interface AppMetrics {
+  /** Share of the whole computer's CPU used by Onda's processes (encoder included), 0–100. */
+  cpu: number;
+  /** Memory in use by Onda's processes (encoder included), in MB. */
+  memoryMB: number;
+  /** The encoder's (ffmpeg's) part of those, while it runs. */
+  encoder: { cpu: number; memoryMB: number } | null;
+}
+
+export interface EncoderSupport {
+  /** An ffmpeg was found (none: streaming can't start, see docs/engine.md). */
+  ffmpeg: boolean;
+  /** H.264 encoders that encoded test frames on this computer (in ffmpeg's order). */
+  video: StreamEncoderId[];
+  /** Apple's AAC encoder is available (macOS builds of ffmpeg). */
+  appleAac: boolean;
+}
+
+/** Longest chat message Onda sends (YouTube's limit; the shortest of the platforms). */
+export const CHAT_MAX_LENGTH = 200;
+
+export interface ChatMessage {
+  /** Unique per platform. */
+  id: string;
+  platform: AccountPlatform;
+  author: string;
+  /** The author's standing in this chat. */
+  role: 'owner' | 'moderator' | 'member' | 'viewer';
+  verified: boolean;
+  text: string;
+  /** ms since the epoch. */
+  at: number;
+  /** Paid messages (Super Chat, Super Sticker) carry their amount as shown, e.g. "€5.00". */
+  amount?: string;
+  /** A notice rather than a message (a new member, a milestone). */
+  notice?: boolean;
+}
+
+export type ChatStatus =
+  /** Looking for the live broadcast's chat. */
+  | 'connecting'
+  /** Signed in, but nothing is live on this account right now. */
+  | 'offline'
+  | 'live'
+  /** The platform's API allowance for today is used up. */
+  | 'quota'
+  | 'error';
+
+export type ChatEvent =
+  | { type: 'messages'; messages: ChatMessage[] }
+  | { type: 'removed'; platform: AccountPlatform; ids: string[] }
+  | { type: 'status'; platform: AccountPlatform; status: ChatStatus | null };
+
+export type ChatSendResult = Partial<Record<AccountPlatform, boolean>>;
+
+/** The stream's information, set once in Onda for every channel. */
+export interface LiveInfo {
+  title: string;
+  description: string;
+  /** A picture from the media library, or none. */
+  thumbnailId: string | null;
+}
+
+/** What happened on one account when the information was applied. */
+export interface LiveInfoResult {
+  platform: AccountPlatform;
+  /** The channel it was applied to (absent: none connected for that destination). */
+  channelId?: string;
+  state: 'applied' | 'partly' | 'noBroadcast' | 'notConnected' | 'failed';
+  /** Which parts went through. */
+  applied: ('title' | 'description' | 'thumbnail')[];
+  /** Why something didn't (in words for the creator). */
+  reason?: string;
+}
+
+/**
+ * A platform's live readings. 'off': not streaming there; 'noBroadcast': nothing on air on the
+ * key's channel; 'otherChannel': the stream key belongs to a channel Onda isn't connected to (so
+ * chat, viewers and stream info can't see the stream).
+ */
+export interface LiveStats {
+  platform: AccountPlatform;
+  state: 'off' | 'live' | 'noBroadcast' | 'otherChannel' | 'notConnected' | 'quota' | 'error';
+  viewers: number | null;
+  likes: number | null;
+  /**
+   * What YouTube's own ingest sees of the stream key (absent when the key's stream isn't known):
+   * Onda's "on air" only means it is sending; this says whether viewers can watch.
+   */
+  ingest?: IngestView;
+}
+
+/** What YouTube itself sees of a stream key while Onda sends to it (youtube/broadcasts.ts). */
+export interface IngestView {
+  /** The key's stream: 'active' (receiving), 'inactive' (nothing arriving), 'ready', 'error'. */
+  stream: string | null;
+  /** YouTube's stream health: 'good', 'ok', 'bad', 'noData'. */
+  health: string | null;
+  /** YouTube's own complaints (error and warning severity), e.g. "bitrateLow". */
+  issues: string[];
+  /** The broadcast the key feeds: 'ready', 'testing', 'live'…; null: none bound to it. */
+  broadcast: string | null;
+  privacy: string | null;
+  /** That broadcast starts by itself when data arrives (false: Go live in YouTube Studio). */
+  autoStart: boolean | null;
+  /**
+   * The channel's other open broadcasts (not complete), bound to a different stream key or to
+   * none: "live" here while this key has none means YouTube Studio streams from another key.
+   */
+  others: string[];
+}

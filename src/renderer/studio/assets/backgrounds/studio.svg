@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <radialGradient id="spot" cx="0.5" cy="0.32" r="0.75"><stop offset="0" stop-color="#3a3f4f"/><stop offset="0.45" stop-color="#1a1c24"/><stop offset="1" stop-color="#08090c"/></radialGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.6"/></linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#spot)"/>
+  <rect y="700" width="1920" height="380" fill="url(#floor)"/>
+</svg>

@@ -4,7 +4,16 @@
  * unit-tested.
  */
 import { existsSync } from 'node:fs';
-import { STREAM_ENCODERS, type StreamDestination, type StreamEncoderId } from './types';
+import {
+  DEFAULT_ENCODING,
+  ENCODER_CAPS,
+  STREAM_ENCODERS,
+  type Encoding,
+  type RateControl,
+  type StreamDestination,
+  type StreamEncoderId,
+} from './types';
+import { directUrl, protocolOf } from './addresses';
 
 type DestinationKind = StreamDestination['kind'];
 type ServiceKind = Exclude<DestinationKind, 'custom' | 'direct'>;
@@ -20,104 +29,8 @@ const INGEST: Record<ServiceKind, string> = {
 const ENCODER_PREFERENCE = STREAM_ENCODERS;
 export type Encoder = StreamEncoderId;
 
-/** Only RTMP(S) ingest addresses, with a host. */
-export function isStreamUrl(url: string): boolean {
-  if (!/^rtmps?:\/\/\S+$/i.test(url)) return false;
-  try {
-    return new URL(url).hostname.length > 0;
-  } catch {
-    return false;
-  }
-}
-
-/** A direct link's address: srt://host:port or udp://host:port (options may follow a "?"). */
-export function isDirectUrl(url: string): boolean {
-  if (!/^(srt|udp):\/\/[\x21-\x7e]+$/i.test(url)) return false;
-  try {
-    // Read as http so the host and port are parsed the standard way.
-    const u = new URL(url.replace(/^(srt|udp):/i, 'http:'));
-    const port = Number(u.port);
-    return u.hostname.length > 0 && port > 0 && port < 65536 && u.pathname === '/' && !u.username;
-  } catch {
-    return false;
-  }
-}
-
-/** Which protocol a destination address uses ('rtmp' covers rtmps). */
-export const protocolOf = (url: string): 'srt' | 'udp' | 'rtmp' =>
-  /^srt:/i.test(url) ? 'srt' : /^udp:/i.test(url) ? 'udp' : 'rtmp';
-
-/**
- * A direct link's address with what a low-delay link needs, unless the address already says:
- * network packets sized for MPEG-TS, and for SRT, calling the receiver with a 120 ms window for
- * resending lost packets (ffmpeg takes it in microseconds).
- */
-export function directUrl(url: string): string {
-  const [base = '', query = ''] = url.trim().split('?');
-  const given = new Set(query.split('&').map((p) => p.split('=')[0]));
-  const wanted: [string, string][] =
-    protocolOf(base) === 'srt'
-      ? [
-          ['mode', 'caller'],
-          ['latency', '120000'],
-          ['pkt_size', '1316'],
-        ]
-      : [['pkt_size', '1316']];
-  const add = wanted.filter(([k]) => !given.has(k)).map(([k, v]) => `${k}=${v}`);
-  const all = [query, ...add].filter(Boolean).join('&');
-  return all ? `${base}?${all}` : base;
-}
-
-/** A stream key: printable, no spaces or slashes (it goes at the end of a URL). */
-export const isStreamKey = (key: string): boolean =>
-  /^[\x21-\x7e]{1,300}$/.test(key) && !/[/\\]/.test(key);
-
-/**
- * A stream key as people paste it, cleaned up: line breaks, spaces and invisible characters
- * (zero-width spaces, which web pages often carry along when copied) are removed, and when the
- * whole address was pasted ("rtmp://a.rtmp.youtube.com/live2/abcd-…") only the key at its end
- * is kept.
- */
-export function cleanStreamKey(input: string): string {
-  // Keep only printable ASCII: drops spaces, line breaks, invisible characters, and anything
-  // exotic a web page slipped in.
-  let k = input.replace(/[^\x21-\x7e]/g, '');
-  // An address (or part of one) was pasted: the key is what follows the last slash.
-  if (k.includes('/')) {
-    k = k.replace(/\/+$/, '');
-    k = k.slice(k.lastIndexOf('/') + 1);
-    // Only the server address ("…/live2", YouTube's "Stream URL"): there's no key in it.
-    if (['', 'live', 'live2', 'rtmp', 'app'].includes(k.toLowerCase()) || k.includes(':'))
-      return '';
-    if (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(k)) return ''; // just a host name
-  }
-  return k.replace(/\\/g, '');
-}
-
-/**
- * What a rejected paste looked like, without its content: letters as "a", digits as "9", other
- * characters kept (so the log can show "aaaa://a.aaaa.aaa/aaaa9" but never a key).
- */
-export const pasteShape = (input: string): string =>
-  input
-    .slice(0, 120)
-    .replace(/[a-z]/gi, 'a')
-    .replace(/[0-9]/g, '9')
-    .replace(/[^\x20-\x7e]/g, '?');
-
-/**
- * Could this be a key for that service? Catches the common mix-ups (the "Stream URL" pasted as
- * the key, a few stray characters) without knowing the exact format: YouTube's keys are groups
- * of letters and digits joined by dashes, 16 characters or more.
- */
-export function plausibleKey(kind: DestinationKind, key: string): boolean {
-  if (kind === 'youtube') {
-    const groups = key.split('-');
-    return key.length >= 16 && groups.length >= 2 && groups.every((g) => /^[a-z0-9]+$/i.test(g));
-  }
-  if (kind === 'facebook') return key.length >= 16;
-  return true;
-}
+// Addresses and keys are checked in the studio page too, so they live in a module without Node.
+export * from './addresses';
 
 /** An ffmpeg log line with any stream key hidden (the last part of an rtmp(s) address). */
 export const redactKeys = (line: string): string =>
@@ -132,12 +45,12 @@ export const redactKeys = (line: string): string =>
 export function destinationFailure(line: string, before: readonly string[]): string {
   const after = line.split(/failed:/i)[1] ?? '';
   const own = after.split(', continuing')[0]?.trim() ?? '';
-  const server = [...before]
-    .reverse()
-    .find(
-      (l) =>
-        /rtmp|server|error|denied|refused|unauthor|reset|timed out/i.test(l) && !/^frame=/.test(l),
-    );
+  const server = [...before].reverse().find(
+    (l) =>
+      /rtmp|server|error|denied|refused|unauthor|reset|timed out/i.test(l) &&
+      // Not progress lines, nor ffmpeg's headers (which name every output's address).
+      !/^frame=|^\s*(Output|Input) #\d|^\s*Stream #/.test(l),
+  );
   const text = [server?.replace(/^\[[^\]]+\]\s*/, ''), own].filter(Boolean).join(' — ');
   return redactKeys(text).slice(0, 300);
 }
@@ -201,6 +114,8 @@ export interface EncodeOptions {
   tls?: TlsOptions;
   /** The AAC encoder: Apple's where this ffmpeg has it (better sound), else ffmpeg's own. */
   audioEncoder?: 'aac' | 'aac_at';
+  /** Advanced encoder settings; the defaults (DEFAULT_ENCODING) when unset. */
+  tuning?: Encoding;
   /** libx264's speed preset (from the performance mode). Hardware encoders ignore it. */
   x264Preset?: 'ultrafast' | 'superfast' | 'veryfast' | 'faster';
   /** Full destination URLs (keys included): RTMP(S) services, and SRT/UDP direct links. */
@@ -222,23 +137,33 @@ export const colourFilter = (e: Encoder): string =>
   `scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd,format=${takesNv12(e) ? 'nv12' : 'yuv420p'},setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`;
 
 /**
- * Encoder settings: constant bitrate-ish, a keyframe every 2 s, High profile (sharper text), and
- * no B-frames or frame queueing inside the encoder (each adds delay).
+ * Encoder settings. By default: constant bitrate, a keyframe every 2 s, High profile (sharper
+ * text), and no B-frames or frame queueing inside the encoder (each adds delay). Advanced
+ * settings (`tuning`) change these where the encoder supports it (ENCODER_CAPS).
  */
 export function videoCodecArgs(
-  o: Pick<EncodeOptions, 'encoder' | 'fps' | 'videoKbps' | 'x264Preset'>,
+  o: Pick<EncodeOptions, 'encoder' | 'fps' | 'videoKbps' | 'x264Preset' | 'tuning'>,
 ): string[] {
-  const rate = [
-    `-b:v`,
-    `${o.videoKbps}k`,
-    '-maxrate',
-    `${o.videoKbps}k`,
-    // A one-second rate buffer (as OBS uses): keyframe bursts stay small, so on an upload near
-    // its limit they don't queue for long.
-    '-bufsize',
-    `${o.videoKbps}k`,
-  ];
-  const gop = ['-g', String(o.fps * 2), '-keyint_min', String(o.fps * 2)];
+  const t = o.tuning ?? DEFAULT_ENCODING;
+  const caps = ENCODER_CAPS[o.encoder];
+  // A setting this encoder can't honour falls back to the default rather than failing.
+  const rc: RateControl = caps.rateControls.includes(t.rateControl) ? t.rateControl : 'cbr';
+  const preset = caps.preset ? t.preset : 'auto';
+  // Baseline has no B-frames.
+  const bf = String(caps.bFrames && t.profile !== 'baseline' ? t.bFrames : 0);
+  const lookahead = caps.lookahead && t.lookahead;
+  const cq = String(t.cqLevel);
+  const k = o.videoKbps;
+  // CBR: a one-second rate buffer (as OBS uses), so keyframe bursts stay small and don't queue
+  // for long on an upload near its limit. VBR: busy scenes may take half as much again.
+  const rate =
+    rc === 'cqp'
+      ? []
+      : rc === 'vbr'
+        ? ['-b:v', `${k}k`, '-maxrate', `${Math.round(k * 1.5)}k`, '-bufsize', `${k * 2}k`]
+        : ['-b:v', `${k}k`, '-maxrate', `${k}k`, '-bufsize', `${k}k`];
+  const keyint = String(o.fps * t.keyframeSec);
+  const gop = ['-g', keyint, '-keyint_min', keyint];
   switch (o.encoder) {
     case 'h264_videotoolbox':
       return [
@@ -248,8 +173,13 @@ export function videoCodecArgs(
         '1',
         '-allow_sw',
         '1',
+        ...(preset === 'speed'
+          ? ['-prio_speed', '1']
+          : preset === 'quality'
+            ? ['-prio_speed', '0']
+            : []),
         '-profile:v',
-        'high',
+        t.profile,
         ...rate,
         ...gop,
       ];
@@ -258,17 +188,19 @@ export function videoCodecArgs(
         '-c:v',
         'h264_nvenc',
         '-preset',
-        'p4',
+        { auto: 'p4', speed: 'p2', balanced: 'p4', quality: 'p6' }[preset],
         '-tune',
         'll',
         '-rc',
-        'cbr',
+        rc === 'cqp' ? 'constqp' : rc,
+        ...(rc === 'cqp' ? ['-qp', cq] : []),
         '-profile:v',
-        'high',
+        t.profile,
         '-bf',
-        '0',
-        '-zerolatency',
-        '1',
+        bf,
+        // Look-ahead studies frames before sending them; zero-latency sends each at once.
+        ...(lookahead ? ['-rc-lookahead', '20'] : ['-zerolatency', '1']),
+        ...(caps.psychoVisual && t.psychoVisual ? ['-spatial-aq', '1'] : []),
         ...rate,
         ...gop,
       ];
@@ -277,11 +209,12 @@ export function videoCodecArgs(
         '-c:v',
         'h264_qsv',
         '-preset',
-        'veryfast',
+        { auto: 'veryfast', speed: 'veryfast', balanced: 'faster', quality: 'medium' }[preset],
+        ...(rc === 'cqp' ? ['-global_quality', cq] : []),
         '-profile:v',
-        'high',
+        t.profile,
         '-bf',
-        '0',
+        bf,
         '-async_depth',
         '1',
         ...rate,
@@ -294,11 +227,12 @@ export function videoCodecArgs(
         '-usage',
         'lowlatency',
         '-rc',
-        'cbr',
+        rc === 'vbr' ? 'vbr_peak' : 'cbr',
+        ...(preset === 'auto' ? [] : ['-quality', preset]),
         '-profile:v',
-        'high',
+        t.profile,
         '-bf',
-        '0',
+        bf,
         ...rate,
         ...gop,
       ];
@@ -306,20 +240,20 @@ export function videoCodecArgs(
       // Windows' Media Foundation: whatever hardware encoder the graphics driver provides (Intel,
       // AMD, NVIDIA, Qualcomm), where ffmpeg's own route to it doesn't work. Hardware only
       // (Windows' software one is poor); constant frame rate (camera_record) so it doesn't drop
-      // frames; High profile by number (its own default is Baseline).
+      // frames; the profile by number (its own default is Baseline).
       return [
         '-c:v',
         'h264_mf',
         '-hw_encoding',
         '1',
         '-rate_control',
-        'cbr',
+        rc === 'vbr' ? 'pc_vbr' : 'cbr',
         '-scenario',
         'camera_record',
         '-profile:v',
-        '100',
+        { baseline: '66', main: '77', high: '100' }[t.profile],
         '-bf',
-        '0',
+        bf,
         ...rate,
         ...gop,
       ];
@@ -328,13 +262,19 @@ export function videoCodecArgs(
         '-c:v',
         'libx264',
         '-preset',
-        o.x264Preset ?? 'veryfast',
+        preset === 'auto'
+          ? (o.x264Preset ?? 'veryfast')
+          : { speed: 'superfast', balanced: 'veryfast', quality: 'fast' }[preset],
         '-tune',
         'zerolatency',
         '-profile:v',
-        'high',
+        t.profile,
         '-sc_threshold',
         '0',
+        // zerolatency turns B-frames and look-ahead off; explicit settings turn them back on.
+        ...(bf === '0' ? [] : ['-bf', bf]),
+        ...(lookahead ? ['-rc-lookahead', '20'] : []),
+        ...(rc === 'cqp' ? ['-crf', cq] : []),
         ...rate,
         ...gop,
       ];
@@ -346,10 +286,20 @@ export function videoCodecArgs(
  * MPEG-TS (H.264 in the form it needs, timestamps only 0.1 s ahead of the clock so the receiver
  * has no reason to wait). Each may fail on its own.
  */
+/**
+ * Each stream output gets its own thread and queue (`use_fifo`), about 4 s of packets: a short
+ * network stall (Wi-Fi with a long round trip) then waits in that queue instead of holding up
+ * the encoder, which would stop taking frames and make the picture stutter (measured: a relay
+ * pausing 400 ms every 2 s gave 61 late frames in 40 s and a ticker that froze and jumped).
+ * The queue blocks when full rather than dropping packets, so a lasting shortfall still shows
+ * as delay (the upload guard's cue), and `rw_timeout` still fails a dead connection.
+ */
+export const STREAM_QUEUE_PACKETS = 300;
+const FIFO = `use_fifo=1:fifo_options=queue_size=${STREAM_QUEUE_PACKETS}`;
 const STREAM_OPTIONS = {
-  flv: 'f=flv:onfail=ignore:flvflags=no_duration_filesize:flush_packets=1:tcp_nodelay=1',
+  flv: `f=flv:onfail=ignore:${FIFO}:flvflags=no_duration_filesize:flush_packets=1:tcp_nodelay=1`,
   // pes_payload_size=0: each sound frame goes out on its own (not gathered for up to 50 ms).
-  ts: 'f=mpegts:onfail=ignore:flush_packets=1:max_delay=100000:pes_payload_size=0:bsfs/v=h264_mp4toannexb',
+  ts: `f=mpegts:onfail=ignore:${FIFO}:flush_packets=1:max_delay=100000:pes_payload_size=0:bsfs/v=h264_mp4toannexb`,
 } as const;
 
 /**

@@ -31,6 +31,108 @@ export const ENCODER_SHORT_NAMES: Record<StreamEncoderId | 'webcodecs', string> 
   webcodecs: 'GPU · hardware encoder',
 };
 
+/** Long names for settings ("Video encoder"). */
+export const ENCODER_NAMES: Record<StreamEncoderId, string> = {
+  h264_videotoolbox: 'Apple VideoToolbox H.264',
+  h264_nvenc: 'NVIDIA NVENC H.264',
+  h264_qsv: 'Intel Quick Sync H.264',
+  h264_amf: 'AMD AMF H.264',
+  h264_mf: 'Media Foundation H.264',
+  libx264: 'x264 (software)',
+};
+
+/** Audio bitrates offered, in kb/s. */
+export const AUDIO_KBPS = [96, 128, 160, 192, 256, 320] as const;
+export type AudioKbps = (typeof AUDIO_KBPS)[number];
+
+/**
+ * How the encoder spends its bitrate. CBR is what platforms ask for; VBR lets busy scenes take
+ * up to half as much again; constant quality ('cqp') ignores the bitrate (for recording; most
+ * platforms reject or stall on it).
+ */
+export const RATE_CONTROLS = ['cbr', 'vbr', 'cqp'] as const;
+export type RateControl = (typeof RATE_CONTROLS)[number];
+
+/**
+ * Advanced encoder settings (Settings › Output › Advanced). The defaults are exactly what Onda
+ * uses without them: CBR, a keyframe every 2 s, High profile, no B-frames, no look-ahead. They
+ * apply when a specific encoder is chosen (ffmpeg encodes); 'auto' uses the GPU pipeline, whose
+ * encoder keeps its own low-delay settings.
+ */
+export const EncodingSchema = z.object({
+  rateControl: z.enum(RATE_CONTROLS).default('cbr'),
+  keyframeSec: z.number().int().min(1).max(10).default(2),
+  /** Encoder effort: 'auto' is Onda's choice (the performance mode's for x264). */
+  preset: z.enum(['auto', 'speed', 'balanced', 'quality']).default('auto'),
+  profile: z.enum(['baseline', 'main', 'high']).default('high'),
+  /** B-frames sharpen motion at the same bitrate but add a frame of delay each. */
+  bFrames: z.number().int().min(0).max(2).default(0),
+  /** Look ahead before choosing how to spend bits (better quality, adds ~20 frames of delay). */
+  lookahead: z.boolean().default(false),
+  /** Spend bits where the eye looks (NVENC spatial adaptive quantisation). */
+  psychoVisual: z.boolean().default(false),
+  /** Quality for constant quality (lower is better and bigger). */
+  cqLevel: z.number().int().min(14).max(36).default(23),
+  /** AAC encoder: 'auto' is Apple's where ffmpeg has it (better sound), else ffmpeg's own. */
+  audioEncoder: z.enum(['auto', 'aac', 'aac_at']).default('auto'),
+});
+export type Encoding = z.infer<typeof EncodingSchema>;
+export const DEFAULT_ENCODING: Encoding = EncodingSchema.parse({});
+
+/** Which encoding settings each encoder can honour (the rest are hidden for it). */
+export interface EncoderCaps {
+  rateControls: readonly RateControl[];
+  preset: boolean;
+  bFrames: boolean;
+  lookahead: boolean;
+  psychoVisual: boolean;
+}
+
+export const ENCODER_CAPS: Record<StreamEncoderId, EncoderCaps> = {
+  h264_videotoolbox: {
+    rateControls: ['cbr', 'vbr'],
+    preset: true,
+    bFrames: false,
+    lookahead: false,
+    psychoVisual: false,
+  },
+  h264_nvenc: {
+    rateControls: RATE_CONTROLS,
+    preset: true,
+    bFrames: true,
+    lookahead: true,
+    psychoVisual: true,
+  },
+  h264_qsv: {
+    rateControls: RATE_CONTROLS,
+    preset: true,
+    bFrames: true,
+    lookahead: false,
+    psychoVisual: false,
+  },
+  h264_amf: {
+    rateControls: ['cbr', 'vbr'],
+    preset: true,
+    bFrames: true,
+    lookahead: false,
+    psychoVisual: false,
+  },
+  h264_mf: {
+    rateControls: ['cbr', 'vbr'],
+    preset: false,
+    bFrames: false,
+    lookahead: false,
+    psychoVisual: false,
+  },
+  libx264: {
+    rateControls: RATE_CONTROLS,
+    preset: true,
+    bFrames: true,
+    lookahead: true,
+    psychoVisual: false,
+  },
+};
+
 /** A place the stream goes. Its key is stored encrypted, never here. */
 export const StreamDestinationSchema = z.object({
   id: z.string().min(1).max(64),
@@ -57,7 +159,7 @@ export const StreamSettingsSchema = z.object({
       height: z.union([z.literal(540), z.literal(720), z.literal(1080)]).default(720),
       fps: z.union([z.literal(30), z.literal(60)]).default(30),
       videoKbps: z.number().int().min(800).max(20_000).default(3500),
-      audioKbps: z.union([z.literal(128), z.literal(160), z.literal(192)]).default(160),
+      audioKbps: z.literal(AUDIO_KBPS).default(160),
       /** 'auto' picks the best hardware encoder this computer has. */
       encoder: z.string().max(40).default('auto'),
     })
@@ -67,6 +169,14 @@ export const StreamSettingsSchema = z.object({
    * computer (or from the benchmark); Custom uses the quality values as set.
    */
   performance: z.enum(['auto', 'light', 'balanced', 'quality', 'custom']).default('auto'),
+  /** Simple: the performance mode decides everything. Advanced: `quality` and `encoding` as set. */
+  outputMode: z.enum(['simple', 'advanced']).default('simple'),
+  encoding: EncodingSchema.prefault({}),
+  /**
+   * While live, if this computer still can't keep up 30 s after the warning, switch the stream
+   * to the next lighter mode by itself (a 2–3 s pause for viewers; at most once a minute).
+   */
+  autoLighten: z.boolean().default(false),
   /** The last benchmark result: the best mode it managed, and when. */
   benchmark: z
     .object({
@@ -90,6 +200,24 @@ export type StreamSettings = z.infer<typeof StreamSettingsSchema>;
 export const recommendedKbps = (height: number, fps: number): number =>
   height >= 1080 ? (fps > 30 ? 9000 : 6000) : fps > 30 ? 5000 : 3500;
 
+/**
+ * An NDI feed: Onda as a source other software sees on the network (OBS, vMix, a streaming
+ * PC, NDI Studio Monitor). 'program': the scene as streamed; 'preview': the scene being prepared.
+ * (Lampstand also had 'words' over transparency, for keying lyrics.)
+ */
+export const NdiFeedSchema = z.object({
+  id: z.string().min(1).max(64),
+  /** The source name receivers see ("Onda (Program)"). */
+  name: z.string().min(1).max(60),
+  content: z.enum(['program', 'preview']).default('program'),
+  height: z.union([z.literal(720), z.literal(1080)]).default(1080),
+  fps: z.union([z.literal(30), z.literal(60)]).default(30),
+  /** Send the stream mix's sound with it. */
+  sound: z.boolean().default(true),
+  enabled: z.boolean().default(true),
+});
+export type NdiFeed = z.infer<typeof NdiFeedSchema>;
+
 /** One destination's state while streaming. */
 export interface StreamDestinationStatus {
   id: string;
@@ -107,11 +235,16 @@ export interface StreamStatus {
   /** When it started (ISO), for the timer. */
   since: string | null;
   fps: number;
+  /** The bitrate going out (kb/s): ffmpeg's reading, else the recording's growth, else the target. */
   kbps: number;
+  /** Where `kbps` came from: ffmpeg gives none when sending to several outputs or into an MP4. */
+  kbpsSource?: 'measured' | 'target';
   /** Encoding speed: 1 = keeping up; below 0.95 the computer is struggling. */
   speed: number;
   /** Frames the encoder couldn't take in time. */
   dropped: number;
+  /** Of those, the ones late because the upload stalled (not the computer's doing). */
+  droppedUpload?: number;
   /** How far behind live the stream is as it leaves this computer, in ms (null until known). */
   delayMs: number | null;
   /** The bitrate the stream has lowered itself to, to fit the upload (kb/s); null at full rate. */
@@ -127,6 +260,27 @@ export interface StreamStatus {
   error: string | null;
   /** 'gpu': shared textures + WebCodecs hardware encoder (ffmpeg only packages); 'cpu': raw frames to ffmpeg. */
   pipeline: 'gpu' | 'cpu';
+  /**
+   * 'upload': the upload can't carry even the lowest bitrate at this size (try Light);
+   * 'computer': this computer can't encode fast enough (try Light, close other apps).
+   */
+  advice?: 'upload' | 'computer' | null;
+  /** The picture being sent now (height and frame rate; absent until encoding). */
+  height?: number;
+  frameRate?: number;
+  /**
+   * The stream runs lighter than the settings, for this session: 'user' (Lighten stream) or
+   * 'auto' (Lighten by itself). Null at the settings' own mode.
+   */
+  lightened?: 'user' | 'auto' | null;
+  /** A lighter mode exists (Lighten stream can be offered). */
+  canLighten?: boolean;
+  /** The studio eases off its own work for the stream (Edit paused, effects at half rate). */
+  easeOff?: boolean;
+  /** Lightened and steady for 2 minutes: going back up is offered (auto-lighten off). */
+  canRestore?: boolean;
+  /** The mode going back up returns to (null: not lightened). */
+  restoreTo?: { height: number; fps: number } | null;
 }
 
 /** A picture on the GPU as a page receives it (a WebCodecs VideoFrame; close it when done). */

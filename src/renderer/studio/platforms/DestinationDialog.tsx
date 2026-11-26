@@ -1,0 +1,394 @@
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { ArrowLeft, ArrowUpRight, Eye, EyeOff, KeyRound, Lock } from 'lucide-react';
+import { Button } from '../components/Button';
+import { SwitchRow, TextInput } from '../components/Field';
+import { Modal } from '../components/Modal';
+import { PlatformMark } from '../components/PlatformMark';
+import { cn } from '../lib/cn';
+import { forgetStreamKey } from '../state/deletions';
+import { useStreamKeysStore } from '../state/streamKeys';
+import { useStudioStore, type Destination } from '../state/studio';
+import { useUiStore, type DestinationDialog as DialogState } from '../state/ui';
+import { ACCOUNT_PLATFORMS, type AccountPlatform } from '../contract';
+import { useChannels } from '../state/accounts';
+import { AccountConnect } from './AccountConnect';
+import { ChannelKeyPicker, KeyChannelLine, type PickedKey } from './ChannelKeys';
+import { checkDestination, isDefaultName } from './destinationForm';
+import { PLATFORM_IDS, PLATFORMS, type PlatformId } from './platforms';
+
+/** The destination popup, wherever it's opened from (top bar, settings). */
+export function DestinationDialog() {
+  const state = useUiStore((s) => s.destinationDialog);
+  const close = useUiStore((s) => s.closeDestinationDialog);
+  const editing = useStudioStore((s) =>
+    state && 'id' in state ? s.destinations.find((d) => d.id === state.id) : undefined,
+  );
+  if (!state) return null;
+  // Remounted per destination or platform, so the form starts fresh each time.
+  const key = editing?.id ?? ('platform' in state ? (state.platform ?? 'choose') : 'choose');
+  return <DialogBody key={key} state={state} editing={editing} onClose={close} />;
+}
+
+function DialogBody({
+  state,
+  editing,
+  onClose,
+}: {
+  state: DialogState;
+  editing: Destination | undefined;
+  onClose: () => void;
+}) {
+  const [platform, setPlatform] = useState<PlatformId | null>(
+    editing?.platform ?? ('platform' in state ? (state.platform ?? null) : null),
+  );
+  if (!platform) {
+    return (
+      <Modal
+        title="Add a destination"
+        subtitle="Where should this stream go? You can stream to up to 8 at once."
+        onClose={onClose}
+      >
+        <div className="grid grid-cols-2 gap-2">
+          {PLATFORM_IDS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setPlatform(p)}
+              className="flex items-center gap-3 rounded-2xl surface p-3.5 text-left transition hover:border-line-strong hover:bg-raised"
+            >
+              <PlatformMark platform={p} size={34} />
+              <span className="min-w-0">
+                <span className="block text-[13.5px] font-semibold">{PLATFORMS[p].name}</span>
+                <span className="block truncate text-[11.5px] text-ink-3">
+                  {PLATFORMS[p].blurb}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </Modal>
+    );
+  }
+  return (
+    <DestinationFormView
+      platform={platform}
+      editing={editing}
+      onBack={
+        editing || ('platform' in state && state.platform) ? undefined : () => setPlatform(null)
+      }
+      onClose={onClose}
+    />
+  );
+}
+
+function DestinationFormView({
+  platform,
+  editing,
+  onBack,
+  onClose,
+}: {
+  platform: PlatformId;
+  editing: Destination | undefined;
+  onBack: (() => void) | undefined;
+  onClose: () => void;
+}) {
+  const info = PLATFORMS[platform];
+  const add = useStudioStore((s) => s.addDestination);
+  const update = useStudioStore((s) => s.updateDestination);
+  const sameKind = useStudioStore(
+    (s) => s.destinations.filter((d) => d.platform === platform).length,
+  );
+  const hasKey = useStreamKeysStore((s) => (editing ? (s.saved[editing.id] ?? false) : false));
+  // Which channel key the saved key is (shown as chosen in the picker).
+  const inUse = useStreamKeysStore((s) => (editing ? s.channels[editing.id] : undefined));
+  const identify = useStreamKeysStore((s) => s.identify);
+  const current =
+    inUse?.state === 'channel' && inUse.streamId
+      ? { channelId: inUse.id, streamId: inUse.streamId }
+      : null;
+  const saveKey = useStreamKeysStore((s) => s.save);
+  const takeChannelKey = useStreamKeysStore((s) => s.takeChannelKey);
+  const refresh = useStreamKeysStore((s) => s.refresh);
+  const youtubeChannels = useChannels('youtube');
+  const channels = isAccountPlatform(platform) ? youtubeChannels : [];
+  const notify = useUiStore((s) => s.notify);
+
+  const [name, setName] = useState(
+    editing?.name ?? (sameKind ? `${info.name} ${sameKind + 1}` : info.name),
+  );
+  const [server, setServer] = useState(editing?.url || (info.defaultServer ?? ''));
+  const [key, setKey] = useState('');
+  const [showKey, setShowKey] = useState(false);
+  const [syncTitle, setSyncTitle] = useState(editing?.syncTitle ?? info.hasTitle);
+  const [tried, setTried] = useState(false);
+  const [saving, setSaving] = useState(false);
+  /** A key picked from a connected channel instead of pasted. */
+  const [picked, setPicked] = useState<PickedKey | null>(null);
+
+  const pick = (p: PickedKey | null): void => {
+    setPicked(p);
+    if (!p) return;
+    setKey('');
+    if (isDefaultName(name, info.name)) setName(p.channelName);
+  };
+
+  useEffect(() => {
+    if (!editing) return;
+    void refresh([editing.id]);
+    void identify([editing.id]);
+  }, [editing, refresh, identify]);
+
+  const checked = checkDestination({ platform, name, server, key }, hasKey || picked !== null);
+  const problems = tried ? checked.problems : {};
+  const usesKey = info.server !== 'address';
+
+  const submit = async (): Promise<void> => {
+    setTried(true);
+    if (Object.keys(checked.problems).length) return;
+    setSaving(true);
+    const fields = {
+      name: name.trim(),
+      url: checked.server,
+      syncTitle: info.hasTitle && syncTitle,
+    };
+    const id = editing ? editing.id : add({ platform, ...fields });
+    if (editing) update(editing.id, fields);
+    const keySaved = picked
+      ? await takeChannelKey(id, picked.channelId, picked.streamId)
+      : checked.key === null || (await saveKey(id, checked.key));
+    // A pasted key's channel, once main has matched it: the destination takes its name.
+    const found = useStreamKeysStore.getState().channels[id];
+    if (!picked && found?.state === 'channel' && isDefaultName(fields.name, info.name))
+      update(id, { name: found.name });
+    setSaving(false);
+    setKey('');
+    if (!keySaved) {
+      notify({
+        tone: 'error',
+        title: 'Stream key not saved',
+        body: picked
+          ? `Onda couldn’t get the key from ${picked.channelName}. Check your connection and try again, or paste the key.`
+          : 'Secure storage isn’t available on this computer. The destination was saved without its key.',
+      });
+    }
+    onClose();
+  };
+
+  return (
+    <Modal
+      title={
+        <span className="flex items-center gap-3">
+          <PlatformMark platform={platform} size={30} />
+          {editing ? `Edit ${editing.name}` : `Add ${info.name}`}
+        </span>
+      }
+      onClose={onClose}
+      footer={
+        <>
+          {onBack && (
+            <Button variant="ghost" icon={ArrowLeft} onClick={onBack}>
+              Back
+            </Button>
+          )}
+          <span className="flex-1" />
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={() => void submit()} disabled={saving}>
+            {editing ? 'Save' : 'Add destination'}
+          </Button>
+        </>
+      }
+    >
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        {isAccountPlatform(platform) && <AccountConnect platform={platform} />}
+
+        <Field label="Name" error={problems.name}>
+          {(id) => (
+            <TextInput
+              id={id}
+              value={name}
+              maxLength={60}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full"
+            />
+          )}
+        </Field>
+
+        {info.server === 'fixed' ? (
+          <div className="flex items-center gap-2.5 rounded-xl border border-line bg-bg/50 px-3 py-2.5 text-xs text-ink-3">
+            <Lock size={14} className="text-ok" />
+            Onda connects to {info.name}’s secure server (RTMPS) for you.
+          </div>
+        ) : (
+          <Field
+            label={info.server === 'address' ? 'Receiver address' : 'Server'}
+            hint={
+              info.server === 'address'
+                ? 'The computer or decoder you run: srt://host:port or udp://host:port.'
+                : info.server === 'prefilled'
+                  ? `${info.name}’s usual server. Change it only if ${info.name} tells you to.`
+                  : `Each ${info.name} account has its own: copy the “Stream URL”.`
+            }
+            error={problems.server}
+          >
+            {(id) => (
+              <TextInput
+                id={id}
+                value={server}
+                onChange={(e) => setServer(e.target.value)}
+                placeholder={info.server === 'address' ? 'srt://192.168.1.20:9000' : 'rtmps://…'}
+                spellCheck={false}
+                className="w-full font-mono text-[12px]"
+              />
+            )}
+          </Field>
+        )}
+
+        {usesKey && channels.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-ink-2">
+              {editing && hasKey && !current
+                ? 'Use another key from your channels'
+                : 'Stream key from your channel'}
+            </span>
+            <ChannelKeyPicker
+              platform="youtube"
+              picked={picked}
+              onPick={pick}
+              current={current}
+              pickOnlyKey={!(editing && hasKey)}
+            />
+          </div>
+        )}
+
+        {usesKey && (
+          <Field
+            label={channels.length > 0 ? 'Or paste a stream key' : 'Stream key'}
+            hint={
+              picked
+                ? `Using ${picked.channelName}’s key. Onda fetches and saves it; you won’t need to copy it.`
+                : editing && hasKey
+                  ? 'A key is saved. Leave this empty to keep it.'
+                  : 'Pasting the whole stream address works too: Onda keeps just the key, and finds its channel.'
+            }
+            error={problems.key}
+          >
+            {(id) => (
+              <div className="relative">
+                <TextInput
+                  id={id}
+                  type={showKey ? 'text' : 'password'}
+                  value={key}
+                  onChange={(e) => {
+                    setKey(e.target.value);
+                    if (e.target.value) setPicked(null);
+                  }}
+                  placeholder={editing && hasKey ? '••••••••••••••••' : 'Paste your stream key'}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="w-full pr-10 font-mono text-[12px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowKey((v) => !v)}
+                  aria-label={showKey ? 'Hide key' : 'Show key'}
+                  className="absolute top-1/2 right-2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-ink-3 hover:text-ink"
+                >
+                  {showKey ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+              </div>
+            )}
+          </Field>
+        )}
+
+        {usesKey && editing && hasKey && !picked && !key && isAccountPlatform(platform) && (
+          <KeyChannelLine id={editing.id} />
+        )}
+
+        {usesKey && (
+          <div className="flex items-start gap-2.5 rounded-xl bg-accent/[0.07] px-3 py-2.5 text-xs leading-relaxed text-ink-2">
+            <KeyRound size={14} className="mt-0.5 shrink-0 text-accent" />
+            <span className="flex-1">
+              Saved encrypted in your system’s keychain, never in a file or a log, so you set it
+              once.
+              {info.keyPage && (
+                <>
+                  {' '}
+                  Find it in{' '}
+                  <a
+                    href={info.keyPage.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-0.5 text-accent hover:underline"
+                  >
+                    {info.keyPage.label}
+                    <ArrowUpRight size={12} />
+                  </a>
+                  .
+                </>
+              )}
+            </span>
+            {editing && hasKey && (
+              <button
+                type="button"
+                onClick={() => void forgetStreamKey(editing.id)}
+                className="shrink-0 text-ink-3 hover:text-live"
+              >
+                Forget key
+              </button>
+            )}
+          </div>
+        )}
+
+        {info.hasTitle && (
+          <SwitchRow
+            boxed
+            label="Use the live title"
+            hint="Send the title from the top bar to this channel."
+            checked={syncTitle}
+            onChange={setSyncTitle}
+          />
+        )}
+        {/* Enter submits. */}
+        <button type="submit" hidden />
+      </form>
+    </Modal>
+  );
+}
+
+const isAccountPlatform = (p: PlatformId): p is AccountPlatform & PlatformId =>
+  (ACCOUNT_PLATFORMS as readonly string[]).includes(p);
+
+function Field({
+  label,
+  hint,
+  error,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  error?: string | undefined;
+  children: (id: string) => ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-xs font-medium text-ink-2">
+        {label}
+      </label>
+      <div className={cn(error && '[&_input]:border-live/70')}>{children(id)}</div>
+      {error ? (
+        <div className="text-xs text-live">{error}</div>
+      ) : (
+        hint && <div className="text-xs text-ink-3">{hint}</div>
+      )}
+    </div>
+  );
+}

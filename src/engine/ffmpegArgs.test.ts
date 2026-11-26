@@ -53,7 +53,7 @@ describe('stream encoder arguments', () => {
     const out = a.at(-1) ?? '';
     expect(out.split('|')).toHaveLength(3);
     expect(out).toContain(
-      '[f=flv:onfail=ignore:flvflags=no_duration_filesize:flush_packets=1:tcp_nodelay=1:rw_timeout=5000000:send_buffer_size=',
+      '[f=flv:onfail=ignore:use_fifo=1:fifo_options=queue_size=300:flvflags=no_duration_filesize:flush_packets=1:tcp_nodelay=1:rw_timeout=5000000:send_buffer_size=',
     );
   });
 
@@ -315,7 +315,7 @@ describe('direct links', () => {
     const tee = args.at(-1) ?? '';
     expect(tee.split('|')[0]).toMatch(/^\[f=flv:/);
     expect(tee.split('|')[1]).toBe(
-      '[f=mpegts:onfail=ignore:flush_packets=1:max_delay=100000:pes_payload_size=0:bsfs/v=h264_mp4toannexb]udp://10.0.0.2:9000?pkt_size=1316',
+      '[f=mpegts:onfail=ignore:use_fifo=1:fifo_options=queue_size=300:flush_packets=1:max_delay=100000:pes_payload_size=0:bsfs/v=h264_mp4toannexb]udp://10.0.0.2:9000?pkt_size=1316',
     );
   });
 
@@ -323,5 +323,19 @@ describe('direct links', () => {
     expect(redactKeys('srt://h:9000?passphrase=secretsecret&mode=caller')).toBe(
       'srt://h:9000?passphrase=•••&mode=caller',
     );
+  });
+});
+
+describe('destinationFailure', () => {
+  it('names the error, not ffmpeg’s output header', () => {
+    const reason = destinationFailure(
+      '[tee @ 0x1] Slave muxer #0 failed: Broken pipe, continuing with 1/2 slaves.',
+      [
+        "Output #0, tee, to '[f=flv]rtmp://a.rtmp.youtube.com/live2/abcd-efgh-ijkl-mnop':",
+        '[rtmp @ 0x2] RTMP send error 32 (Broken pipe)',
+        'frame=  100 fps= 30 q=-0.0 size=N/A time=00:00:03.33 bitrate=N/A speed=   1x',
+      ],
+    );
+    expect(reason).toBe('RTMP send error 32 (Broken pipe) — Broken pipe');
   });
 });
