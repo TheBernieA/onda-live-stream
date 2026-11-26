@@ -74,6 +74,25 @@ export function TextGraphic({ item }: { item: TextLike }) {
             className="text-[64cqh] font-bold text-white [text-shadow:0_2px_14px_rgb(0_0_0_/_0.7)]"
           />
         );
+      case 'brb':
+        return (
+          <div className="flex size-full items-center justify-center">
+            <div className="flex h-full w-full items-center gap-[9cqh] rounded-[8cqh] bg-[#0b0c10]/80 px-[12cqh] shadow-[0_2cqh_10cqh_rgb(0_0_0/0.45)] ring-1 ring-white/10">
+              <span className="flex h-[30cqh] shrink-0 items-center gap-[4cqh]" aria-hidden>
+                <span className="h-full w-[7cqh] rounded-[2cqh] bg-(--tx-accent)" />
+                <span className="h-full w-[7cqh] rounded-[2cqh] bg-(--tx-accent)" />
+              </span>
+              <div className="flex min-w-0 flex-col">
+                <span className="truncate text-[25cqh] leading-tight font-extrabold tracking-tight text-white">
+                  {item.title}
+                </span>
+                <span className="mt-[2cqh] truncate text-[11cqh] font-medium text-white/70">
+                  {item.subtitle}
+                </span>
+              </div>
+            </div>
+          </div>
+        );
       case 'title':
         return (
           <div className="flex size-full flex-col items-center justify-center text-center [text-shadow:0_4px_24px_rgb(0_0_0_/_0.6)]">

@@ -9,6 +9,7 @@ export const TEXT_TEMPLATES = [
   'ticker',
   'marquee',
   'title',
+  'brb',
 ] as const;
 export type TextTemplateId = (typeof TEXT_TEMPLATES)[number];
 
@@ -119,6 +120,16 @@ export const TEMPLATES: Record<TextTemplateId, TextTemplate> = {
     subtitle: true,
     defaults: { title: 'Starting soon', subtitle: 'Grab a drink, we’re about to begin' },
     motion: 'pop',
+  },
+  brb: {
+    name: 'Be right back',
+    blurb: 'A calm card for a short break: a pause mark, a title and a line.',
+    aspect: 0.3,
+    placement: at('center', 0.5),
+    marquee: false,
+    subtitle: true,
+    defaults: { title: 'Be right back', subtitle: 'Stay with us, we’ll be back in a moment' },
+    motion: 'fade',
   },
 };
 
