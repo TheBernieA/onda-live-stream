@@ -81,6 +81,13 @@ interface StudioState extends Studio {
   updateItem: (sceneId: string, id: string, patch: Partial<SceneItem>) => void;
   removeItem: (sceneId: string, id: string) => void;
   raiseItem: (sceneId: string, id: string) => void;
+  lowerItem: (sceneId: string, id: string) => void;
+  /** Move an item to `index` in its scene's back-to-front order. */
+  moveItem: (sceneId: string, id: string, index: number) => void;
+  /** Put one item, as it is in Edit, on Live now (when Live shows its scene). */
+  putOnLive: (sceneId: string, id: string) => void;
+  /** Copy an item just in front of it; the copy's id. */
+  duplicateItem: (sceneId: string, id: string) => string;
   /** A file left the media library. */
   removeMedia: (mediaId: string) => void;
   /** Set the background of these scenes. */
@@ -194,6 +201,19 @@ export const useStudioStore = create<StudioState>()(
         })),
       removeItem: (sceneId, id) => set((s) => ({ items: items.removeItem(s.items, sceneId, id) })),
       raiseItem: (sceneId, id) => set((s) => ({ items: items.raiseItem(s.items, sceneId, id) })),
+      lowerItem: (sceneId, id) => set((s) => ({ items: items.lowerItem(s.items, sceneId, id) })),
+      moveItem: (sceneId, id, index) =>
+        set((s) => ({ items: items.moveItem(s.items, sceneId, id, index) })),
+      putOnLive: (sceneId, id) =>
+        set((s) => {
+          const item = s.items[sceneId]?.find((it) => it.id === id);
+          return item ? { live: liveView.putOnLive(s.live, sceneId, item) } : s;
+        }),
+      duplicateItem: (sceneId, id) => {
+        const copy = newId();
+        set((s) => ({ items: items.duplicateItem(s.items, sceneId, id, copy) }));
+        return copy;
+      },
       removeMedia: (mediaId) =>
         set((s) => ({
           items: items.removeMedia(s.items, mediaId),

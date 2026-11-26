@@ -164,7 +164,13 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   The compositor draws these into the stream later (status: preview).
 - **Sources** (`sources/`): `catalog.ts` lists every kind of source (capture, media, Onda's own)
   with what each does; Sources › + (or a quick button) opens `AddSourceDialog`. All are "soon"
-  until the compositor; add a source kind here and it appears in the picker.
+  until the compositor; add a source kind here and it appears in the picker. `SourcesDock` lists
+  the Edit scene front first (OBS/Prism style): kind icon, name (the item's own `label`, else
+  `itemLabel`) and a detail line (`itemDetail`), a red tally when viewers see it
+  (`liveView.isOnAir`), lock (`locked`: no move/resize on the picture) and an eye showing state;
+  drag to reorder (`moveItem`), double-click to edit, ⋯ / right-click for rename, duplicate,
+  Put/Update on Live (`livePut`, `putOnLive`: one item without sending the scene), front/back.
+  Lock and name changes follow Live at once (`followFact`), so they never count as unsent.
 - **Scenes and studio mode** (`scenes/sceneModel.ts`): Onda always opens in studio mode (the
   switch and the Edit scene aren't saved; Edit starts on what's live). `activeSceneId` is Live (what the stream
   shows); in studio mode selecting a scene sets `previewSceneId` (Edit) and `takeLive` sends it

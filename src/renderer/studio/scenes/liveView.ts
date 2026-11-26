@@ -60,8 +60,29 @@ export function addToLive(
 }
 
 /**
- * A change Live must follow at once: what the camera or file turned out to be (its shape),
- * not an edit. Edits (place, size, text…) wait for the next send.
+ * One item as it is in Edit, put on Live now (Sources › Put on Live): replaced where it is, or
+ * added in front when Live doesn't have it yet. Only when Live shows that scene.
+ */
+export function putOnLive(
+  live: LiveView | null,
+  sceneId: string,
+  item: SceneItem,
+): LiveView | null {
+  if (live?.sceneId !== sceneId) return live;
+  const has = live.items.some((it) => it.id === item.id);
+  return {
+    ...live,
+    items: has ? live.items.map((it) => (it.id === item.id ? item : it)) : [...live.items, item],
+  };
+}
+
+/** Changes that aren't to the picture: Live takes them at once, so they never count as unsent. */
+const FACTS = new Set(['aspect', 'locked', 'label']);
+
+/**
+ * A change Live must follow at once: what the camera or file turned out to be (its shape), or
+ * how it's kept in lists (lock, name), not an edit. Edits (place, size, text…) wait for the
+ * next send.
  */
 export function followFact(
   live: LiveView | null,
@@ -70,7 +91,8 @@ export function followFact(
   patch: Partial<SceneItem>,
 ): LiveView | null {
   const keys = Object.keys(patch);
-  if (!live || live.sceneId !== sceneId || keys.length !== 1 || keys[0] !== 'aspect') return live;
+  if (!live || live.sceneId !== sceneId || keys.length === 0 || !keys.every((k) => FACTS.has(k)))
+    return live;
   return {
     ...live,
     items: live.items.map((it) => (it.id === id ? ({ ...it, ...patch } as SceneItem) : it)),
@@ -110,3 +132,34 @@ export const editIsAhead = (s: AheadInputs): boolean => {
   lastAhead = { inputs, result };
   return result;
 };
+
+interface LiveState {
+  studioMode: boolean;
+  activeSceneId: string;
+  live: LiveView | null;
+  items: SceneItems;
+}
+
+/** The item as Live shows it (studio mode: Live's copy; else the scene itself), if it does. */
+function onLive(s: LiveState, sceneId: string, id: string): SceneItem | undefined {
+  if (s.studioMode)
+    return s.live?.sceneId === sceneId ? s.live.items.find((it) => it.id === id) : undefined;
+  return s.activeSceneId === sceneId ? s.items[sceneId]?.find((it) => it.id === id) : undefined;
+}
+
+/** Whether viewers see this item now (the red tally in lists). */
+export const isOnAir = (s: LiveState, sceneId: string, id: string): boolean =>
+  onLive(s, sceneId, id)?.visible === true;
+
+/**
+ * What "put on Live" would do for one item: add it (Live shows its scene without it), update it
+ * (Live's copy differs from Edit), or nothing to do (null).
+ */
+export function livePut(s: LiveState, sceneId: string, id: string): 'add' | 'update' | null {
+  if (!s.studioMode || s.live?.sceneId !== sceneId) return null;
+  const edit = s.items[sceneId]?.find((it) => it.id === id);
+  if (!edit) return null;
+  const shown = onLive(s, sceneId, id);
+  if (!shown) return 'add';
+  return JSON.stringify(shown) === JSON.stringify(edit) ? null : 'update';
+}

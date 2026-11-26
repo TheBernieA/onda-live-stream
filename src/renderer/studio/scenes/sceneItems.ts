@@ -22,6 +22,10 @@ const base = {
   id: z.string().min(1).max(64),
   placement: PlacementSchema,
   visible: z.boolean(),
+  /** Can't be moved or resized on the picture (so a click never knocks it out of place). */
+  locked: z.boolean().optional(),
+  /** The creator's own name for it in lists ('' or absent: named after what it shows). */
+  label: z.string().max(80).optional(),
 };
 
 export const MediaSceneItemSchema = z.object({
@@ -127,6 +131,50 @@ export function raiseItem(all: SceneItems, sceneId: string, id: string): SceneIt
   const list = all[sceneId];
   const item = list?.find((it) => it.id === id);
   return list && item ? { ...all, [sceneId]: [...list.filter((it) => it.id !== id), item] } : all;
+}
+
+/** Send an item to the back of its scene. */
+export function lowerItem(all: SceneItems, sceneId: string, id: string): SceneItems {
+  const list = all[sceneId];
+  const item = list?.find((it) => it.id === id);
+  return list && item ? { ...all, [sceneId]: [item, ...list.filter((it) => it.id !== id)] } : all;
+}
+
+/**
+ * Move an item to `index` in its scene's back-to-front order (the index it ends up at, clamped).
+ */
+export function moveItem(all: SceneItems, sceneId: string, id: string, index: number): SceneItems {
+  const list = all[sceneId];
+  const item = list?.find((it) => it.id === id);
+  if (!list || !item) return all;
+  const rest = list.filter((it) => it.id !== id);
+  const at = Math.max(0, Math.min(rest.length, Math.round(index)));
+  if (list.indexOf(item) === at) return all;
+  return { ...all, [sceneId]: [...rest.slice(0, at), item, ...rest.slice(at)] };
+}
+
+/**
+ * A copy of an item just in front of it, nudged down and right when it's placed freely (a pinned
+ * one stays on its spot), so both can be seen.
+ */
+export function duplicateItem(
+  all: SceneItems,
+  sceneId: string,
+  id: string,
+  newId: string,
+): SceneItems {
+  const list = all[sceneId];
+  const i = list?.findIndex((it) => it.id === id) ?? -1;
+  const item = list?.[i];
+  if (!list || !item) return all;
+  const p = item.placement;
+  const nudge = (v: number): number => Math.min(1, Math.round((v + 0.03) * 1000) / 1000);
+  const copy = {
+    ...item,
+    id: newId,
+    placement: p.anchor === null ? { ...p, x: nudge(p.x), y: nudge(p.y) } : p,
+  };
+  return { ...all, [sceneId]: [...list.slice(0, i + 1), copy, ...list.slice(i + 1)] };
 }
 
 /** A file left the library: it leaves every scene too. */

@@ -1,8 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from 'react';
 import {
   ArrowUpToLine,
   Check,
   FlipHorizontal2,
+  Lock,
+  LockOpen,
   Minus,
   Pencil,
   Plus,
@@ -172,20 +182,26 @@ function StageItem({
       select({ sceneId, itemId: item.id, stage: stageKey });
     },
   );
+  // Locked: a click selects it (for its toolbar), but it never moves or resizes.
+  const locked = item.locked === true;
+  const grabLocked = (e: ReactPointerEvent<HTMLElement>): void => {
+    e.stopPropagation();
+    select({ sceneId, itemId: item.id, stage: stageKey });
+  };
   const placement = live ?? item.placement;
   const box = logoBox(placement, aspect);
 
   return (
     <div
       ref={boxRef}
-      className={cn('absolute', editable && 'cursor-move touch-none')}
+      className={cn('absolute', editable && (locked ? 'cursor-default' : 'cursor-move touch-none'))}
       style={{
         left: `${box.x * 100}%`,
         top: `${box.y * 100}%`,
         width: `${box.w * 100}%`,
         height: `${box.h * 100}%`,
       }}
-      onPointerDown={editable ? onMove : undefined}
+      onPointerDown={!editable ? undefined : locked ? grabLocked : onMove}
     >
       {item.type === 'text' ? (
         <div
@@ -205,7 +221,7 @@ function StageItem({
           )}
         />
       )}
-      {editable && selected && (
+      {editable && selected && !locked && (
         <>
           <span
             onPointerDown={onResize}
@@ -353,45 +369,53 @@ function ItemToolbar({
       onPointerDown={(e) => e.stopPropagation()}
       className={`${TOP_LAYER} flex cursor-default items-center gap-0.5 overflow-visible rounded-lg border border-line-strong bg-overlay p-0.5 text-ink shadow-(--shadow-float)`}
     >
-      <div
-        className="grid grid-cols-3 gap-px rounded-md p-0.5"
-        role="radiogroup"
-        aria-label="Position"
-      >
-        {ANCHORS.map((a) => (
-          <button
-            key={a}
-            type="button"
-            role="radio"
-            aria-checked={p.anchor === a}
-            aria-label={a.replace('-', ' ')}
-            data-tip={a.replace('-', ' ')}
-            onClick={() => place({ anchor: a })}
-            className="grid size-3 place-items-center rounded-[3px] hover:bg-white/10"
+      {/* Locked: nothing here moves or resizes it. */}
+      {!item.locked && (
+        <>
+          <div
+            className="grid grid-cols-3 gap-px rounded-md p-0.5"
+            role="radiogroup"
+            aria-label="Position"
           >
-            <span
-              className={cn('size-1 rounded-[1px]', p.anchor === a ? 'bg-accent' : 'bg-white/30')}
-            />
-          </button>
-        ))}
-      </div>
-      <Divider className="mx-0.5" />
-      <IconButton
-        size="sm"
-        icon={Minus}
-        label="Smaller"
-        onClick={() => place({ size: Math.max(0.05, Math.round((p.size - 0.05) * 100) / 100) })}
-      />
-      <span className="w-9 text-center font-mono text-[10.5px] text-ink-2 tabular-nums">
-        {percent(p.size)}
-      </span>
-      <IconButton
-        size="sm"
-        icon={Plus}
-        label="Bigger"
-        onClick={() => place({ size: Math.min(1, Math.round((p.size + 0.05) * 100) / 100) })}
-      />
-      <Divider className="mx-0.5" />
+            {ANCHORS.map((a) => (
+              <button
+                key={a}
+                type="button"
+                role="radio"
+                aria-checked={p.anchor === a}
+                aria-label={a.replace('-', ' ')}
+                data-tip={a.replace('-', ' ')}
+                onClick={() => place({ anchor: a })}
+                className="grid size-3 place-items-center rounded-[3px] hover:bg-white/10"
+              >
+                <span
+                  className={cn(
+                    'size-1 rounded-[1px]',
+                    p.anchor === a ? 'bg-accent' : 'bg-white/30',
+                  )}
+                />
+              </button>
+            ))}
+          </div>
+          <Divider className="mx-0.5" />
+          <IconButton
+            size="sm"
+            icon={Minus}
+            label="Smaller"
+            onClick={() => place({ size: Math.max(0.05, Math.round((p.size - 0.05) * 100) / 100) })}
+          />
+          <span className="w-9 text-center font-mono text-[10.5px] text-ink-2 tabular-nums">
+            {percent(p.size)}
+          </span>
+          <IconButton
+            size="sm"
+            icon={Plus}
+            label="Bigger"
+            onClick={() => place({ size: Math.min(1, Math.round((p.size + 0.05) * 100) / 100) })}
+          />
+          <Divider className="mx-0.5" />
+        </>
+      )}
       {item.type === 'media' && item.kind === 'video' && (
         <>
           <IconButton
@@ -427,6 +451,13 @@ function ItemToolbar({
       )}
       <IconButton size="sm" icon={Check} label="Done (Esc)" onClick={() => select(null)} />
       <Divider className="mx-0.5" />
+      <IconButton
+        size="sm"
+        icon={item.locked ? Lock : LockOpen}
+        label={item.locked ? 'Unlock' : 'Lock in place'}
+        active={item.locked}
+        onClick={() => update(sceneId, item.id, { locked: !item.locked })}
+      />
       <IconButton
         size="sm"
         icon={ArrowUpToLine}

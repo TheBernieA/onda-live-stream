@@ -159,9 +159,9 @@ export function GuideSection() {
       <PageHeader title="Set up an EQ for your voice" />
       <section className="mb-10 rounded-2xl surface p-5">
         <p className="text-[12.5px] leading-relaxed text-ink-2">
-          Never used an EQ? Open a mic’s channel window (the sliders button on its mixer row) and
-          go through these in order. Every voice, mic and room is different: the numbers are
-          starting points, and your ears decide.
+          Never used an EQ? Open a mic’s channel window (the sliders button on its mixer row) and go
+          through these in order. Every voice, mic and room is different: the numbers are starting
+          points, and your ears decide.
         </p>
         <ol className="mt-4 flex flex-col gap-2.5">
           {EQ_STEPS.map((step, i) => (
