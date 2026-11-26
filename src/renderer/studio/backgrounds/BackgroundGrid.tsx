@@ -3,7 +3,8 @@ import { Ban, Check, ImagePlus } from 'lucide-react';
 import type { MediaItem } from '../contract';
 import { cn } from '../lib/cn';
 import { useMediaItems, useMediaStore } from '../state/media';
-import { BACKGROUND_PRESETS } from './presets';
+import { BACKGROUND_PRESETS, PRESET_GROUPS } from './presets';
+import { SectionLabel } from '../components/SectionLabel';
 import { sameBackground, type SceneBackground } from './sceneBackground';
 import { MediaThumb } from '../components/MediaThumb';
 
@@ -36,37 +37,52 @@ export function BackgroundGrid({
   );
 
   return (
-    <ul className="grid grid-cols-3 gap-1.5">
-      {tile(
-        { kind: 'none' },
-        noneLabel,
-        <span className="grid size-full place-items-center bg-[radial-gradient(80%_60%_at_20%_10%,color-mix(in_oklab,var(--accent)_22%,transparent),transparent_60%)]">
-          <Ban size={14} className="text-ink-3" />
-        </span>,
-        'none',
-      )}
-      {BACKGROUND_PRESETS.map((p) =>
-        tile(
-          { kind: 'preset', id: p.id },
-          p.name,
-          <img src={p.url} alt="" className="size-full object-cover" draggable={false} />,
-          p.id,
-        ),
-      )}
-      {media
-        .filter(isPicture)
-        .map((m) => tile({ kind: 'media', mediaId: m.id }, m.name, <MediaThumb m={m} />, m.id))}
-      <li>
-        <button
-          type="button"
-          onClick={() => void addOwn()}
-          className="flex aspect-video w-full flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-line-strong text-[10.5px] text-ink-3 transition hover:border-accent/60 hover:text-ink"
-        >
-          <ImagePlus size={14} />
-          Your own
-        </button>
-      </li>
-    </ul>
+    <div className="flex flex-col gap-3">
+      <ul className="grid grid-cols-3 gap-1.5">
+        {tile(
+          { kind: 'none' },
+          noneLabel,
+          <span className="grid size-full place-items-center bg-[radial-gradient(80%_60%_at_20%_10%,color-mix(in_oklab,var(--accent)_22%,transparent),transparent_60%)]">
+            <Ban size={14} className="text-ink-3" />
+          </span>,
+          'none',
+        )}
+        {media
+          .filter(isPicture)
+          .map((m) => tile({ kind: 'media', mediaId: m.id }, m.name, <MediaThumb m={m} />, m.id))}
+        <li>
+          <button
+            type="button"
+            onClick={() => void addOwn()}
+            className="flex aspect-video w-full flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-line-strong text-[10.5px] text-ink-3 transition hover:border-accent/60 hover:text-ink"
+          >
+            <ImagePlus size={14} />
+            Your own
+          </button>
+        </li>
+      </ul>
+      {PRESET_GROUPS.map((g) => (
+        <section key={g.id} className="flex flex-col gap-1.5">
+          <SectionLabel as="h4">{g.name}</SectionLabel>
+          <ul className="grid grid-cols-3 gap-1.5">
+            {BACKGROUND_PRESETS.filter((p) => p.group === g.id).map((p) =>
+              tile(
+                { kind: 'preset', id: p.id },
+                p.name,
+                <img
+                  src={p.url}
+                  alt=""
+                  decoding="async"
+                  className="size-full object-cover"
+                  draggable={false}
+                />,
+                p.id,
+              ),
+            )}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
