@@ -495,7 +495,6 @@ function RowMenu({
       <MenuItem
         icon={Trash}
         label="Remove"
-        hint="Delete"
         tone="danger"
         onSelect={run(() => void removeSceneItem(sceneId, it.id))}
       />
