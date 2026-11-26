@@ -1,8 +1,22 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { TextSceneItem } from '../scenes/sceneItems';
-import { marqueeSeconds } from './templates';
+import { fontFamily } from './fonts';
+import { customMetrics, marqueeSeconds, textLines, WEIGHT_VALUE } from './templates';
 
-type TextLike = Pick<TextSceneItem, 'template' | 'title' | 'subtitle' | 'accent' | 'speed'>;
+/** What a text graphic is drawn from (an item, or a draft not yet placed). */
+export type TextLike = Pick<
+  TextSceneItem,
+  | 'template'
+  | 'title'
+  | 'subtitle'
+  | 'accent'
+  | 'speed'
+  | 'font'
+  | 'color'
+  | 'align'
+  | 'weight'
+  | 'look'
+>;
 
 /**
  * A text graphic, drawn to fill its box (sizes are in container-height units, so it scales with
@@ -10,9 +24,14 @@ type TextLike = Pick<TextSceneItem, 'template' | 'title' | 'subtitle' | 'accent'
  */
 export function TextGraphic({ item }: { item: TextLike }) {
   const accent = item.accent || 'var(--accent)';
-  const style = { '--tx-accent': accent } as CSSProperties;
+  const style = {
+    '--tx-accent': accent,
+    fontFamily: fontFamily(item.font),
+  } as CSSProperties;
   const body = (() => {
     switch (item.template) {
+      case 'custom':
+        return <CustomText item={item} />;
       case 'news-lower':
         return (
           <div className="flex size-full flex-col">
@@ -72,6 +91,58 @@ export function TextGraphic({ item }: { item: TextLike }) {
   return (
     <div className="size-full overflow-hidden [container-type:size]" style={style}>
       {body}
+    </div>
+  );
+}
+
+const ALIGN = { left: 'flex-start', center: 'center', right: 'flex-end' } as const;
+
+/**
+ * Custom text: the creator's lines, sized to fill the box (which follows the words:
+ * templates.textAspect), in their colour, weight, alignment and look.
+ */
+function CustomText({ item }: { item: TextLike }) {
+  const lines = textLines(item.title);
+  const m = customMetrics(lines.length);
+  const color = item.color || '#ffffff';
+  const accent = item.accent || 'var(--accent)';
+  const look = item.look;
+  const words: CSSProperties = {
+    color,
+    fontWeight: WEIGHT_VALUE[item.weight],
+    textAlign: item.align,
+    lineHeight: 1.2,
+    ...(look === 'shadow' ? { textShadow: '0 0.06em 0.35em rgb(0 0 0 / 0.65)' } : {}),
+    ...(look === 'outline'
+      ? { WebkitTextStroke: '0.07em rgb(0 0 0 / 0.85)', paintOrder: 'stroke fill' }
+      : {}),
+  };
+  const boxed = look === 'box' || look === 'pill';
+  return (
+    <div
+      className="flex size-full items-center"
+      style={{ justifyContent: ALIGN[item.align], fontSize: `${m.fontPct}cqh` }}
+    >
+      <div
+        className="flex max-w-full flex-col"
+        style={{
+          padding: `${m.padY} ${m.padX}`,
+          alignItems: ALIGN[item.align],
+          ...(boxed
+            ? {
+                background: accent,
+                borderRadius: look === 'pill' ? (lines.length > 1 ? '0.7em' : '999px') : '0.18em',
+                boxShadow: '0 0.15em 0.6em rgb(0 0 0 / 0.35)',
+              }
+            : {}),
+        }}
+      >
+        {lines.map((line, i) => (
+          <span key={i} className="max-w-full truncate" style={words}>
+            {line || '\u00a0'}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

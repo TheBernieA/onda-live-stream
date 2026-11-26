@@ -1,4 +1,4 @@
-import { useCallback, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   ArrowUpToLine,
   Check,
@@ -36,6 +36,7 @@ import {
 import { removeSceneItem } from '../state/deletions';
 import { useStudioStore } from '../state/studio';
 import { useUiStore, type StageKey } from '../state/ui';
+import { EXIT_MS, motionAnimation } from '../text/motion';
 import { TextGraphic } from '../text/TextGraphic';
 import { AnchorBadge, usePlacementDrag } from './usePlacementDrag';
 import { percent } from '../lib/format';
@@ -64,23 +65,69 @@ export function StageItems({
   const items = useStudioStore(
     (s) => stageContent(s, sceneId, stageKey === 'live').items ?? NO_ITEMS,
   );
+  const shown = useMemo(() => items.filter((it) => it.visible), [items]);
+  const leaving = useLeaving(shown);
   return (
     <>
-      {items.map((it) =>
-        it.visible ? (
-          <StageItem
-            key={it.id}
-            item={it}
-            sceneId={sceneId}
-            stage={stage}
-            stageKey={stageKey}
-            editable={editable}
-            audible={audible}
-          />
-        ) : null,
-      )}
+      {shown.map((it) => (
+        <StageItem
+          key={it.id}
+          item={it}
+          sceneId={sceneId}
+          stage={stage}
+          stageKey={stageKey}
+          editable={editable}
+          audible={audible}
+        />
+      ))}
+      {leaving.map((it) => (
+        <StageItem
+          key={`leaving:${it.id}`}
+          item={it}
+          sceneId={sceneId}
+          stage={stage}
+          stageKey={stageKey}
+          editable={false}
+          audible={false}
+          leaving
+        />
+      ))}
     </>
   );
+}
+
+/**
+ * Text that was just hidden or removed, kept on the picture while it plays its way out
+ * (text/motion.ts). Anything else, or text set to cut, goes at once.
+ */
+function useLeaving(shown: SceneItem[]): SceneItem[] {
+  const before = useRef(shown);
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const [leaving, setLeaving] = useState<SceneItem[]>([]);
+  useEffect(() => {
+    const now = new Set(shown.map((it) => it.id));
+    const gone = before.current.filter(
+      (it) => !now.has(it.id) && it.type === 'text' && it.motion !== 'none',
+    );
+    before.current = shown;
+    // Back before it finished leaving: it enters again instead.
+    const update = (list: SceneItem[]): SceneItem[] => {
+      const kept = list.filter((it) => !now.has(it.id) && !gone.some((g) => g.id === it.id));
+      return gone.length || kept.length !== list.length ? [...kept, ...gone] : list;
+    };
+    setLeaving(update);
+    if (!gone.length) return;
+    const t = setTimeout(() => {
+      timers.current.delete(t);
+      setLeaving((list) => list.filter((it) => !gone.includes(it)));
+    }, EXIT_MS + 40);
+    timers.current.add(t);
+  }, [shown]);
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach(clearTimeout);
+  }, []);
+  return leaving;
 }
 
 function StageItem({
@@ -90,6 +137,7 @@ function StageItem({
   stageKey,
   editable,
   audible,
+  leaving = false,
 }: {
   item: SceneItem;
   sceneId: string;
@@ -97,6 +145,8 @@ function StageItem({
   stageKey: StageKey;
   editable: boolean;
   audible: boolean;
+  /** Playing its way out (useLeaving). */
+  leaving?: boolean;
 }) {
   const update = useStudioStore((s) => s.updateItem);
   const selected = useUiStore(
@@ -137,7 +187,16 @@ function StageItem({
       }}
       onPointerDown={editable ? onMove : undefined}
     >
-      <ItemView item={item} sceneId={sceneId} audible={audible} stageKey={stageKey} />
+      {item.type === 'text' ? (
+        <div
+          className={cn('size-full', leaving && 'pointer-events-none')}
+          style={{ animation: motionAnimation(item.motion, leaving ? 'out' : 'in') }}
+        >
+          <TextGraphic item={item} />
+        </div>
+      ) : (
+        <ItemView item={item} sceneId={sceneId} audible={audible} stageKey={stageKey} />
+      )}
       {editable && (
         <span
           className={cn(

@@ -165,7 +165,7 @@ export const FEATURES = {
   text: {
     title: 'Text and lower thirds',
     description:
-      'Text (rail): news lower thirds, name and role, a news ticker and scrolling text with adjustable speed, and title cards. Edit the words and colour as you go; move and resize them on the picture.',
+      'Text (rail): your own custom text (any font, colour, weight, alignment and look: shadow, outline, box or pill), plus news lower thirds, name and role, a news ticker and scrolling text with adjustable speed, and title cards. Each comes on and goes off with a motion (fade, rise, slide, wipe, pop). Use fonts installed on your computer, and save a look as a style to reuse. Edit as you go; move and resize on the picture.',
     icon: Type,
     status: 'available',
   },

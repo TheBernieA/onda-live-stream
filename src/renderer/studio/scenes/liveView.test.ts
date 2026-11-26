@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TextSceneItem } from './sceneItems';
+import { TEXT_STYLE_DEFAULTS, type TextSceneItem } from './sceneItems';
 import {
   addToLive,
   captureLive,
@@ -17,6 +17,7 @@ const text = (id: string, title = 'Hi'): TextSceneItem => ({
   subtitle: '',
   accent: '',
   speed: 1,
+  ...TEXT_STYLE_DEFAULTS,
   visible: true,
   placement: { anchor: 'center', x: 0, y: 0, size: 0.5, margin: 0 },
 });

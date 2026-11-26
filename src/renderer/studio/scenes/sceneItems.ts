@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { CameraEffectSchema, DEFAULT_EFFECT } from '../effects/effect';
 import { CAMERA_QUALITIES } from '../lib/cameraPool';
 import { ANCHORS } from '../overlay/logoPlacement';
-import { TEXT_TEMPLATES } from '../text/templates';
+import { TEXT_MOTIONS } from '../text/motion';
+import { TEXT_ALIGNS, TEXT_LOOKS, TEXT_TEMPLATES, TEXT_WEIGHTS } from '../text/templates';
 
 /**
  * What a scene shows: cameras, media (pictures and videos from the library) and text, each in a box on
@@ -45,7 +46,26 @@ export const TextSceneItemSchema = z.object({
   accent: z.string().max(20),
   /** Scrolling speed for marquees (1 = normal). */
   speed: z.number().min(0.25).max(4),
+  /** '' (the template's), a preset, or `local:<family>` (text/fonts.ts). */
+  font: z.string().max(120).default(''),
+  /** How it comes on and goes off (text/motion.ts). */
+  motion: z.enum(TEXT_MOTIONS).default('none'),
+  /** Custom text: the words' colour ('' white), alignment, weight and look. */
+  color: z.string().max(20).default(''),
+  align: z.enum(TEXT_ALIGNS).default('center'),
+  weight: z.enum(TEXT_WEIGHTS).default('bold'),
+  look: z.enum(TEXT_LOOKS).default('shadow'),
 });
+
+/** A text item's style fields as an older save (without them) loads. */
+export const TEXT_STYLE_DEFAULTS = {
+  font: '',
+  motion: 'none',
+  color: '',
+  align: 'center',
+  weight: 'bold',
+  look: 'shadow',
+} as const;
 
 export const CameraSceneItemSchema = z.object({
   ...base,

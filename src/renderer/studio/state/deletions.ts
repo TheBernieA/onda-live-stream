@@ -10,6 +10,7 @@ import { useStudioStore } from './studio';
 import { useUiStore } from './ui';
 import { useDeskStore } from './desk';
 import { usePresetsStore } from './presets';
+import { useTextStylesStore } from './textStyles';
 import type { AccountPlatform } from '../contract';
 
 /**
@@ -144,6 +145,20 @@ export function deletePreset(id: string): Promise<void> {
       action: 'Delete preset',
     },
     () => s.setPresets(usePresetsStore.getState().presets.filter((p) => p.id !== id)),
+  );
+}
+
+/** Delete a saved text style (text already on the picture keeps its look). */
+export function deleteTextStyle(id: string): Promise<void> {
+  const style = useTextStylesStore.getState().styles.find((x) => x.id === id);
+  if (!style) return Promise.resolve();
+  return confirmThen(
+    {
+      title: `Delete the style “${style.name}”?`,
+      body: 'Text that uses it keeps its look; only the saved style goes.',
+      action: 'Delete style',
+    },
+    () => useTextStylesStore.getState().remove(id),
   );
 }
 

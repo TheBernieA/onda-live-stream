@@ -10,6 +10,7 @@ import {
   updateItem,
   type MediaSceneItem,
   type TextSceneItem,
+  TEXT_STYLE_DEFAULTS,
 } from './sceneItems';
 
 const place = { anchor: 'top-right' as const, x: 0, y: 0, size: 0.3, margin: 0.025 };
@@ -33,6 +34,7 @@ const txt: TextSceneItem = {
   subtitle: 'LIVE',
   accent: '',
   speed: 1,
+  ...TEXT_STYLE_DEFAULTS,
   placement: place,
   visible: true,
 };
@@ -79,5 +81,23 @@ describe('where new media goes', () => {
 
   it('ignores hidden media and text', () => {
     expect(freeCorner([{ ...pic, visible: false }, txt])).toBe('top-right');
+  });
+
+  describe('text items from an older save', () => {
+    it('load with the new style fields at their defaults', () => {
+      const old = {
+        id: 't1',
+        type: 'text',
+        template: 'title',
+        title: 'Starting soon',
+        subtitle: '',
+        accent: '',
+        speed: 1,
+        visible: true,
+        placement: place,
+      };
+      const parsed = SceneItemSchema.parse(old);
+      expect(parsed).toMatchObject(TEXT_STYLE_DEFAULTS);
+    });
   });
 });

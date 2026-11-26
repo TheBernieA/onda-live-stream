@@ -85,6 +85,45 @@
     transform: translateX(-50%);
   }
 }
+/* Text coming on and going off (text/motion.ts): played forwards to enter, reversed to leave. */
+@keyframes tx-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes tx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(40%);
+  }
+}
+@keyframes tx-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-14%);
+  }
+}
+@keyframes tx-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes tx-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
 @keyframes live {
   50% {
     opacity: 0.45;

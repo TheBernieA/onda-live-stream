@@ -1,5 +1,5 @@
 import { Eye, EyeOff, Image, Type, Video, VideoOff, Webcam, type LucideIcon } from 'lucide-react';
-import { TEMPLATES } from '../text/templates';
+import { TEMPLATES, textAspect } from '../text/templates';
 import type { SceneItem } from './sceneItems';
 
 /**
@@ -13,7 +13,7 @@ export function itemLabel(it: SceneItem): string {
     case 'camera':
       return it.name;
     case 'text':
-      return it.title || TEMPLATES[it.template].name;
+      return it.title.split('\n')[0]?.trim() || TEMPLATES[it.template].name;
   }
 }
 
@@ -30,7 +30,7 @@ export function itemIcon(it: SceneItem): LucideIcon {
 
 /** Height / width of the item's box. */
 export function itemAspect(it: SceneItem): number {
-  return it.type === 'text' ? TEMPLATES[it.template].aspect : it.aspect;
+  return it.type === 'text' ? textAspect(it) : it.aspect;
 }
 
 /**

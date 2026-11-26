@@ -155,6 +155,12 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   toolbar. Live (or the single picture) plays video sound; Edit is muted. Background audio is
   `shell/BackgroundAudio.tsx` on the monitoring device. Text templates: `text/templates.ts`
   and `text/TextGraphic.tsx` (sizes in container units, marquee speed from `marqueeSeconds`).
+  Custom text (`template: 'custom'`) sizes its box to its words (`textAspect`); every text item has
+  a font (`text/fonts.ts`: '' / a preset stack / `local:<family>`, listed with `queryLocalFonts`,
+  allowed by `security/permissions.ts` as 'local-fonts'), a motion (`text/motion.ts`, keyframes
+  `tx-*` in styles.css; `StageItems` plays it in on mount and keeps a hidden/removed text on screen
+  while it plays out, `useLeaving`), and saved styles (`state/textStyles.ts`; delete via
+  `deleteTextStyle`). Leaving the Text panel lets go of the selection (`ui.ts` `leaveText`).
   The compositor draws these into the stream later (status: preview).
 - **Sources** (`sources/`): `catalog.ts` lists every kind of source (capture, media, Onda's own)
   with what each does; Sources › + (or a quick button) opens `AddSourceDialog`. All are "soon"
