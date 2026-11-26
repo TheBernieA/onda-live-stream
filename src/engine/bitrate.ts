@@ -44,6 +44,9 @@ const RECONNECT_GAP_MS = 45_000;
 const STARVED = 0.5;
 const STARVED_MS = 30_000;
 
+/** The lowest a target's bitrate goes: 12 % of it, at least 500 kb/s. */
+const floorOf = (target: number): number => Math.max(500, Math.round(target * 0.12));
+
 export class BitrateController {
   private kbps: number;
   private lastChange = -Infinity;
@@ -63,13 +66,16 @@ export class BitrateController {
   private choked = Infinity;
   private lowSince: number | null = null;
 
+  /** Never below this (the picture turns to mush); follows the target unless given. */
+  private floor: number;
+
   constructor(
     /** The bitrate the performance mode asks for: never above it. */
     private target: number,
-    /** Never below this (the picture turns to mush). */
-    private readonly floor = Math.max(500, Math.round(target * 0.12)),
+    private readonly fixedFloor?: number,
   ) {
     this.kbps = target;
+    this.floor = fixedFloor ?? floorOf(target);
   }
 
   /** The bitrate the encoder should use now. */
@@ -77,13 +83,18 @@ export class BitrateController {
     return this.kbps;
   }
 
-  /** A new session or a new target (another performance mode): start from the top. */
-  reset(target: number): void {
+  /**
+   * A new session or a new target (another performance mode): start from the top, or from
+   * `start` when that's lower (a lighter mode starts no higher than what the upload carried;
+   * it climbs back from there as usual).
+   */
+  reset(target: number, start = target): void {
     this.target = target;
-    this.kbps = target;
+    this.floor = this.fixedFloor ?? floorOf(target);
+    this.kbps = Math.max(this.floor, Math.min(target, Math.round(start)));
     this.lastChange = -Infinity;
     this.clearSince = null;
-    this.lowered = false;
+    this.lowered = this.kbps < target;
     this.ceiling = Infinity;
     this.lastCongestion = -Infinity;
     this.congested = false;

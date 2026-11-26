@@ -25,6 +25,9 @@ each step should end with `pnpm verify` green and, from step 2, an end-to-end te
 - `configureFfmpeg({ dataDir: app.getPath('userData'), shippedDir })` at start-up.
 
 ## 2. The session
+_Built: the session on both pipelines (GPU by default, CPU fallback), adaptive bitrate on the
+GPU, the upload guard on the CPU, reconnects, backup ingests and the stuck-start switch. Left:
+the e2e suite below, preview frames for other windows._
 - `src/electron/session.ts` from the blueprint in CLAUDE.md › "The session" (port from
   `reference/lampstand/main/streamController.ts`). Pass `tuning: settings.encoding` to
   `buildArgs`, honour `quality.encoder` (a chosen encoder means the ffmpeg pipeline), and resolve
