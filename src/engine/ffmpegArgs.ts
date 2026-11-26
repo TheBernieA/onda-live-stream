@@ -471,8 +471,7 @@ export interface Progress {
   time: number;
 }
 
-/** Read one of ffmpeg's `frame= … fps= … bitrate= … speed=` lines (null if it isn't one). */
-/** ffmpeg's log levels, quietest last. */
+/** ffmpeg's log levels. */
 const LEVEL = /\[(trace|debug|verbose|info|warning|error|fatal|panic)\] /;
 
 /**
@@ -496,6 +495,7 @@ export function parseConnected(text: string): { host: string; port: number } | n
   return m?.[1] && m[2] ? { host: m[1], port: Number(m[2]) } : null;
 }
 
+/** Read one of ffmpeg's `frame= … fps= … bitrate= … speed=` lines (null if it isn't one). */
 export function parseProgress(line: string): Progress | null {
   if (!/frame=\s*\d+/.test(line)) return null;
   const num = (re: RegExp): number => {
