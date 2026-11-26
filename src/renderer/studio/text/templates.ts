@@ -1,5 +1,6 @@
 import type { LogoPlacement } from '../overlay/logoPlacement';
 import { titleLength } from '../platforms/platforms';
+import { fontFamily } from './fonts';
 import type { TextMotion } from './motion';
 
 export const TEXT_TEMPLATES = [
@@ -147,22 +148,70 @@ export function textLines(title: string): string[] {
   return title.split('\n').slice(0, MAX_LINES);
 }
 
-/** Average glyph width and line height in ems, generous so bold words still fit. */
-const GLYPH_EM = 0.6;
+/** Average glyph width (when nothing can measure), and line height, in ems. */
+const GLYPH_EM = 0.62;
 const LINE_EM = 1.2;
 /** Padding around custom text, in ems (room for a box or pill around it). */
 const PAD_X_EM = 0.55;
 const PAD_Y_EM = 0.3;
+/** A little spare width, for an outline's stroke and rounding between measuring and drawing. */
+const SLACK = 1.04;
+/** What custom text is drawn in when no font is chosen (the page's own). */
+const DEFAULT_STACK = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+
+type Measure = { font: string; measureText: (text: string) => { width: number } };
+let measurer: Measure | null | undefined;
+const measured = new Map<string, number>();
+
+/** A canvas to measure text with (none outside a page, e.g. in tests). */
+function canvas(): Measure | null {
+  if (measurer !== undefined) return measurer;
+  try {
+    measurer =
+      typeof OffscreenCanvas !== 'undefined'
+        ? new OffscreenCanvas(1, 1).getContext('2d')
+        : typeof document !== 'undefined'
+          ? document.createElement('canvas').getContext('2d')
+          : null;
+  } catch {
+    measurer = null;
+  }
+  return measurer ?? null;
+}
+
+/**
+ * A line's width in ems, in its own font and weight: measured where a page can (capitals in a
+ * wide face take far more room than an average), estimated elsewhere.
+ */
+export function lineEm(line: string, font: string, weight: number): number {
+  const c = canvas();
+  if (!c) return titleLength(line) * GLYPH_EM;
+  const key = `${weight}|${font}|${line}`;
+  const hit = measured.get(key);
+  if (hit !== undefined) return hit;
+  c.font = `${weight} 100px ${fontFamily(font) ?? DEFAULT_STACK}`;
+  const em = c.measureText(line).width / 100;
+  if (measured.size > 500) measured.clear();
+  measured.set(key, em);
+  return em;
+}
 
 /**
  * The shape of a text item's box (height / width). Templates have their own; custom text
- * follows its words, so the box hugs them whatever their length and number of lines.
+ * follows its words in its font and weight, so the box fits them whatever their length, case
+ * and number of lines.
  */
-export function textAspect(item: { template: TextTemplateId; title: string }): number {
+export function textAspect(item: {
+  template: TextTemplateId;
+  title: string;
+  font?: string;
+  weight?: TextWeight;
+}): number {
   if (item.template !== 'custom') return TEMPLATES[item.template].aspect;
   const lines = textLines(item.title);
-  const widest = Math.max(2, ...lines.map((l) => titleLength(l)));
-  const a = (lines.length * LINE_EM + 2 * PAD_Y_EM) / (widest * GLYPH_EM + 2 * PAD_X_EM);
+  const weight = WEIGHT_VALUE[item.weight ?? 'bold'];
+  const widest = Math.max(1.2, ...lines.map((l) => lineEm(l, item.font ?? '', weight))) * SLACK;
+  const a = (lines.length * LINE_EM + 2 * PAD_Y_EM) / (widest + 2 * PAD_X_EM);
   return Math.min(4, Math.max(0.02, a));
 }
 
