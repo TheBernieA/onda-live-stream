@@ -11,6 +11,8 @@ import { useUiStore } from './ui';
 import { useDeskStore } from './desk';
 import { usePresetsStore } from './presets';
 import { useTextStylesStore } from './textStyles';
+import { useMixerStore } from './mixer';
+import { startingProcessing } from '../audio/mixerModel';
 import type { AccountPlatform } from '../contract';
 
 /**
@@ -179,6 +181,47 @@ export function removeDeskProfile(id: string): Promise<void> {
         custom: now.custom.filter((p) => p.id !== id),
         ...(now.profile === id ? { profile: 'behringer-xair' } : {}),
       });
+    },
+  );
+}
+
+/**
+ * Put a channel's EQ back as a new channel of its kind starts (a voice: flat bands, a little air
+ * on top, rumble cut; anything else: flat, no cuts). The EQ switch keeps its place.
+ */
+export function resetChannelEq(channelId: string): Promise<void> {
+  const ch = useMixerStore.getState().channels.find((c) => c.id === channelId);
+  if (!ch || ch.locked) return Promise.resolve();
+  return confirmThen(
+    {
+      title: `Reset ${ch.name}’s EQ?`,
+      body: 'Every band, the low cut and the high cut go back to how a new channel starts. Save it as a preset first to keep it.',
+      action: 'Reset EQ',
+    },
+    () => {
+      const now = useMixerStore.getState().channels.find((c) => c.id === channelId);
+      if (!now || now.locked) return;
+      const { eq } = startingProcessing(now.kind);
+      useMixerStore.getState().update(channelId, { eq: { ...eq, on: now.eq.on } });
+    },
+  );
+}
+
+/** Put a channel's gate and compressor back as a new channel of its kind starts. */
+export function resetChannelDynamics(channelId: string): Promise<void> {
+  const ch = useMixerStore.getState().channels.find((c) => c.id === channelId);
+  if (!ch || ch.locked) return Promise.resolve();
+  return confirmThen(
+    {
+      title: `Reset ${ch.name}’s dynamics?`,
+      body: 'The gate and compressor go back to how a new channel starts. Save it as a preset first to keep it.',
+      action: 'Reset dynamics',
+    },
+    () => {
+      const now = useMixerStore.getState().channels.find((c) => c.id === channelId);
+      if (!now || now.locked) return;
+      const { comp, gate } = startingProcessing(now.kind);
+      useMixerStore.getState().update(channelId, { comp, gate });
     },
   );
 }

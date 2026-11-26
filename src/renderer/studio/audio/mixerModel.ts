@@ -169,6 +169,12 @@ export function newChannel(id: string, name: string, kind: InputKind): Channel {
   };
 }
 
+/** A channel's EQ and dynamics as a new channel of its kind starts (what Reset goes back to). */
+export function startingProcessing(kind: InputKind): Pick<Channel, 'eq' | 'comp' | 'gate'> {
+  const { eq, comp, gate } = newChannel('reset', 'reset', kind);
+  return { eq, comp, gate };
+}
+
 /**
  * Mic/Auxiliary inputs 1–4 (Settings › Audio). Each slot is a mixer channel while it has a
  * device, and no channel while it's disabled: the mixer stays the one place inputs live.

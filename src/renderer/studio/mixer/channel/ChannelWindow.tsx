@@ -7,6 +7,7 @@ import {
   LockOpen,
   PanelBottom,
   Power,
+  RotateCcw,
   SquareArrowOutUpRight,
   X,
 } from 'lucide-react';
@@ -33,6 +34,7 @@ import {
 import { useLayoutStore } from '../../state/layout';
 import { useMixerStore } from '../../state/mixer';
 import { usePresetsStore } from '../../state/presets';
+import { resetChannelDynamics, resetChannelEq } from '../../state/deletions';
 import { StereoMeter } from '../Meter';
 import { StudioSound } from '../StudioSound';
 import { DeskView } from './DeskView';
@@ -241,6 +243,24 @@ export function ChannelWindow({ mode }: { mode: 'floating' | 'docked' }) {
           size="sm"
         />
         <span className="flex-1" />
+        {(tab === 'eq' || tab === 'dynamics') && (
+          <button
+            type="button"
+            disabled={off}
+            title={
+              tab === 'eq'
+                ? 'Put the EQ back as a new channel starts'
+                : 'Put the gate and compressor back as a new channel starts'
+            }
+            onClick={() =>
+              void (tab === 'eq' ? resetChannelEq(ch.id) : resetChannelDynamics(ch.id))
+            }
+            className="flex h-7 items-center gap-1 rounded-md bg-hover px-2 text-xs font-medium text-ink-2 transition hover:text-ink disabled:opacity-40"
+          >
+            <RotateCcw size={12} />
+            Reset
+          </button>
+        )}
         {tab === 'eq' && (
           <button
             type="button"
