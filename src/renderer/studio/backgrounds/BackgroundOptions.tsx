@@ -28,16 +28,25 @@ import { NO_ITEMS } from '../scenes/sceneItems';
  * effect (blur, remove, green screen). Works on the scene being edited. Used over the picture
  * (Background button) and in Settings › Logo & background.
  */
-export function BackgroundOptions() {
+export function BackgroundOptions({
+  sendLive = 'sticky',
+}: {
+  /**
+   * Where "Send live" goes: pinned to the bottom of a popover (`sticky`), or as a row at the top
+   * (`top`) on a scrolling page, where a sticky bar would float over the content.
+   */
+  sendLive?: 'sticky' | 'top';
+}) {
   const sceneId = useStudioStore((s) => sceneFor(s, 'edit'));
   const sceneName = useStudioStore((s) => s.scenes.find((x) => x.id === sceneId)?.name);
   return (
     <div className="flex flex-col">
+      {sendLive === 'top' && <SendLive placement="top" />}
       <div className="flex flex-col gap-5 p-3">
         <SceneBackgroundPicker sceneId={sceneId} sceneName={sceneName ?? 'this scene'} />
         <CameraEffects sceneId={sceneId} />
       </div>
-      <SendLive />
+      {sendLive === 'sticky' && <SendLive placement="sticky" />}
     </div>
   );
 }
@@ -46,11 +55,18 @@ export function BackgroundOptions() {
  * In studio mode changes land in Edit; this sends them live from here, so the creator doesn't
  * have to close the panel to find the arrow.
  */
-function SendLive() {
+function SendLive({ placement }: { placement: 'sticky' | 'top' }) {
   const { studioMode, ahead, send: takeLive } = useSendLive();
   if (!studioMode) return null;
   return (
-    <div className="sticky bottom-0 flex items-center gap-2 border-t border-line bg-overlay px-3 py-2.5">
+    <div
+      className={cn(
+        'flex items-center gap-2 px-3 py-2.5',
+        placement === 'sticky'
+          ? 'sticky bottom-0 border-t border-line bg-overlay'
+          : 'mx-3 mt-3 rounded-lg border border-line bg-raised',
+      )}
+    >
       <span className="flex-1 text-[11.5px] text-ink-3">
         {ahead ? 'Changes are in Preview, not live yet.' : 'Live shows what’s in Preview.'}
       </span>
