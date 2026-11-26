@@ -89,6 +89,12 @@ const HEALTH_SAMPLE_MS = 2000;
 const WARM_UP_MS = 20_000;
 /** Behind by more than this, late frames are the upload's (ffmpeg isn't taking input). */
 const UPLOAD_LATE_MS = 1000;
+/**
+ * ffmpeg reports progress every second; silent this long, it's blocked on its outputs (the
+ * upload), even while the delay reading still looks fine: the stream outputs' queue (use_fifo)
+ * hides the first seconds of a stall from it, and frames are already late by then.
+ */
+const PROGRESS_STALE_MS = 2000;
 /** One "stream health" line in the log this often while encoding. */
 const HEALTH_LOG_MS = 10_000;
 /** Wait at most this long for the stream window's first frame. */
@@ -160,6 +166,8 @@ export class Session {
   private samples: HealthSample[] = [];
   /** When this encoder run started, and its late frames that were the upload's. */
   private encoderStarted = 0;
+  /** When ffmpeg last reported progress (performance.now()); 0: not yet in this run. */
+  private progressAt = 0;
   private droppedUpload = 0;
   /** What the encoder runs at now, and a lighter one chosen this session (Lighten stream). */
   private profile: StreamProfile | null = null;
@@ -598,6 +606,7 @@ export class Session {
     });
 
     noteActivity('spawn ffmpeg');
+    this.progressAt = 0;
     const child = spawn(ffmpeg, args, {
       stdio: ['pipe', 'ignore', 'pipe', 'pipe'],
       windowsHide: true,
@@ -828,6 +837,7 @@ export class Session {
     const line = redactKeys(raw);
     const p = parseProgress(line);
     if (p) {
+      this.progressAt = performance.now();
       const live = this.status.state === 'starting' && p.time > 1;
       // Back after a drop or a catch-up restart: the timer keeps counting from the first time.
       const since =
@@ -1153,7 +1163,9 @@ export class Session {
       const pump = this.frameCounts();
       const late = pump.dropped - dropped;
       // Late because the upload stalled, or while starting: not the computer's doing.
-      const stalled = (this.status.delayMs ?? 0) > UPLOAD_LATE_MS;
+      const blocked =
+        this.progressAt > 0 && performance.now() - this.progressAt > PROGRESS_STALE_MS;
+      const stalled = blocked || (this.status.delayMs ?? 0) > UPLOAD_LATE_MS;
       if (stalled) this.droppedUpload += late;
       const counts = !stalled && Date.now() - this.encoderStarted >= WARM_UP_MS;
       this.samples.push({
