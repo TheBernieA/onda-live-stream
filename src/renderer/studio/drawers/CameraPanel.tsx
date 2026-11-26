@@ -1,0 +1,190 @@
+import { useState } from 'react';
+import { ArrowRight, CameraOff, Smartphone, Webcam } from 'lucide-react';
+import { Button } from '../components/Button';
+import { CameraProblemView } from '../components/CameraProblemView';
+import { EmptyState } from '../components/EmptyState';
+import { Segmented } from '../components/Segmented';
+import { StreamVideo } from '../components/StreamVideo';
+import { SwitchRow } from '../components/Field';
+import {
+  CAMERA_QUALITIES,
+  describeCameraProblem,
+  useCamera,
+  type CameraQuality,
+} from '../lib/cameraPool';
+import { cn } from '../lib/cn';
+import { requestCameraAccess, useCameras, type AccessResult } from '../lib/devices';
+import { PlaceButtons } from '../scenes/PlaceButtons';
+import { cameraItem } from '../scenes/cameraItem';
+import { type StageTarget } from '../scenes/sceneModel';
+import { usePlaceItem } from '../scenes/usePlaceItem';
+import { usePrefsStore } from '../state/prefs';
+import { useUiStore } from '../state/ui';
+import { DrawerFrame } from './Drawer';
+import { SectionLabel } from '../components/SectionLabel';
+
+const QUALITY_LABEL: Record<CameraQuality, string> = {
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4K',
+};
+
+/** Cameras: pick one, see it, choose its quality and mirroring, then preview it or send it live. */
+export function CameraPanel() {
+  const { devices, refresh } = useCameras();
+  const [access, setAccess] = useState<AccessResult | null>(null);
+
+  const ask = async (): Promise<void> => {
+    setAccess(await requestCameraAccess());
+    refresh();
+  };
+
+  return (
+    <DrawerFrame title="Cameras">
+      {!devices ? null : devices.cameras.length === 0 ? (
+        <NoCamera />
+      ) : !devices.named ? (
+        <EmptyState
+          icon={Webcam}
+          title="Let Onda use your cameras"
+          actions={
+            <Button size="sm" variant="primary" onClick={() => void ask()}>
+              Allow camera access
+            </Button>
+          }
+        >
+          {access === 'denied'
+            ? describeCameraProblem('denied').body
+            : 'Your system asks once. Onda only opens a camera while it’s on screen.'}
+        </EmptyState>
+      ) : (
+        <Chooser cameras={devices.cameras} />
+      )}
+    </DrawerFrame>
+  );
+}
+
+function Chooser({ cameras }: { cameras: MediaDeviceInfo[] }) {
+  const prefs = usePrefsStore((s) => s.camera);
+  const setPrefs = usePrefsStore((s) => s.setCamera);
+  const place = usePlaceItem();
+  const chosen = cameras.find((c) => c.deviceId === prefs.deviceId) ?? cameras[0];
+  const { stream, problem, retry } = useCamera(chosen?.deviceId ?? null, prefs.quality);
+  const [aspect, setAspect] = useState(9 / 16);
+
+  const add = (to: StageTarget): void => {
+    if (!chosen) return;
+    place(to, (inScene) =>
+      cameraItem(inScene, {
+        deviceId: chosen.deviceId,
+        name: chosen.label,
+        quality: prefs.quality,
+        mirror: prefs.mirror,
+        aspect,
+      }),
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-4 p-3">
+      <div className="relative aspect-video overflow-hidden rounded-xl border border-line bg-black">
+        {stream ? (
+          <StreamVideo stream={stream} mirror={prefs.mirror} onAspect={setAspect} />
+        ) : problem ? (
+          <CameraProblemView problem={problem} onRetry={retry} />
+        ) : null}
+      </div>
+
+      <section className="flex flex-col gap-1.5">
+        <SectionLabel className="px-0.5">Camera</SectionLabel>
+        <ul role="radiogroup" aria-label="Camera" className="flex flex-col gap-0.5">
+          {cameras.map((c) => {
+            const on = c.deviceId === chosen?.deviceId;
+            return (
+              <li key={c.deviceId}>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setPrefs({ deviceId: c.deviceId })}
+                  className={cn(
+                    'flex h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[12.5px] transition',
+                    on
+                      ? 'bg-white/[0.08] text-ink shadow-(--edge)'
+                      : 'text-ink-2 hover:bg-white/[0.04]',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'grid size-3.5 place-items-center rounded-full border',
+                      on ? 'border-accent' : 'border-line-strong',
+                    )}
+                  >
+                    {on && <span className="size-1.5 rounded-full bg-accent" />}
+                  </span>
+                  <span className="truncate">{c.label || 'Camera'}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-1.5">
+        <SectionLabel className="px-0.5">Quality</SectionLabel>
+        <Segmented
+          label="Quality"
+          size="sm"
+          value={prefs.quality}
+          onChange={(quality) => setPrefs({ quality })}
+          options={CAMERA_QUALITIES.map((q) => ({ value: q, label: QUALITY_LABEL[q] }))}
+        />
+        <p className="text-[11px] text-ink-3">
+          The camera sends the closest size it has. Higher costs more of this computer.
+        </p>
+      </section>
+
+      <SwitchRow
+        boxed
+        label="Mirror"
+        hint="Flip it, as you see yourself in a mirror."
+        checked={prefs.mirror}
+        onChange={(mirror) => setPrefs({ mirror })}
+      />
+
+      <SwitchRow
+        boxed
+        label="Show it when Onda opens"
+        hint="If Live has no camera when Onda starts, this one goes on it."
+        checked={prefs.onOpen}
+        onChange={(onOpen) => setPrefs({ onOpen })}
+      />
+
+      <PlaceButtons onPlace={add} disabled={!stream} />
+      <PhoneTip />
+    </div>
+  );
+}
+
+function NoCamera() {
+  return (
+    <EmptyState icon={CameraOff} title="No camera found">
+      Plug in a webcam or capture card, or use your phone as a camera.
+      <PhoneTip />
+    </EmptyState>
+  );
+}
+
+/** Phones: the setup lives in Settings › Cameras. */
+function PhoneTip() {
+  const openSettings = useUiStore((s) => s.openSettings);
+  return (
+    <button
+      type="button"
+      onClick={() => openSettings('cameras')}
+      className="mt-1 flex items-center gap-2 self-center text-[11.5px] text-accent hover:underline"
+    >
+      <Smartphone size={13} /> Use your phone as a camera <ArrowRight size={12} />
+    </button>
+  );
+}

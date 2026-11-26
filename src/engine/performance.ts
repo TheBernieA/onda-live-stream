@@ -1,4 +1,4 @@
-import { recommendedKbps, type StreamSettings } from './types';
+import { recommendedKbps, type AudioKbps, type StreamSettings } from './types';
 
 export type PerformanceMode = 'light' | 'balanced' | 'quality';
 
@@ -16,7 +16,7 @@ export interface StreamProfile {
   height: 540 | 720 | 1080;
   fps: 30 | 60;
   videoKbps: number;
-  audioKbps: 128 | 160 | 192;
+  audioKbps: AudioKbps;
   /** libx264's speed preset (hardware encoders ignore it). */
   x264Preset: 'ultrafast' | 'superfast' | 'veryfast' | 'faster';
   /** Live console preview frames per second. */
@@ -66,9 +66,12 @@ export function autoMode(m: MachineInfo, benchmark: StreamSettings['benchmark'])
   return 'balanced';
 }
 
-/** The stream's size, rate and encoder effort for these settings on this computer. */
+/**
+ * The stream's size, rate and encoder effort for these settings on this computer. Advanced
+ * output mode, like Custom, uses the quality values exactly as set.
+ */
 export function resolvePerformance(s: StreamSettings, m: MachineInfo): StreamProfile {
-  if (s.performance === 'custom') {
+  if (s.performance === 'custom' || s.outputMode === 'advanced') {
     const q = s.quality;
     return {
       mode: 'custom',
@@ -93,3 +96,25 @@ export const streamSize = (height: number): { width: number; height: number } =>
   width: Math.round((height * 16) / 9),
   height,
 });
+
+/**
+ * One step lighter than this profile, for a computer that can't keep up while live: Quality →
+ * Balanced → Light; a custom size drops 60 fps first, then 1080p → 720p → 540p (bitrate capped
+ * to the new size's). Null when it's already as light as Onda goes.
+ */
+export function lighterProfile(p: StreamProfile): StreamProfile | null {
+  if (p.mode === 'quality') return PROFILES.balanced;
+  if (p.mode === 'balanced') return PROFILES.light;
+  if (p.mode === 'light') return null;
+  const fps = 30;
+  const height = p.fps > 30 ? p.height : p.height === 1080 ? 720 : p.height === 720 ? 540 : null;
+  if (height === null) return null;
+  const cap = height === 540 ? PROFILES.light.videoKbps : recommendedKbps(height, fps);
+  return {
+    ...p,
+    height,
+    fps,
+    videoKbps: Math.min(p.videoKbps, cap),
+    x264Preset: 'superfast',
+  };
+}

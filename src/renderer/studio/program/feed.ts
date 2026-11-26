@@ -1,0 +1,101 @@
+import { captureLive } from '../scenes/liveView';
+import { useCoverStore } from '../state/cover';
+import { useMixerStore } from '../state/mixer';
+import { usePlayerStore } from '../state/player';
+import { useStudioStore } from '../state/studio';
+import type { ProgramPart } from './programState';
+
+/**
+ * Keeps the stream window told what Live shows, the cover, the background track and the mixer:
+ * each part is sent when it changes (compared by reference, so unrelated store changes, like
+ * typing the title, send nothing). Returns the stop.
+ */
+export function startProgramFeed(send: (part: ProgramPart) => void): () => void {
+  const parts: {
+    read: () => unknown[];
+    make: () => ProgramPart;
+    subscribe: (fn: () => void) => () => void;
+  }[] = [
+    {
+      // Live's content: its copy in studio mode, else the active scene as it is.
+      read: () => {
+        const s = useStudioStore.getState();
+        return [s.live, s.activeSceneId, s.items, s.backgrounds, s.logo, s.transition];
+      },
+      make: () => {
+        const s = useStudioStore.getState();
+        return {
+          part: 'live',
+          live: s.live ?? captureLive(s.activeSceneId, s.items, s.backgrounds, 0),
+          logo: s.logo,
+          fadeMs: s.transition.kind === 'fade' ? s.transition.ms : 0,
+        };
+      },
+      subscribe: useStudioStore.subscribe,
+    },
+    {
+      read: () => {
+        const c = useCoverStore.getState();
+        return [
+          c.on,
+          c.endsAt,
+          c.image,
+          c.title,
+          c.subtitle,
+          c.countdown,
+          c.musicId,
+          c.volume,
+          c.fadeMs,
+          c.muteMics,
+        ];
+      },
+      make: () => {
+        const c = useCoverStore.getState();
+        const { image, title, subtitle, countdown, musicId, volume, fadeMs, muteMics, muted } = c;
+        return {
+          part: 'cover',
+          settings: { image, title, subtitle, countdown, musicId, volume, fadeMs, muteMics, muted },
+          on: c.on,
+          endsAt: c.endsAt,
+        };
+      },
+      subscribe: useCoverStore.subscribe,
+    },
+    {
+      read: () => {
+        const p = usePlayerStore.getState();
+        return [p.mediaId, p.playing, p.loop, p.volume];
+      },
+      make: () => {
+        const { mediaId, playing, loop, volume } = usePlayerStore.getState();
+        return { part: 'player', mediaId, playing, loop, volume };
+      },
+      subscribe: usePlayerStore.subscribe,
+    },
+    {
+      read: () => {
+        const m = useMixerStore.getState();
+        return [m.channels, m.master];
+      },
+      make: () => {
+        const { channels, master } = useMixerStore.getState();
+        return { part: 'mixer', mixer: { channels, master } };
+      },
+      subscribe: useMixerStore.subscribe,
+    },
+  ];
+
+  const stops = parts.map((p) => {
+    let last = p.read();
+    send(p.make());
+    return p.subscribe(() => {
+      const now = p.read();
+      if (now.every((v, i) => v === last[i])) return;
+      last = now;
+      send(p.make());
+    });
+  });
+  return () => {
+    for (const stop of stops) stop();
+  };
+}

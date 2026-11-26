@@ -7,11 +7,15 @@ stably on Windows and macOS: GPU-first encoding, ~0.2 s added delay, and it stay
 weak uploads and network drops. Onda reuses that engine and builds a creator-focused app
 around it.
 
-**Status (2026-11-22):** project set up. The engine's modules are ported with their tests
-(`src/engine/`, 82 tests passing); the Electron helpers and the hardware encoder are ported
-(`src/electron/`, `src/renderer/encoder/`); ffmpeg build scripts and binaries are in place. **Not
-built yet:** the Electron app, the session controller, scenes/sources, the UI. Next steps are in
-`docs/roadmap.md`.
+**Status (2026-11-23):** the engine's modules are ported with their tests (`src/engine/`); the
+Electron helpers and the hardware encoder are ported (`src/electron/`, `src/renderer/encoder/`);
+ffmpeg build scripts and binaries are in place. The **app shell and studio UI** exist (hardened
+window, dockable workspace, live title, logo overlay, mixer, settings with guide and feature list;
+see "The studio" below). **Going live works** (CPU pipeline): `src/electron/session.ts` +
+`programWindow.ts` + the stream page (`src/renderer/program`, drawing `studio/Picture` and mixing
+in `program/ProgramSound` + `lib/streamMix.ts`). **Not built yet:** the GPU pipeline, adaptive
+bitrate and the full reconnect logic below, EQ/comp/gate on the stream, desktop audio, platform
+title sync. Next steps are in `docs/roadmap.md`.
 
 Read `docs/engine.md` before touching streaming: it explains every behaviour below and why.
 
@@ -21,6 +25,8 @@ Read `docs/engine.md` before touching streaming: it explains every behaviour bel
 export PATH="$HOME/.nvm/versions/node/v22.21.0/bin:/opt/homebrew/bin:$PATH"   # Node 22 (.nvmrc)
 pnpm install
 pnpm verify          # typecheck (node + web configs) + lint + unit tests — run before every commit
+env -u ELECTRON_RUN_AS_NODE pnpm dev    # the app with hot reload (electron-vite)
+pnpm build && env -u ELECTRON_RUN_AS_NODE npx electron .   # the built app (out/)
 pnpm test            # vitest, src/**/*.test.ts
 pnpm ffmpeg:prepare  # put the platform's ffmpeg in resources/ffmpeg/<platform>-<arch>/
 pnpm ffmpeg:build:mac  # Onda's own Mac ffmpeg (mbedTLS); needs Xcode CLT + brew nasm pkgconf
@@ -51,6 +57,26 @@ ffmpeg binaries for mac-arm64, mac-x64 and win-x64 were copied from Lampstand in
 - Treat downloaded files and archives as untrusted (own folder; don't run scripts from them).
 - Plain, direct replies: lead with the outcome.
 
+## How complete the port is (checked 2026-11-23)
+
+Every file a Lampstand livestream depends on was traced through all its imports (111 files) and
+compared with this repo:
+
+- **Ported and tested in `src/`:** the whole engine (every function and class the stream and NDI
+  controllers call — 49 names, all present), the GPU frame hand-off, the hardware encoder worker,
+  the PCM tap, the key store, atomic writes, NDI runtime and sender, ffmpeg and its scripts.
+- **In `reference/lampstand/` to port** (tied to Lampstand's settings/windows/IPC): the session
+  controller and its wiring, the stream window and page, preloads, IPC router and contract, media
+  protocols (CORS for WebAudio), settings store, window manager, web-page layers, the picture
+  compositor (`renderer-package/`), the **mixer** (engine `renderer-package/mixer.ts`, state and
+  actions `sound/mixerSchema.ts` + `core/live.ts`, capture `renderer-package/inputs.ts`, output
+  device `dom.ts`), the switcher, the Live console UI, packaging and build config, e2e tests.
+- **Not needed** (Lampstand content): songs, Bibles, themes, slides and lyrics layout, timers,
+  stage displays, screen layouts, the media library, fonts.
+
+So nothing a livestream needs is missing; what remains is building Onda's app around it
+(roadmap steps 1–2), starting from the reference code.
+
 ## Layout
 
 ```
@@ -59,21 +85,192 @@ src/engine/ndi/        NDI sender: runtime discovery + worker (koffi, NDI Tools'
 src/electron/          main-process helpers that need Electron: textureRelay, secretStore
                        (safeStorage), atomic (crash-safe JSON writes)
 src/electron/preload/  preload helpers: gpuFrames (shared texture → VideoFrame), listen
+src/electron/main.ts   the app's entry: hardening, configureFfmpeg, the studio window
+src/electron/ipc.ts    every IPC handler (sender must be Onda's page; arguments Zod-parsed): encoder
+                       detection, stream keys (save / which are saved / forget, never read back)
+src/electron/ipcContract.ts  IPC channel names and payload types (shared by main and preload)
+src/electron/media/    the media library (ids → files the creator imported; media-library.json in
+                       userData), the onda-media://item/<id> scheme (library files only, byte
+                       ranges for seeking); src/electron/mediaTypes.ts: what Onda plays
+src/electron/accounts/ platform sign-in: oauth.ts (PKCE, callback parsing), loopback.ts (one-off
+                       127.0.0.1 server), google.ts (client ID, token exchange, channel, revoke),
+                       accounts.ts (connect/status/disconnect; several channels per platform, one
+                       sign-in each (Brand Accounts); a JSON list of refresh tokens in SecretStore as
+                       account:<platform>; the page gets channel ids and names). Client secret from
+                       MAIN_VITE_GOOGLE_CLIENT_SECRET in .env.local (see .env.example; never committed)
+src/electron/chat/     live chat: ChatHub (follows every connected account's chat only while the
+                       page watches), PollingProvider (run numbers, one timer), youtubeChat.ts
+                       (find the live broadcast, poll ≥ 5 s, send; readItems maps messages)
+src/electron/security/ CSP (prod meta tag / dev header), hardened webPreferences, permission policy
+                       (permissions.ts: Onda's own page only, microphone + output choice only), trust check
 src/renderer/encoder/  the GPU pipeline's encoder (WebCodecs, in a worker) + the PCM audio tap
+src/renderer/studio/   the studio UI (React 19, Zustand, Tailwind v4, lucide icons) — see "The studio"
+electron.vite.config.ts  builds main, the sandboxed (CommonJS) preload and the studio page
 scripts/               buildFfmpegMac.sh, prepareFfmpeg.mjs, throttle.py (slow-uplink relay for tests)
 resources/ffmpeg/      platform ffmpeg binaries (gitignored) + README
 docs/engine.md         how the engine works, measurements, and why
 docs/roadmap.md        what to build next
+docs/backlog.md        every feature considered and not done (keep current: delete what lands, add what comes up)
+TODO.md                what's left, in priority order (tick what lands; keep in step with the backlog)
 reference/lampstand/   Lampstand code to port from (controller, stream window/page, preloads, IPC,
                        Live console UI, mixer, switcher, NDI controller, hardening, packaging,
                        e2e harnesses) — NOT compiled/linted; see its README.md
 ```
 
+## The studio (`src/renderer/studio/`)
+
+- **Feature status lives in one place**: `features.ts` (`available` / `preview` / `soon`); the
+  developer-side list of everything not done is `docs/backlog.md`. Update both together. The
+  Settings › Features page, the guide's legend and every "Soon"/"Preview" badge read from it.
+  When a feature lands, change its status there.
+- **Pure logic in plain modules with tests**, components stay thin: `layout/dockLayout.ts` (move,
+  hide, show, collapse, resize, repair a saved layout), `audio/levels.ts` (fader law, dB),
+  `platforms/platforms.ts` (platforms, title limits, grapheme counting),
+  `overlay/logoPlacement.ts` (anchors, snapping; positions are fractions of the picture).
+- **Stores** (`state/`): one Zustand store per domain (`layout`, `studio`, `mixer`, `prefs`, `ui`).
+  Always select (`useXStore((s) => s.part)`; lint enforces it). Persisted ones go through
+  `lib/persisted.ts`, which Zod-checks what comes back and falls back to defaults. These are
+  per-computer UI preferences in localStorage; stream settings move to main's settings store with
+  the session. Stream keys never go here.
+- **Output settings** (`settings/output/`): Simple (performance modes) or Advanced (tabs:
+  Streaming, Audio, Recording, Replay buffer). Advanced writes `quality` and `encoding` (the
+  engine's `EncodingSchema`); `videoCodecArgs` applies them per encoder (`ENCODER_CAPS`; a
+  setting an encoder can't honour falls back to the default) and `resolvePerformance` uses the
+  values as set. Defaults give exactly the old arguments (`encoding.test.ts` pins them). The
+  encoder list comes from main (`window.onda.detectEncoders`: `probeEncoders` test-encodes each).
+  They reach ffmpeg once the session passes `tuning: settings.encoding` to `buildArgs` and
+  resolves `audioEncoder` 'auto' with `probeAacEncoder`.
+- **Audio settings** (`settings/AudioSection.tsx`): Mic/Aux 1–4 are mixer channels
+  (`setSlotDevice` in `audio/mixerModel.ts`: a slot with a device is a channel, a disabled slot
+  has none), each with a live `LevelMeter` (draws to the DOM per frame, no React renders); meter
+  decay and peak type (`audio/meterBallistics.ts`, IEC PPM rates, interpolated true peak) apply
+  to every meter; the monitoring device has a test chime (`AudioContext.setSinkId`). Desktop
+  audio waits for capture.
+- **Media and text** (rail › Media, rail › Text; `drawers/`): the library comes from main (paths
+  never reach the page; dropped files go through `webUtils.getPathForFile` in the preload).
+  Scenes hold items (`scenes/sceneItems.ts`: media or text, each with a logo-style placement);
+  `studio/StageItems.tsx` draws them on every stage, selectable, draggable, resizable, with a
+  toolbar. Live (or the single picture) plays video sound; Edit is muted. Background audio is
+  `shell/BackgroundAudio.tsx` on the monitoring device. Text templates: `text/templates.ts`
+  and `text/TextGraphic.tsx` (sizes in container units, marquee speed from `marqueeSeconds`).
+  The compositor draws these into the stream later (status: preview).
+- **Sources** (`sources/`): `catalog.ts` lists every kind of source (capture, media, Onda's own)
+  with what each does; Sources › + (or a quick button) opens `AddSourceDialog`. All are "soon"
+  until the compositor; add a source kind here and it appears in the picker.
+- **Scenes and studio mode** (`scenes/sceneModel.ts`): Onda always opens in studio mode (the
+  switch and the Edit scene aren't saved; Edit starts on what's live). `activeSceneId` is Live (what the stream
+  shows); in studio mode selecting a scene sets `previewSceneId` (Edit) and `takeLive` sends it
+  live with the store's `transition` (cut or fade). Live shows a copy of its scene
+  taken at each send (`scenes/liveView.ts`, store `live`), so edits stay in Edit even when Edit
+  and Live are the same scene; "Go live" from a panel adds to the copy at once; the arrow and
+  the Background panel's Send live light up when `editIsAhead`.
+- **Cameras** (rail › Cameras, `drawers/CameraPanel.tsx`): pick a camera, quality (720p/1080p/4K)
+  and mirror (saved in prefs), then Preview or Go live. On opening, `scenes/showCameraOnOpen.ts` puts the saved camera on Live if Live has none (prefs `camera.onOpen`; `scenes/cameraItem.ts` makes camera items). `lib/cameraPool.ts` opens each camera
+  once per quality for every view and closes it 1.5 s after the last; `lib/devices.ts` lists
+  microphones and cameras. Scene items of type `camera`; `scenes/itemInfo.ts` holds each item
+  kind's label, icon and aspect; `scenes/usePlaceItem.ts` + `PlaceButtons` add any item to Edit
+  or Live; `sceneFor(s, 'edit' | 'live')` picks the scene. Side panels: `drawers/drawers.ts`.
+- **Backgrounds** (`backgrounds/`, Background button and Settings › Logo & background): each scene
+  has a background (`sceneBackground.ts`: none, a preset from `presets.ts` = SVGs in
+  `assets/backgrounds/`, or a media-library picture/video), drawn by `SceneBackdrop`. Camera items
+  carry an `effect` (`effects/effect.ts`: none, blur, remove, chroma). `effects/processor.ts` runs
+  one `EffectProcessor` per camera item (RefPool, `useEffectProcessor`): per camera frame
+  (requestVideoFrameCallback) it segments (MediaPipe, `effects/segmenter.ts`, lazy) and draws
+  with `EffectRenderer` (WebGL2, premultiplied alpha) into a canvas that every `EffectCanvas`
+  copies. The model is in `assets/models/` (see its README). `lib/refPool.ts` is the shared
+  counted-resource pool (cameras and processors).
+- **Cover** (`cover/`, top bar Cover ▾, ⌘⇧B): hides Live (not Edit, not the logo) behind a
+  picture (`BackgroundView`/`BackgroundGrid`, shared with scene backgrounds) with a title, an
+  optional "Back in" countdown, music that fades in/out (`CoverMusic`, monitoring device,
+  `fadeLevel`) and optional mic muting that restores exactly what it muted (`state/cover.ts`).
+  Settings persist; `on` doesn't. A selected stage item lets go on a click elsewhere in the
+  preview (`data-preview-area`), Escape, or its toolbar's ✓.
+- **The packaged page** loads from `onda://app/` (`src/electron/appProtocol.ts`), not file://, so
+  fetch() works (MediaPipe fetches its wasm and model); CSP allows `'wasm-unsafe-eval'` only.
+- **Chat** (`chat/`): `chatFeed.ts` applies main's ChatEvents (dedupe, time order, 400 kept,
+  deletions, per-platform status); `state/chat.ts` `follow()` watches only while mounted;
+  `ChatDock.tsx` (status chips, feed that sticks to the newest unless scrolled up, composer).
+- **Destinations** are not a dock: the top bar's channels menu and Settings › Destinations open
+  one popup (`platforms/DestinationDialog.tsx`) per platform's needs (`PLATFORMS[p].server`:
+  fixed, prefilled, required, or a direct link's address), checked by `destinationForm.ts` with
+  the engine's own rules (`src/engine/addresses.ts`). The key goes straight to main
+  (`window.onda.streamKeys.save`); the page only ever knows whether one is saved
+  (`state/streamKeys.ts`).
+- **Docks** sit on the right or along the bottom, never the left (`Zone = 'right' | 'bottom'`;
+  saved layouts with a left zone send those docks home). A side zone whose docks are all
+  collapsed shrinks to slim tabs. **Mixer sound**: `audio/stripParams.ts` (pure, tested: a channel's settings as numbers; sections that are off are neutral, never rewired) drives `audio/channelStrip.ts` (WebAudio: trim → delay → gate (`gate.worklet.js`) → low cut → EQ → compressor → make-up → fader → pan → sends + meter tap) via `useChannelStrip`/`captureMic` (denoise = the capture's noiseSuppression). The stream window builds one per mic and for Media (`program/ProgramSound`); the studio builds its own for meters and Listen (`lib/studioMix.ts`, `mixer/StudioSound` in the mixer dock; `mixer/Meter` draws per frame). Solo and bus A affect only headphones. **Desktop audio**: `captureDesktop` calls getDisplayMedia; main (`security/hardening.ts`) answers with the asking frame as the (dropped) picture and `audio: 'loopback'`, so Onda never sees the screen; macOS 14.2+ needs System Audio Recording (in dev it belongs to the app that launched Electron); an ended track = no permission (`desktopProblem`, shown on the mixer row; retried on window focus). `restrictOwnAudio: true` keeps Onda's own sound (every window) out, so media isn't doubled. Desktop never goes to bus A (it would feed back). Docks in a zone share it by `weights` (flex grow); the divider between
+  two expanded neighbours drags their shares (`splitShares`), double-click evens them. The mixer is rows (`mixer/ChannelRow.tsx`: horizontal fader
+  over a stereo meter, mute, solo, buses); processing opens in the **channel window** (`mixer/channel/`, state in
+  `state/channelWindow.ts`): it floats over the studio or docks as the Channel dock (hidden until
+  docked; `HIDDEN_UNTIL_USED` keeps it hidden in older layouts). Tabs: EQ (`EqGraph`: the strip's
+  real response from `audio/eqFilters.ts` over a live spectrum from the studio strip, nodes to
+  drag; `EqBands` knobs), Dynamics, Input, Presets, Desk. The EQ is 6 bands + low/high cuts
+  (`mixerModel` `EqSchema`; the old 3-band EQ converts on load). Presets, imported EQs and desks
+  share Lampstand's device-neutral model and fitting (`src/engine/audio/`: `processing.ts`,
+  `eqText.ts`, `desk.ts` profiles, `osc.ts`; tested); `audio/channelProcessing.ts` converts Onda
+  channels. Presets and desk settings are per-computer stores (`state/presets.ts`,
+  `state/desk.ts`); the desk's profile and address go with each IPC call to main's
+  `electron/desk/deskLink.ts` (UDP, Zod-checked, one request at a time).
+- **Docks registry**: `docks/registry.tsx` maps each `DockId` to its title, icon, body, header actions and
+  feature. A new dock = an id in `DOCK_IDS` + `HOME_ZONE`, and a registry entry.
+- **Look ("studio-grade")**: neutral graphite surfaces (`bg`, `panel`, `raised`, `overlay`), hairline
+  borders, the faint `--edge`; colour means state, like broadcast gear: `live` red (on air, Go
+  live, recording), `preview` green (Preview tally), `warn` amber (Covered), one solid `accent`
+  for focus/selection (Appearance: blue, graphite, violet, amber; `--accent-ink` for text on it).
+  Tally outlines on the Preview (green) and Live (red) pictures and scene cards. No gradients,
+  glows, glass/blur or sparkles; primary buttons are off-white, `live` buttons flat red; corners
+  are tight (theme radii 4–12 px); the system font (SF Pro / Segoe UI) with SF Mono for numbers;
+  uppercase only on tallies. No continuous animations except the LIVE dot.
+- **Shell**: `shell/TopBar` (brand; `ChannelsStrip` from `shell/ChannelsBar.tsx`: a summary
+  button whose channels slide out to the right, each with on/off, viewers and likes, open state in
+  the layout store; the stream info chip (`shell/LiveTitle.tsx`: a dialog with thumbnail, title, description and each channel's status; `state/liveInfo.ts` applies through main's `LiveInfoService`, `src/electron/liveInfo/`, to the YouTube broadcast; `shell/useApplyLiveInfo` applies once when the stream goes live); OFFLINE/LIVE
+  state; Record; Go live), `shell/NavRail` (Studio, Channels; Chat and Guests show/hide; Panels,
+  Guide and Settings at the bottom), `shell/StatusBar`
+  (output summary from `lib/outputSummary.ts`; a monitor of the stream and Onda's real CPU and
+  memory, `lib/useAppMetrics.ts`, polled every 2 s while visible, that opens the Health panel).
+- **Logo and background** aren't docks: Settings › Logo & background, and the Logo / Background
+  buttons in the preview header (`studio/QuickLooks.tsx`) open the same controls
+  (`overlay/LogoControls.tsx`, `overlay/BackgroundOptions.tsx`) over the picture.
+- **Where shared things live** (use these, don't redeclare): `studio/contract.ts` (every type and
+  constant the page shares with main: IPC payloads, `mediaUrl`, `ACCOUNT_PLATFORMS`…; page code
+  never imports src/electron directly), `lib/format.ts` (`percent`, `seconds`, `fileSize`, `streamMode`),
+  `components/SectionLabel.tsx` (the small uppercase group label), `scenes/sceneItems.ts`
+  (`NO_ITEMS`, `cornerPlacement`, `FULL_FRAME`, `clampAspect`), `scenes/sceneModel.ts`
+  (`StageTarget`, `sceneFor`, `MAX_SCENES`), `lib/refPool.ts` (`LINGER_MS`), `lib/keys.ts`
+  (`isTypingTarget`, for every shortcut), `lib/useDismiss.ts` (outside click / Escape, with
+  `within` and `keepWhileTyping`), `components/Divider`, `components/MediaThumb`,
+  `components/Field` (`Row` for settings pages, `SwitchRow` for panels and popups),
+  `IconButton` (`active`, `tone="danger"`), `state/media.useMediaItems` (loads the library),
+  `state/ui.editStage`, `scenes/useSendLive`.
+- **Shared studio pieces**: `studio/usePlacementDrag.tsx` (move/resize/snap for items and the
+  logo, `AnchorBadge`), `lib/useMonitorSink.ts` (any player on the monitoring device),
+  `components/CameraProblemView.tsx` (why a camera isn't showing + Try again; `useCamera`
+  retries on devicechange), `state/selectionGuard.ts` (lets go of a selection that's no longer
+  on screen), `components/ErrorBoundary.tsx` (around App). Persisted stores load through
+  `lib/salvage.ts`: a bad saved value costs that value (item dropped, field defaulted), never
+  the whole store. Effects: one `EffectProcessor` per stage and item, one `MaskSource` per
+  camera stream (segmentation shared); no WebGL2 → the plain camera.
+- **Deleting asks first**: every delete or forget goes through `state/deletions.ts`
+  (removeSceneItem, deleteScene, removeMediaFile, removeDestination, forgetStreamKey,
+  disconnectAccount), which asks with `askConfirm` (`state/confirm.ts`, one `ConfirmDialog` in
+  App) and says what goes with it. A new delete belongs there, not inline in a button.
+- **Reusable UI** in `components/` (Button, IconButton, Badge/StatusBadge/FeatureBadge, Switch,
+  Slider, Segmented, Row/TextInput/Select, Popover/MenuItem, EmptyState, PlatformMark,
+  SoonPanel). Popovers and the stage items' toolbar open in the top layer (`lib/useTopLayer.ts`:
+  `popover` attribute, placed by `lib/placePopover.ts`), so no dock or stage edge covers or clips them. Tooltips: put `data-tip` (and `data-tip-side`: top, right) on an element;
+  `components/TooltipLayer.tsx` draws one tooltip in the top layer (never clipped by a panel,
+  placed by `lib/placeTip.ts`). Design tokens are in `styles.css` (`@theme`); the
+  accent is `data-accent` on `<html>`.
+- **Seeing it**: the window throttles animations when it's behind other windows. To screenshot or
+  drive it, launch with `--remote-debugging-port=<port>` and use CDP (`Page.bringToFront`,
+  `Runtime.evaluate`, `Page.captureScreenshot`); this Mac gives no accessibility access for
+  synthetic clicks.
+
 ## Engine modules (`src/engine/`)
 
 | Module | What it does | Key exports |
 |---|---|---|
-| `types.ts` | Settings schema (Zod), destinations, encoders, status and encoder message types | `StreamSettingsSchema`, `StreamDestination`, `STREAM_ENCODERS`, `StreamStatus`, `EncodeConfig`, `EncoderReport`, `EncoderChannel`, `recommendedKbps` |
+| `types.ts` | Settings schema (Zod), destinations, encoders, advanced encoding settings and what each encoder supports, status and encoder message types | `StreamSettingsSchema`, `EncodingSchema`, `DEFAULT_ENCODING`, `ENCODER_CAPS`, `ENCODER_NAMES`, `AUDIO_KBPS`, `StreamDestination`, `STREAM_ENCODERS`, `StreamStatus`, `EncodeConfig`, `EncoderReport`, `EncoderChannel`, `recommendedKbps` |
 | `ffmpegArgs.ts` | ffmpeg's whole command line; addresses, keys, progress parsing, recording names (pure) | `buildArgs`, `videoCodecArgs`, `colourFilter`, `destinationUrl`, `directUrl`, `isStreamUrl`, `isDirectUrl`, `cleanStreamKey`, `plausibleKey`, `redactKeys`, `destinationFailure`, `encoderFailed`, `parseProgress`, `pickEncoder`, `teeEscape`, `sendBufferBytes`, `STALLED_WRITE_US`, `recordingName`, `freeName` |
 | `ffmpeg.ts` | Finding ffmpeg; what it can do (protocols, encoders that really work, AAC); TLS setup | `configureFfmpeg`, `findFfmpeg`, `hasGoodTls`, `tlsOptionsFor`, `probeProtocols`, `probeEncoders`, `probeAacEncoder` |
 | `certificates.ts` | The Mac's trusted roots for mbedTLS; checking ffmpeg accepts the file | `usableRoots`, `caFileLoads` |
@@ -85,7 +282,8 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
 | `bitrate.ts` | Adaptive bitrate (lower on delay, climb back, ceiling, reconnect advice) | `BitrateController` |
 | `audioClock.ts` | Sound kept to the clock (silence for gaps, late batches dropped, drift nudge) | `AudioClock`, `BYTES_PER_SECOND` |
 | `soundWatch.ts` | Live but silent for 15 s | `SoundWatch`, `SILENT_MS` |
-| `health.ts` | CPU/memory sampling of a process; "struggling" | `sampleProcess`, `isStruggling`, `Ring`, `parsePs` |
+| `health.ts` | CPU/memory sampling of a process; "struggling", "keeping up again" | `sampleProcess`, `isStruggling`, `isKeepingUp`, `Ring`, `parsePs` |
+| `recovery.ts` | Can't keep up: warn, ease off, lighten, and come back (no flip-flopping) | `Recovery`, `RESTORE_SAMPLES` |
 | `reachability.ts` | Is a destination's server answering (TCP connect, never the key) | `endpointOf`, `anyReachable` |
 | `benchmark.ts` | "Check this computer": test encodes per mode | `runBenchmark`, `benchmarkArgs`, `pickBenchmarkMode` |
 | `performance.ts` | Light/Balanced/Quality/Custom profiles; Auto from the machine | `resolvePerformance`, `autoMode`, `performanceProfile`, `streamSize` |
@@ -106,7 +304,70 @@ each offscreen paint's shared texture and sends it to the encoding page and prev
 (`StreamEncoder`, talks over an `EncoderChannel`), `encoder.worker.ts` (frame clock + WebCodecs
 `VideoEncoder`, caps probe, stats, keyframes, on-the-fly bitrate), `pcmTap.worklet.js`.
 
-## The session (to build: `src/electron/session.ts`)
+## The session (`src/electron/session.ts`; built: CPU pipeline, restarts with backoff)
+
+**As built:** the studio sends `ProgramPart`s (`studio/program/feed.ts`: Live's copy, logo, cover,
+background track, mixer) through main (`programWindow.ts`) to a hidden offscreen window at the
+stream size (`onda://app/program/`), which draws `Picture` and mixes sound (mics at their faders,
+media through the Media channel, master + limiter) into the PCM tap. `Session` writes its paints
+(BGRA, `FramePump`) to ffmpeg stdin and the PCM (`AudioClock`) to fd 3, `buildArgs` to every
+channel (`sessionPlan.toEngineDestination`; keys from `SecretStore` in main) and the recording
+(Movies/Onda). Status to the studio (`state/session.ts`). The window is audio-muted; media loads
+with CORS (`onda-media` is `corsEnabled`, allowed for Onda's origins only).
+
+**CPU pipeline upload guard**: `delayMs` = sound clock − ffmpeg's time; `engine/uploadGuard.ts`
+restarts lower (×0.7, floor `floorFor`: 35 % of the target, at least 1500 kb/s at 1080p, 1000 at 720p, 600 at 540p) after 6 s behind and not draining, at most every 30 s, after
+`anyReachable`; a stall (falling behind ≥ 0.85 s/s: nothing getting through) never lowers (a
+fresh connection after 20 s; a dead one times out in ffmpeg after 5 s and reconnects); at the
+floor it restarts only for a backlog ≥ 10 s (a break costs viewers more than a delay); late
+frames while > 1 s behind or in the first 20 s don't count against the computer
+(`droppedUpload`); Lighten starts the lighter mode at the bitrate the upload was carrying; a restart that drops the backlog
+(catch-up, lower, mode change) with nothing recording gives ffmpeg 300 ms, not 6 s, to exit
+(it spent the grace pushing the dropped backlog through the dip: a 7 s gap, now ~0.3 s);
+`adaptedKbps`/`advice: 'upload'` reach the status bar and a notice. A "stream health" line every
+10 s (paint cost, delay, late frames, audio, `loopMaxMs`: main-process stalls). The log is also
+on disk: `logs/onda.log` in userData (`src/electron/logFile.ts`, redacted lines, 5 MB + one old
+file). For tuning on real networks and machines: an `upload dip` line per dip
+(`engine/dipTrace.ts`: shape once a second, peak, growth s/s, how it ended); a `main stalled`
+line for each main-process block ≥ 200 ms while encoding (`src/electron/stallWatch.ts`: GC
+overlap, and what main did in the 3 s before via `noteActivity`); `ONDA_PROFILE_MAIN=1` writes
+a CPU profile of main per session to the same folder (`mainProfile.ts`). While a session runs, main holds
+`powerSaveBlocker` 'prevent-app-suspension' (App Nap throttled main's timers when the window was
+covered: 330–350 ms stalls, each a sound glitch). `AudioClock` nudges drift back to within
+5 ms once it passes 40 ms (judged after each batch), instead of stopping at the edge. **Health panel** (status bar): stream tiles with 2 minutes of history
+(`lib/streamHistory.ts`, sampled in `HealthMonitor` even while closed), ffmpeg's CPU/memory added
+to Onda's (`appMetrics` + `session.encoderPid`); `kbps` falls back to the recording's growth, else
+the target (`kbpsSource`), since ffmpeg reports N/A when tee'ing or writing MP4. `isStruggling`
+(every 2 s) → `advice: 'computer'`; one burst of late frames doesn't count. **Can't keep up**: `engine/recovery.ts`
+(`Recovery`, tested) decides each 2 s sample: warn and ease off the studio (status `easeOff` →
+`state/relief.ts`: Edit preview paused with "Show preview", studio camera effects at every
+other frame via `effects/frameStride.ts`, which only the studio sets); clear after 30 s keeping
+up (`isKeepingUp`; a struggle after having come back keeps the ease-off for the session); `autoLighten` steps down 30 s after the
+warning; lightened and 2 minutes steady → back up one mode (by itself with `autoLighten`, else
+offered: `canRestore`, `restoreTo`); struggling within 5 minutes of going back up → stays light.
+Mode changes ≥ 60 s apart; switching `autoLighten` while live applies at once (`session.setAutoLighten`). `Session.lighten` / `restore` (stack `heavier`; `lighterProfile`;
+settings unchanged; each a new recording part; the stream window is resized in place, never
+reloaded, so its videos, music and effects carry on). Notices: `shell/recoveryNotices.ts` (tested). A recording started with the stream
+(`recordingWithStream`) ends with it. YouTube readings: `src/electron/youtube/` (shared
+`findLiveBroadcast` with the "Stream now" fallback, `broadcastStats`, `channelStreams`;
+`keyChannels.ts`: which connected channel a destination's key opens (each channel's own key
+list, cached 10 min), a channel's keys by name and saving one for a destination (page:
+`state/streamKeys` `channels`/`takeChannelKey`, `platforms/ChannelKeys.tsx`); chat, live stats
+and stream info all use the key's channel, never just the first connected;
+`LiveStatsService` follows the session, posts `LiveStats` to `state/liveStats.ts`; with the
+key's `streamId` it also reads YouTube's own view, `ingestView` (stream active/inactive, health
+good/ok/bad/noData, the bound broadcast's state, privacy, auto-start), logs `youtube sees` on
+each change, and the page turns it into `youtubeProblem`: Health banner, channel chip, a notice.
+Onda's "On air" only means ffmpeg is sending; this is whether viewers get it).
+
+**Reconnecting** is ported (below): a channel that drops after being live, or ffmpeg exiting
+then, goes to `reconnectLater` (status `error: 'reconnecting'`, RECONNECTING pill, notices
+"Connection lost" / "Back on air", live timer kept). **Stream outputs have a ~4 s queue**
+(`use_fifo`, `STREAM_QUEUE_PACKETS`): measured through a relay that stalls 400 ms every 2 s, the
+ticker went from 49 frozen frames and jumps of up to 28 px in 15 s to an even 2 px a frame.
+
+**Still to port from the blueprint below:** the GPU pipeline, ABR (CPU pipeline has the upload
+guard), fallback ingests, the stuck-first-start switch, health sampling, preview frames.
 
 Lampstand's `StreamController` (`reference/lampstand/main/streamController.ts`, 1,678 lines) is
 the blueprint. It's coupled to Lampstand's settings, windows and IPC, so it wasn't copied into
@@ -191,7 +452,11 @@ restarted.
 - **Mac**: ship Onda's own ffmpeg (mbedTLS) or RTMPS stalls. This dev Mac has **no Rosetta**:
   the mac-x64 binary can only be checked statically (`file`, `otool`), never run.
 - **Windows**: ffmpeg 9.0.2 (Gyan's build) pinned in `prepareFfmpeg.mjs`; every hardware encoder
-  is listed whatever the GPU, hence `probeEncoders`. WebCodecs hardware H.264 goes through Media
+  is listed whatever the GPU, hence `probeEncoders`. ffmpeg runs above normal priority (Windows
+  allows it; macOS needs root, so there it stays normal); `disable-renderer-backgrounding` keeps
+  the hidden stream window's priority; `powerSaveBlocker` keeps the PC awake while live. The
+  Health panel's encoder CPU/memory is Mac-only (`sampleProcess` uses `ps`). Never run on
+  Windows yet: see TODO.md › Windows. WebCodecs hardware H.264 goes through Media
   Foundation; `isConfigSupported` decides GPU vs CPU.
 - **`ELECTRON_RUN_AS_NODE`** is set in this machine's shell (from the editor): Electron then runs
   as plain Node. Launch the app and Playwright with `env -u ELECTRON_RUN_AS_NODE …`.

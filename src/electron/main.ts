@@ -1,0 +1,258 @@
+import { DeskLink } from './desk/deskLink';
+import { app, BrowserWindow, powerSaveBlocker, shell } from 'electron';
+import { join } from 'node:path';
+import { configureFfmpeg } from '../engine/ffmpeg';
+import { consoleLogger } from '../engine/logger';
+import { Accounts } from './accounts/accounts';
+import { GOOGLE } from './accounts/google';
+import { KeyChannels } from './youtube/keyChannels';
+import { LogFile } from './logFile';
+import { MainProfile } from './mainProfile';
+import { StallWatch } from './stallWatch';
+import { openLoopback } from './accounts/loopback';
+import { ChatHub } from './chat/chatHub';
+import { LiveInfoService } from './liveInfo/liveInfo';
+import { thumbnailFrom } from './liveInfo/thumbnail';
+import { ProgramWindow } from './programWindow';
+import { Session } from './session';
+import { LiveStatsService } from './youtube/liveStats';
+import { registerIpc, streamKeyName } from './ipc';
+import { Channels, type ChatEvent } from './ipcContract';
+import { MediaLibrary } from './media/mediaLibrary';
+import { APP_ORIGIN, handleAppScheme, registerSchemes } from './appProtocol';
+import { handleMediaScheme } from './media/mediaProtocol';
+import { SecretStore } from './secretStore';
+import { installDevCsp, installGuards, secureWebPreferences } from './security/hardening';
+import { isTrustedPageUrl } from './security/trust';
+
+/** The top bar's height; the page draws its own title bar to match (see TopBar.tsx). */
+const TITLE_BAR_HEIGHT = 52;
+const BACKGROUND = '#07070a';
+
+/** The log on disk too (redacted lines only), so a stream can be looked into afterwards. */
+const logFile = new LogFile();
+const log = consoleLogger('main', (line) => logFile.write(line));
+const here = import.meta.dirname;
+const rendererDir = join(here, '../renderer');
+
+const isOurPage = (url: string | undefined): boolean =>
+  isTrustedPageUrl(url, process.env.ELECTRON_RENDERER_URL, `${APP_ORIGIN}/`);
+
+/** The studio window; `onGone` runs when it closes or its page crashes. */
+function createStudioWindow(onGone: () => void): BrowserWindow {
+  const mac = process.platform === 'darwin';
+  const win = new BrowserWindow({
+    width: 1480,
+    height: 920,
+    minWidth: 1100,
+    minHeight: 680,
+    show: false,
+    backgroundColor: BACKGROUND,
+    title: 'Onda',
+    // The studio draws its own title bar: traffic lights inset on the Mac, overlay buttons on Windows.
+    titleBarStyle: 'hidden',
+    ...(mac
+      ? { trafficLightPosition: { x: 18, y: 18 } }
+      : {
+          titleBarOverlay: { color: BACKGROUND, symbolColor: '#a1a1aa', height: TITLE_BAR_HEIGHT },
+        }),
+    webPreferences: secureWebPreferences(join(here, '../preload/studio.cjs')),
+  });
+  win.once('ready-to-show', () => win.show());
+  win.on('closed', onGone);
+  win.webContents.on('render-process-gone', onGone);
+
+  const dev = process.env.ELECTRON_RENDERER_URL;
+  if (dev) void win.loadURL(`${dev}/studio/index.html`);
+  else void win.loadURL(`${APP_ORIGIN}/studio/index.html`);
+  return win;
+}
+
+/** main → page events, only to Onda's own pages. */
+function postToPages(channel: string, payload?: unknown): void {
+  for (const win of BrowserWindow.getAllWindows())
+    if (isOurPage(win.webContents.getURL())) win.webContents.send(channel, payload);
+}
+
+/** Back to Onda after signing in in the browser. */
+function focusApp(): void {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  if (process.platform === 'darwin') app.focus({ steal: true });
+  win.focus();
+}
+
+app.setName('Onda');
+registerSchemes();
+// The stream is drawn in a hidden window: Chromium would treat it as a background page and,
+// on Windows, lower its process priority (backgroundThrottling covers its timers, not that).
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+void app.whenReady().then(() => {
+  log.info('Onda started', {
+    version: app.getVersion(),
+    log: logFile.open(join(app.getPath('userData'), 'logs')),
+  });
+  handleAppScheme(rendererDir);
+  installGuards(log, isOurPage);
+  installDevCsp();
+  // The packaged app carries its ffmpeg in Resources/resources/ffmpeg (electron-builder's
+  // extraResources); from the source, the engine finds resources/ffmpeg/<platform>-<arch>.
+  configureFfmpeg({
+    dataDir: app.getPath('userData'),
+    shippedDir: app.isPackaged ? join(process.resourcesPath, 'resources', 'ffmpeg') : null,
+  });
+  const media = new MediaLibrary(join(app.getPath('userData'), 'media-library.json'));
+  handleMediaScheme(media, (origin) => isOurPage(`${origin}/`));
+  const secrets = new SecretStore(join(app.getPath('userData'), 'secrets.json'));
+  const accounts = new Accounts({
+    secrets,
+    fetch: (input, init) => fetch(input, init),
+    openLoopback,
+    openBrowser: (url) => shell.openExternal(url),
+    focusApp,
+    log: log.child('accounts'),
+    google: {
+      clientId: GOOGLE.clientId,
+      clientSecret: import.meta.env.MAIN_VITE_GOOGLE_CLIENT_SECRET,
+    },
+  });
+  const keyChannels = new KeyChannels({
+    channels: () => accounts.channels('youtube'),
+    accessToken: (id) => accounts.accessToken('youtube', id),
+    dropToken: (id) => accounts.dropAccess('youtube', id),
+    getKey: (id) => secrets.get(streamKeyName(id)),
+    saveKey: (id, key) => secrets.set(streamKeyName(id), key),
+    fetch: (input, init) => fetch(input, init),
+    log: log.child('key-channels'),
+  });
+  accounts.onChange(() => keyChannels.invalidate());
+  /** The connected channel the first of these destinations' keys opens. */
+  const channelOfFirst = async (ids: string[]): Promise<string | null> => {
+    for (const id of ids) {
+      const found = await keyChannels.ofDestination(id).catch(() => null);
+      if (found?.state === 'channel') return found.id;
+    }
+    return null;
+  };
+  const chat = new ChatHub({
+    channelFor: (_platform, ids) => channelOfFirst(ids),
+    accounts,
+    fetch: (input, init) => fetch(input, init),
+    post: (e: ChatEvent) => postToPages(Channels.chatEvent, e),
+    log: log.child('chat'),
+  });
+  accounts.onChange(() => postToPages(Channels.accountsChanged));
+  const dev = process.env.ELECTRON_RENDERER_URL;
+  const program = new ProgramWindow({
+    preload: join(here, '../preload/program.cjs'),
+    url: dev ? `${dev}/program/index.html` : `${APP_ORIGIN}/program/index.html`,
+    isOurPage,
+    log: log.child('program'),
+  });
+  const liveStats = new LiveStatsService({
+    channels: () =>
+      Promise.all(
+        (session?.streamingTo('youtube') ?? []).map((id) =>
+          keyChannels.ofDestination(id).catch(() => ({ state: 'unknown' as const })),
+        ),
+      ),
+    accessToken: (id) => accounts.accessToken('youtube', id),
+    dropToken: (id) => accounts.dropAccess('youtube', id),
+    fetch: (input, init) => fetch(input, init),
+    post: (s) => postToPages(Channels.liveStats, s),
+    log: log.child('live-stats'),
+  });
+  // While a stream or recording runs: log main-process stalls with their cause, and (developers,
+  // ONDA_PROFILE_MAIN=1) record a CPU profile of main for the session.
+  const stalls = new StallWatch(log.child('stall'));
+  // While a stream or recording runs, macOS mustn't nap Onda (App Nap throttles its timers when
+  // the window is covered: logged live as 330–350 ms stalls, each a glitch in the sound) or
+  // put the computer to sleep. The screen may still sleep.
+  let awake: number | null = null;
+  const keepAwake = (on: boolean): void => {
+    if (on && awake === null) {
+      awake = powerSaveBlocker.start('prevent-app-suspension');
+      log.info('keeping the computer awake while live');
+    } else if (!on && awake !== null) {
+      powerSaveBlocker.stop(awake);
+      awake = null;
+    }
+  };
+  const profile = MainProfile.enabled()
+    ? new MainProfile(join(app.getPath('userData'), 'logs'), log.child('profile'))
+    : null;
+  session = new Session({
+    program,
+    getKey: (id) => secrets.get(streamKeyName(id)),
+    videosDir: app.getPath('videos'),
+    post: (status) => {
+      if (status.state === 'idle') {
+        stalls.stop();
+        keepAwake(false);
+        void profile?.stop();
+      } else {
+        stalls.start();
+        keepAwake(true);
+        void profile?.start();
+      }
+      postToPages(Channels.sessionStatus, status);
+      // Through a restart ('starting' again) too, so the readings don't blink off.
+      const onAir = status.streaming && (status.state === 'live' || status.state === 'starting');
+      liveStats.follow(onAir && (session?.streamingTo('youtube').length ?? 0) > 0);
+    },
+    log: log.child('session'),
+  });
+  const liveInfo = new LiveInfoService({
+    channels: (ids) =>
+      Promise.all(
+        ids.map((id) => keyChannels.ofDestination(id).catch(() => ({ state: 'unknown' as const }))),
+      ),
+    accessToken: (id) => accounts.accessToken('youtube', id),
+    fetch: (input, init) => fetch(input, init),
+    thumbnail: async (id) => {
+      const found = await media.resolve(id);
+      return found ? thumbnailFrom(found.path) : null;
+    },
+    log: log.child('live-info'),
+  });
+  // The sound desk link (OSC): no socket until the creator reads or sends something.
+  const desk = new DeskLink(log.child('desk'));
+  app.on('will-quit', () => desk.close());
+  registerIpc({
+    isOurPage,
+    media,
+    secrets,
+    accounts,
+    chat,
+    keyChannels,
+    session,
+    liveInfo,
+    desk,
+    log: log.child('ipc'),
+  });
+  // The page stops following chat when its panel closes; if the window closes or its page
+  // crashes first, main stops it (the API allowance is spent per poll).
+  const stopChat = (): void => void chat.watch(false);
+  createStudioWindow(stopChat);
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createStudioWindow(stopChat);
+  });
+});
+
+/** The live session (set once the app is ready). */
+let session: Session | null = null;
+
+// Quitting while recording: let ffmpeg finish the file first.
+let finishing = false;
+app.on('before-quit', (e) => {
+  if (finishing || !session?.current.recording) return;
+  e.preventDefault();
+  finishing = true;
+  void session.shutdown().finally(() => app.quit());
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});

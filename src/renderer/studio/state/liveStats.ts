@@ -1,0 +1,89 @@
+import { create } from 'zustand';
+import type { AccountPlatform, LiveStats } from '../contract';
+
+interface LiveStatsState {
+  /** The newest readings per platform (absent: none yet). */
+  stats: Partial<Record<AccountPlatform, LiveStats>>;
+}
+
+/** Viewers and likes from main, while live on a signed-in platform. */
+export const useLiveStatsStore = create<LiveStatsState>()(() => ({ stats: {} }));
+
+/** Listen for readings (App does, for the page's life). */
+export function followLiveStats(): () => void {
+  return window.onda.liveStats.on((s) =>
+    useLiveStatsStore.setState((st) => ({ stats: { ...st.stats, [s.platform]: s } })),
+  );
+}
+
+/** Why there are no readings, in words (null when there are, or nothing to say). */
+export function liveStatsProblem(s: LiveStats | undefined): string | null {
+  switch (s?.state) {
+    case 'otherChannel':
+      return 'Your stream key is from a YouTube channel Onda isn’t connected to, so it can’t see the stream’s chat, viewers or likes. Connect that channel in the YouTube destination (Google asks which channel, Brand Accounts included).';
+    case 'noBroadcast':
+      return 'YouTube shows nothing live on the key’s channel yet.';
+    case 'notConnected':
+      return 'Connect your YouTube channel to see viewers and likes.';
+    case 'quota':
+      return 'YouTube’s daily API allowance is used up; readings come back tomorrow.';
+    case 'error':
+      return 'Can’t reach YouTube for the readings; retrying.';
+    case 'live':
+    case 'off':
+    case undefined:
+      return null;
+  }
+}
+
+export interface YouTubeProblem {
+  /** Which problem (a notice is given once per kind). */
+  kind: 'notReceiving' | 'poor' | 'noEvent' | 'notStarted' | 'private';
+  title: string;
+  body: string;
+}
+
+const UPLOAD_HELP =
+  'Your upload isn’t carrying the stream: move closer to the router, use a wired connection, stop other uploads, or pick a lighter quality. A phone hotspot is often too unsteady for live video.';
+
+/**
+ * What YouTube itself says about the stream, when that isn't "fine". Onda shows "On air" as soon
+ * as it is sending; this is the check that it reaches viewers. Null: fine, or YouTube didn't say.
+ */
+export function youtubeProblem(s: LiveStats | undefined): YouTubeProblem | null {
+  const v = s?.ingest;
+  if (!s || s.state === 'off' || !v) return null;
+  if (v.stream === 'inactive' || v.stream === 'ready' || v.health === 'noData')
+    return {
+      kind: 'notReceiving',
+      title: 'YouTube isn’t receiving your stream',
+      body: `Onda is sending, but YouTube says nothing is arriving, so viewers see nothing. ${UPLOAD_HELP}`,
+    };
+  if (v.health === 'bad')
+    return {
+      kind: 'poor',
+      title: 'YouTube gets too little of your stream',
+      body: `YouTube rates the stream’s health as bad: viewers see buffering, or the stream may not show as live. ${UPLOAD_HELP}`,
+    };
+  if (v.stream === 'active' && v.broadcast === null && s.state !== 'live')
+    return {
+      kind: 'noEvent',
+      title: 'YouTube receives your stream but isn’t showing it',
+      body: v.others.length
+        ? 'Your YouTube live event uses a different stream key from the one Onda sends to. In YouTube Studio › Go live › Stream, check which key is selected and use that one in Onda (Channels › YouTube › stream key), or select Onda’s key there.'
+        : 'No YouTube live event uses the stream key Onda sends to. Open YouTube Studio › Go live (it creates the event), check the stream key selected there is the one Onda uses, and make sure live streaming is enabled on the channel.',
+    };
+  if ((v.broadcast === 'ready' || v.broadcast === 'testing') && v.autoStart !== true)
+    return {
+      kind: 'notStarted',
+      title: 'Your YouTube event hasn’t started',
+      body: 'YouTube is receiving the stream, but the event is waiting for you: press Go live in YouTube Studio (or turn on Auto-start in the event’s settings).',
+    };
+  if (v.privacy === 'private')
+    return {
+      kind: 'private',
+      title: 'Your YouTube stream is private',
+      body: 'Only you can see it. Change its visibility in YouTube Studio for viewers to find it.',
+    };
+  return null;
+}

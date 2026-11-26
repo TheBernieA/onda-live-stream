@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050414"/><stop offset="0.55" stop-color="#1a0b3d"/><stop offset="0.56" stop-color="#0a0618"/><stop offset="1" stop-color="#05030d"/></linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05030d" stop-opacity="1"/><stop offset="0.35" stop-color="#05030d" stop-opacity="0"/></linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <g stroke="#c026d3" stroke-width="2" opacity="0.8" filter="url(#glow)">
+    <path d="M0 600 H1920 M0 640 H1920 M0 700 H1920 M0 780 H1920 M0 890 H1920 M0 1040 H1920"/>
+    <path d="M960 600 L960 1080 M960 600 L640 1080 M960 600 L1280 1080 M960 600 L320 1080 M960 600 L1600 1080 M960 600 L0 1080 M960 600 L1920 1080 M960 600 L-480 1080 M960 600 L2400 1080"/>
+  </g>
+  <rect y="594" width="1920" height="486" fill="url(#fade)"/>
+  <rect y="596" width="1920" height="4" fill="#f0abfc" opacity="0.7" filter="url(#glow)"/>
+</svg>

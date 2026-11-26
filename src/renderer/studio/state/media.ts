@@ -1,0 +1,70 @@
+import { useEffect } from 'react';
+import { create } from 'zustand';
+import type { MediaItem } from '../contract';
+import { useCoverStore } from './cover';
+import { useStudioStore } from './studio';
+import { useUiStore } from './ui';
+import { usePlayerStore } from './player';
+
+/** The media library as main has it (main keeps the files; this is the list). */
+interface MediaState {
+  items: MediaItem[];
+  loaded: boolean;
+  load: () => Promise<void>;
+  /** The system's file picker; what it added. */
+  pick: () => Promise<MediaItem[]>;
+  /** Files dropped on the page. */
+  addFiles: (files: File[]) => Promise<void>;
+  remove: (id: string) => Promise<void>;
+}
+
+const merge = (have: MediaItem[], added: MediaItem[]): MediaItem[] => [
+  ...have,
+  ...added.filter((a) => !have.some((h) => h.id === a.id)),
+];
+
+/** The media library, loaded from main the first time something shows it. */
+export function useMediaItems(): MediaItem[] {
+  const items = useMediaStore((s) => s.items);
+  const load = useMediaStore((s) => s.load);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return items;
+}
+
+export const useMediaStore = create<MediaState>()((set, get) => {
+  const took = (added: MediaItem[] | null, offered: number): void => {
+    if (added) set((s) => ({ items: merge(s.items, added) }));
+    const skipped = offered - (added?.length ?? 0);
+    if (offered > 0 && skipped > 0) {
+      useUiStore.getState().notify({
+        tone: 'error',
+        title: `${skipped} file${skipped > 1 ? 's' : ''} not added`,
+        body: 'Onda takes MP4, MOV and WebM video; MP3, M4A, WAV, OGG and FLAC audio; PNG, JPEG, GIF and WebP pictures.',
+      });
+    }
+  };
+  return {
+    items: [],
+    loaded: false,
+    load: async () => {
+      if (get().loaded) return;
+      const items = await window.onda.media.list();
+      set({ items: items ?? [], loaded: true });
+    },
+    pick: async () => {
+      const added = (await window.onda.media.pick()) ?? [];
+      set((s) => ({ items: merge(s.items, added) }));
+      return added;
+    },
+    addFiles: async (files) => took(await window.onda.media.add(files), files.length),
+    remove: async (id) => {
+      await window.onda.media.remove(id);
+      set((s) => ({ items: s.items.filter((i) => i.id !== id) }));
+      useStudioStore.getState().removeMedia(id);
+      useCoverStore.getState().forgetMedia(id);
+      if (usePlayerStore.getState().mediaId === id) usePlayerStore.getState().stop();
+    },
+  };
+});

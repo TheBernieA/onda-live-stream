@@ -9,3 +9,7 @@ test-results
 # ffmpeg binaries (built or downloaded by scripts/prepareFfmpeg.mjs); only the README is kept
 resources/ffmpeg/*/
 resources/ffmpeg/.build/
+
+# Local build values (OAuth client secrets)
+.env.local
+.env.*.local
