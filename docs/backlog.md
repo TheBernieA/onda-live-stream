@@ -18,7 +18,8 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Stream settings move to main's settings store | Planned | Today they're per-computer prefs in localStorage (`state/prefs.ts`). |
 | Check a stream key works before going live | Investigate | A test connection to the ingest (reachability exists; a key test means a short publish). |
 | End-to-end tests | Planned | Record, stream to a local RTMP server, reconnect (port `reference/lampstand/e2e/`). |
-| Fallback ingest and stuck-first-start | Planned | YouTube RTMPS ↔ RTMP when the first can't connect; switch after 15 s stuck (blueprint in CLAUDE.md). Reconnecting after a drop is built. |
+| "Connecting" until a server answers | Planned | ffmpeg's clock runs through the output queue before the RTMP handshake, so LIVE shows for a few seconds even when nothing gets through; "on air" (reconnect vs restart) already waits 10 s (`ON_AIR_MS`). |
+| GPU pipeline on Windows / Intel Mac | Untested | Built and measured on an M-series Mac only. |
 
 ## Picture
 
@@ -121,7 +122,7 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | NVENC spatial AQ / multipass by default | Investigate | Available as advanced settings already; default unchanged. |
 | x264 strict CBR (`nal-hrd=cbr`) | Investigate | |
 | Balanced at 4–4.5 Mb/s | Investigate | |
-| Adaptive bitrate on the CPU pipeline | Partly | `engine/uploadGuard.ts`: restarts lower when behind (a short break each time); never climbs back in a session. The GPU pipeline changes bitrate without a break. |
+| Adaptive bitrate on the CPU pipeline | Partly | `engine/uploadGuard.ts`: restarts lower when behind (a short break each time); never climbs back in a session. The GPU pipeline (the default where the hardware allows) changes bitrate without a break (`BitrateController`). |
 
 ## Shipping and platforms
 

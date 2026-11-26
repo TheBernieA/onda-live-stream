@@ -11,11 +11,13 @@ around it.
 Electron helpers and the hardware encoder are ported (`src/electron/`, `src/renderer/encoder/`);
 ffmpeg build scripts and binaries are in place. The **app shell and studio UI** exist (hardened
 window, dockable workspace, live title, logo overlay, mixer, settings with guide and feature list;
-see "The studio" below). **Going live works** (CPU pipeline): `src/electron/session.ts` +
-`programWindow.ts` + the stream page (`src/renderer/program`, drawing `studio/Picture` and mixing
-in `program/ProgramSound` + `lib/streamMix.ts`). **Not built yet:** the GPU pipeline, adaptive
-bitrate and the full reconnect logic below, EQ/comp/gate on the stream, desktop audio, platform
-title sync. Next steps are in `docs/roadmap.md`.
+see "The studio" below). **Going live works** on both pipelines (GPU by default where the hardware
+allows, CPU otherwise): `src/electron/session.ts` + `programWindow.ts` + the stream page
+(`src/renderer/program`, drawing `studio/Picture`, mixing in `program/ProgramSound` +
+`lib/streamMix.ts`, encoding with `renderer/encoder` on the GPU pipeline). Adaptive bitrate (GPU),
+the upload guard (CPU), reconnects, backup ingests and the stuck-start switch are built. **Not
+built yet:** preview frames for other windows, the e2e suite. Next steps are in
+`docs/roadmap.md`.
 
 Read `docs/engine.md` before touching streaming: it explains every behaviour below and why.
 
@@ -279,7 +281,9 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
 | `framePump.ts` | CPU pipeline: frames to ffmpeg on wall-clock time, owed frames | `FramePump` |
 | `flv.ts` | GPU pipeline: FLV header, avcC sequence header, video tags with real timestamps | `FLV_HEADER`, `flvSequenceHeader`, `flvFrame` |
 | `backlog.ts` | Seconds of video waiting for ffmpeg | `Backlog` |
-| `bitrate.ts` | Adaptive bitrate (lower on delay, climb back, ceiling, reconnect advice) | `BitrateController` |
+| `bitrate.ts` | Adaptive bitrate (lower on delay, climb back, ceiling, reconnect advice; floor 12 % of each target; `reset(target, start)`) | `BitrateController` |
+| `flvFeed.ts` | GPU pipeline into ffmpeg: open at a keyframe with its avcC, skip ahead past 1.2 s of backlog, resume under 0.3 s (pure) | `FlvFeed`, `MAX_BACKLOG_S`, `RESUME_BACKLOG_S` |
+| `pipeline.ts` | Which pipeline (GPU possible?), "couldn't connect" lines, stuck-start / quick-exit / on-air times | `gpuPossible`, `capsKey`, `connectFailed`, `STUCK_START_MS`, `QUICK_EXIT_MS`, `ON_AIR_MS` |
 | `audioClock.ts` | Sound kept to the clock (silence for gaps, late batches dropped, drift nudge) | `AudioClock`, `BYTES_PER_SECOND` |
 | `soundWatch.ts` | Live but silent for 15 s | `SoundWatch`, `SILENT_MS` |
 | `health.ts` | CPU/memory sampling of a process; "struggling", "keeping up again" | `sampleProcess`, `isStruggling`, `isKeepingUp`, `Ring`, `parsePs` |
@@ -366,8 +370,28 @@ then, goes to `reconnectLater` (status `error: 'reconnecting'`, RECONNECTING pil
 (`use_fifo`, `STREAM_QUEUE_PACKETS`): measured through a relay that stalls 400 ms every 2 s, the
 ticker went from 49 frozen frames and jumps of up to 28 px in 15 s to an even 2 px a frame.
 
-**Still to port from the blueprint below:** the GPU pipeline, ABR (CPU pipeline has the upload
-guard), fallback ingests, the stuck-first-start switch, health sampling, preview frames.
+**GPU pipeline (built 2026-11-26)**: `gpuPossible` (shared textures, not broken this session,
+`ONDA_STREAM_PIPELINE !== 'cpu'`, encoder setting `auto`) → `ProgramWindow.start({ gpu: true })`
+(offscreen `useSharedTexture`; paints go through its `TextureRelay` to the page) → `probe` the
+size (the page's `StreamEncoder` answers a `caps` report; 4 s at most, cached per `capsKey`) →
+`buildArgs({ input: 'flv' })` → `program.encode(cfg)` (waits for the page's ready) → each encoded
+frame (`programVideo`, checked in main) through `FlvFeed` to stdin; the audio clock starts on the
+first frame and is topped up every 20 ms. IPC: `programEncode` / `programProbe` (main → page),
+`programVideo` / `programEncoder` (page → main; reports Zod-checked). An `error` report marks the
+GPU broken and restarts on the CPU pipeline (the window reopens for it); a crashed window
+restarts the encoder (`onReopen`). Lighten/restore resize the window in place and `begin` the
+encoder at the new size. **ABR** (`BitrateController`) runs only on the GPU pipeline
+(`adaptBitrate`: `{bitrate}` to the page, `reconnect` → `catchUp`, `advice: 'upload'` when
+starved); the upload guard only on the CPU pipeline. **Backup ingests**: `altIngest` per session;
+a quick refusal of a first start tries them once (`switchToFallbackIngest`), else
+`destinationFailed` with the reason; a first start not on air after `STUCK_START_MS` switches
+too; an ffmpeg without good TLS uses them from the start (`hasGoodTls`). **On air** = live for
+`ON_AIR_MS` (10 s): only then is a drop an outage (`reconnectLater`); before, it's a failed
+start (backoff). A hardware encoder that fails at once is dropped (`brokenEncoders`). **LIVE** waits
+for a stream server to answer (ffmpeg's verbose "Successfully connected", `parseConnected`; the
+rest of verbose dropped by `splitLevel`); each channel turns ok when its own server answers.
+
+**Still to port from the blueprint below:** preview frames for other windows.
 
 Lampstand's `StreamController` (`reference/lampstand/main/streamController.ts`, 1,678 lines) is
 the blueprint. It's coupled to Lampstand's settings, windows and IPC, so it wasn't copied into

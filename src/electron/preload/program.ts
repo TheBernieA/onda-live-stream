@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { EncodeConfig, EncoderChannel } from '../../engine/types';
 import { Channels } from '../ipcContract';
 import type { MediaItem } from '../mediaTypes';
+import { receiveGpuFrames } from './gpuFrames';
 import { listen } from './listen';
 
 /**
@@ -27,6 +29,19 @@ const api = {
       Channels.programPcm,
       new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength),
     ),
+  /**
+   * The GPU pipeline's encoder: the picture arrives as GPU frames, main says when to encode,
+   * and the encoded frames and the encoder's reports go back.
+   */
+  encoder: {
+    onFrame: receiveGpuFrames(),
+    onEncode: (cb) => listen(Channels.programEncode, cb),
+    sendVideo: (data, key, timestampUs, config) =>
+      ipcRenderer.send(Channels.programVideo, data, key, timestampUs, config),
+    reportEncoder: (r) => ipcRenderer.send(Channels.programEncoder, r),
+  } satisfies EncoderChannel,
+  /** main asks whether the hardware encoder can do a size (answered with a 'caps' report). */
+  onProbe: (cb: (cfg: EncodeConfig) => void): (() => void) => listen(Channels.programProbe, cb),
 } as const;
 
 export type ProgramApi = typeof api;

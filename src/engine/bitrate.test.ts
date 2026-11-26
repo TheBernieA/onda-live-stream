@@ -107,4 +107,27 @@ describe('adaptive bitrate', () => {
     c.reset(4500);
     expect(c.starved(40_000)).toBe(false);
   });
+
+  it('can start a new target lower, and climbs back from there once steady', () => {
+    const c = new BitrateController(6000);
+    c.reset(4000, 2500);
+    expect(c.current).toBe(2500);
+    let action = null;
+    for (let t = 0; t <= 12_000 && !action; t += 1000)
+      action = c.next({ delayMs: 100, sentKbps: 2500, at: t });
+    expect(action).toEqual({ kind: 'set', kbps: 3125, reason: 'recovered' });
+    c.reset(4000, 9000);
+    expect(c.current).toBe(4000);
+  });
+
+  it('takes its floor from each new target', () => {
+    const c = new BitrateController(3500);
+    c.reset(9000);
+    let kbps = c.current;
+    for (let t = 0; t < 60_000; t += 1000) {
+      const a = c.next({ delayMs: 2000, sentKbps: 100, at: t });
+      if (a?.kind === 'set') kbps = a.kbps;
+    }
+    expect(kbps).toBe(1080);
+  });
 });

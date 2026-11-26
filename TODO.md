@@ -13,8 +13,12 @@ _Updated 2026-11-24._
   `reference/lampstand/renderer-package/sceneRenderer.ts`.
 - [ ] **Real scene thumbnails.** Scene cards show a tint until the compositor renders them.
 - [ ] **True crossfade.** The fade is a fade-in of the new scene; a crossfade needs the compositor.
-- [ ] **GPU pipeline** (shared textures + WebCodecs hardware encoder, already ported) with the
-  CPU pipeline as the fallback. Today only the CPU pipeline runs.
+- [x] **GPU pipeline** (shared textures + WebCodecs hardware encoder; 2026-11-26) with the CPU
+  pipeline as the fallback (encoder chosen by hand, `ONDA_STREAM_PIPELINE=cpu`, a size the
+  hardware can't do, or a hardware failure mid-stream). Measured locally: 1080p30, 42–60 ms
+  delay, 11 ms encode, no late frames, 892/892 frames in stream and recording.
+- [ ] GPU pipeline on Windows (Media Foundation through WebCodecs; shared textures there) and on
+  an Intel Mac: never run.
 
 ## 2. Stay live through bad networks (from Lampstand's controller)
 - [x] CPU pipeline: delay measured and shown; `engine/uploadGuard.ts` restarts lower when the
@@ -22,18 +26,28 @@ _Updated 2026-11-24._
 - [x] Reconnect after a drop (Lampstand's logic: reachability checks, 10-minute window, the
   recording carries on); tested with a relay killed for 25 s.
 - [x] Stream outputs queued (`use_fifo`): network stalls no longer stutter the picture (measured).
-- [ ] Fallback ingest (YouTube RTMPS ↔ RTMP) and the stuck-first-start switch.
+- [x] Fallback ingest (YouTube/Facebook's other address, once, when the first start is refused)
+  and the stuck-first-start switch (not on air 15 s after a first start). Checked against a local
+  server that never answers; the YouTube/Facebook switch itself not tried on the real services.
+- [x] "On air" needs 10 s live (`ON_AIR_MS`): through the output queue ffmpeg's clock ran even
+  when a server never answered, so it looked live and reconnected forever.
+- [x] LIVE waits for a stream server to answer (ffmpeg's "Successfully connected", read at
+  verbose and the rest of verbose dropped); a channel shows ok once its own server answers. Checked
+  against a local server (LIVE at 1.3 s) and one that never answers (stays Connecting).
 - [x] Health panel live (stream tiles + history, encoder CPU/memory, "computer struggling"
   advice); log file in userData/logs.
 - [ ] Late frames come in bursts (ffmpeg briefly not taking input; 7–29 in 3 min recording on
   this Mac). A 6-frame input allowance halved them in one run; not conclusive, kept at 3.
-- [ ] CPU pipeline copies every 1080p paint (~250 MB/s of short-lived buffers; main swings
-  200–390 MB, no growth). The GPU pipeline removes it.
+- [x] CPU pipeline copies every 1080p paint (~250 MB/s of short-lived buffers; main swings
+  200–390 MB, no growth). The GPU pipeline removes it (0.2 ms of main per paint).
 - [ ] Find what made a real YouTube stream run 13 late frames/s (2026-11-24, Wi-Fi, 223 ms RTT):
   ask for the "stream health" lines from a real stream; not reproduced locally.
-- [ ] Adaptive bitrate (`BitrateController`): lower on delay, climb back.
-- [ ] Reconnects checked with `anyReachable`, a 10-minute outage window, fallback ingests.
-- [ ] Switch to a fallback ingest when the first start is stuck.
+- [x] Adaptive bitrate on the GPU pipeline (`BitrateController`): lowered 6000 → 720 kb/s on the
+  fly through a 250 kb/s relay, catch-up restart only when the server answers. The upload guard
+  stays for the CPU pipeline; never both.
+- [ ] ABR on a real slow uplink (Wi-Fi, mobile): tuned on Lampstand's measurements only.
+- [x] Reconnects checked with `anyReachable`, a 10-minute outage window, fallback ingests.
+- [x] Switch to a fallback ingest when the first start is stuck.
 - [x] Health sampling (CPU and memory of ffmpeg + app); advise Light when struggling.
 - [x] Can't keep up: the studio eases off (Edit paused, studio effects at half rate), "Lighten
   stream" (one mode lighter), optional auto-lighten (Settings › Output, off); all of it comes
