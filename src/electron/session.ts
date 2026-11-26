@@ -6,9 +6,11 @@ import { monitorEventLoopDelay, type IntervalHistogram } from 'node:perf_hooks';
 import { createInterface } from 'node:readline';
 import type { Writable } from 'node:stream';
 import { AudioClock } from '../engine/audioClock';
+import { BitrateController } from '../engine/bitrate';
 import { resolveDestinations } from '../engine/destinations';
 import {
   findFfmpeg,
+  hasGoodTls,
   probeAacEncoder,
   probeEncoders,
   probeProtocols,
@@ -17,15 +19,26 @@ import {
 import {
   buildArgs,
   destinationFailure,
+  encoderFailed,
   freeName,
+  hasFallbackIngest,
   parseProgress,
   pickEncoder,
   recordingName,
   redactKeys,
 } from '../engine/ffmpegArgs';
+import { FlvFeed } from '../engine/flvFeed';
 import { FramePump } from '../engine/framePump';
 import { DipTrace, type DipEnd, type DipSummary } from '../engine/dipTrace';
 import type { HealthSample } from '../engine/health';
+import {
+  capsKey,
+  connectFailed,
+  gpuPossible,
+  ON_AIR_MS,
+  QUICK_EXIT_MS,
+  STUCK_START_MS,
+} from '../engine/pipeline';
 import { Recovery, RESTORE_SAMPLES } from '../engine/recovery';
 import { anyReachable, endpointOf, type Endpoint } from '../engine/reachability';
 import { floorFor, UploadGuard } from '../engine/uploadGuard';
@@ -36,10 +49,11 @@ import {
   streamSize,
   type StreamProfile,
 } from '../engine/performance';
-import type { StreamSettings, StreamStatus } from '../engine/types';
-import type { ProgramWindow } from './programWindow';
+import type { EncodeConfig, EncoderReport, StreamSettings, StreamStatus } from '../engine/types';
+import type { EncodedFrame, ProgramWindow } from './programWindow';
 import { recordingFolder, toEngineDestination, type SessionDestination } from './sessionPlan';
 import { noteActivity } from './stallWatch';
+import { sharedTexturesAvailable } from './textureRelay';
 
 /** Restarts after ffmpeg stops on its own: 2, 5, 10, 20 s, then every 30 s (10 tries). */
 const BACKOFF_MS = [2000, 5000, 10_000, 20_000, 30_000];
@@ -79,6 +93,10 @@ const UPLOAD_LATE_MS = 1000;
 const HEALTH_LOG_MS = 10_000;
 /** Wait at most this long for the stream window's first frame. */
 const FIRST_FRAME_MS = 4000;
+/** Wait at most this long to hear whether the hardware encoder can do a size. */
+const CAPS_TIMEOUT_MS = 4000;
+/** GPU pipeline: the sound is topped up to the clock this often (no frame pump to do it). */
+const AUDIO_TICK_MS = 20;
 
 export interface SessionRequest {
   stream: boolean;
@@ -185,13 +203,58 @@ export class Session {
   private down = new Set<string>();
   /** Each channel's server (for checking the network before a restart). */
   private endpointById = new Map<string, Endpoint>();
+  /** Which pipeline this run encodes on (docs/engine.md). */
+  private pipeline: 'gpu' | 'cpu' = 'cpu';
+  /** What the hardware encoder said about each size (capsKey), and who's waiting to hear. */
+  private readonly gpuCaps = new Map<string, boolean>();
+  private capsWaiters: (() => void)[] = [];
+  /** The hardware encoder failed this session: the CPU pipeline from now on. */
+  private gpuBroken = false;
+  /** GPU pipeline: encoded frames into ffmpeg as FLV (keyframes, skipping ahead). */
+  private readonly flv = new FlvFeed();
+  /** GPU pipeline: the page is encoding (sound is written only from its first frame). */
+  private encodeLive = false;
+  private audioTimer: ReturnType<typeof setInterval> | null = null;
+  /** GPU pipeline: the page's encoder counts, and its time per frame (ms). */
+  private pageEncoded = 0;
+  private pageDropped = 0;
+  private encodeMs = 0;
+  /** GPU pipeline: video bytes at the last progress line (the bitrate actually sent). */
+  private rateAt = 0;
+  private rateBytes = 0;
+  /**
+   * GPU pipeline: keeps the stream within the upload by changing the encoder's bitrate on the
+   * fly (no restart). The CPU pipeline uses the upload guard instead; never both.
+   */
+  private readonly abr = new BitrateController(3500);
+  /** The mode the bitrate controller was last set up for (a new one starts it afresh). */
+  private abrTarget = 0;
+  /** Channels using their service's other address this session (the first didn't connect). */
+  private readonly altIngest = new Set<string>();
+  /** Hardware encoders that failed at once this session (ffmpeg then uses another). */
+  private readonly brokenEncoders = new Set<string>();
+  /** Watches a first start: nothing sent after STUCK_START_MS means it's stuck. */
+  private stuckTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Live, but not yet long enough to count as on air (ON_AIR_MS). */
+  private confirmTimer: ReturnType<typeof setTimeout> | null = null;
   private probes: Promise<{
     encoders: string[];
     protocols: string[];
     aac: 'aac' | 'aac_at';
   }> | null = null;
 
-  constructor(private readonly d: SessionDeps) {}
+  constructor(private readonly d: SessionDeps) {
+    d.program.onVideo((f) => this.writeVideo(f));
+    d.program.onEncoderReport((r) => this.onEncoderReport(r));
+    // The stream window crashed and came back: an encoder on its page has to start again.
+    d.program.onReopen(() => {
+      if (this.pipeline !== 'gpu' || !this.child) return;
+      this.d.log.warn('stream window reopened while encoding on the GPU; restarting the encoder');
+      if (this.want.record) this.part += 1;
+      this.dropBacklog = true;
+      void this.spawnEncoder();
+    });
+  }
 
   /** ffmpeg's process id while encoding (for its CPU and memory in the Health panel). */
   get encoderPid(): number | null {
@@ -225,6 +288,11 @@ export class Session {
       this.lightenedBy = null;
       this.heavier = [];
       this.recovery = new Recovery(req.settings.autoLighten);
+      this.altIngest.clear();
+      this.abrTarget = 0;
+      this.dips = new DipTrace();
+      if (this.stuckTimer) clearTimeout(this.stuckTimer);
+      this.stuckTimer = null;
     }
     this.want = next;
     this.part = 1;
@@ -300,11 +368,18 @@ export class Session {
       direction === 'lighter' && lighter && carried && this.want.stream
         ? new UploadGuard(lighter.videoKbps, floorFor(lighter.videoKbps, lighter.height), carried)
         : null;
+    // GPU pipeline: the bitrate controller starts from the new mode's own rate (or, going
+    // lighter, no higher than what the upload was carrying).
+    this.abrTarget = 0;
+    this.abrCarry = direction === 'lighter' && this.pipeline === 'gpu' ? this.abr.current : null;
     this.restarts = 0;
     if (this.want.record) this.part += 1;
     this.dropBacklog = true;
     void this.spawnEncoder();
   }
+
+  /** Going lighter on the GPU pipeline: what the upload carried (the new mode starts no higher). */
+  private abrCarry: number | null = null;
 
   /** Stop streaming and/or recording; with nothing left, the session ends. */
   stop(what: { stream?: boolean; record?: boolean } = { stream: true, record: true }): void {
@@ -379,7 +454,10 @@ export class Session {
     if (seq !== this.seq) return;
 
     const s = req.settings;
-    const encoder = pickEncoder(encoders, s.quality.encoder);
+    const encoder = pickEncoder(
+      encoders.filter((e) => !this.brokenEncoders.has(e)),
+      s.quality.encoder,
+    );
     const profile =
       this.lighter ??
       resolvePerformance(s, {
@@ -388,23 +466,62 @@ export class Session {
         hardwareEncoder: encoder !== 'libx264',
       });
     this.profile = profile;
-    if (this.want.stream)
-      this.guard ??= new UploadGuard(
-        profile.videoKbps,
-        floorFor(profile.videoKbps, profile.height),
-      );
-    const videoKbps = this.want.stream && this.guard ? this.guard.current : profile.videoKbps;
     const { width, height } = streamSize(profile.height);
     const fps = profile.fps;
+
+    // GPU pipeline when it can be (docs/engine.md): the picture stays on the GPU and the stream
+    // page's hardware encoder encodes it; ffmpeg only packages and sends. The page is asked
+    // first whether its encoder can do this size; otherwise the CPU pipeline (ffmpeg encodes).
+    let gpu = this.gpuAllowed(s.quality.encoder, width, height, fps);
+    if (gpu) {
+      this.d.program.start({ width, height, fps, gpu: true });
+      this.d.program.probe({ width, height, fps, kbps: profile.videoKbps });
+      gpu = await this.gpuCapsFor(width, height, fps);
+      if (seq !== this.seq) return;
+      if (!gpu) this.d.log.info('hardware encoder cannot do this size; encoding with ffmpeg');
+    }
+    this.pipeline = gpu ? 'gpu' : 'cpu';
+
+    // Keeping within the upload: on the GPU the encoder's bitrate changes on the fly (ABR);
+    // on the CPU ffmpeg restarts lower (the upload guard). Never both.
+    let videoKbps = profile.videoKbps;
+    if (gpu) {
+      this.guard = null;
+      if (this.abrTarget !== profile.videoKbps) {
+        this.abr.reset(profile.videoKbps, this.abrCarry ?? profile.videoKbps);
+        this.abrTarget = profile.videoKbps;
+        this.abrCarry = null;
+      }
+      if (this.want.stream) videoKbps = this.abr.current;
+    } else {
+      if (this.want.stream)
+        this.guard ??= new UploadGuard(
+          profile.videoKbps,
+          floorFor(profile.videoKbps, profile.height),
+        );
+      if (this.want.stream && this.guard) videoKbps = this.guard.current;
+    }
 
     // Where it goes: each channel's full address (keys from the keychain), or why it can't.
     let streams: string[] = [];
     if (this.want.stream) {
+      const destinations = req.destinations.map(toEngineDestination);
+      // An ffmpeg that can't stream securely (a Mac build on SecureTransport stalls on RTMPS):
+      // services with a standard (RTMP) address use it, so the stream still goes out.
+      let alt: ReadonlySet<string> = this.altIngest;
+      if (!hasGoodTls(ffmpeg)) {
+        const plain = destinations.filter((x) => x.enabled && hasFallbackIngest(x.kind));
+        if (plain.some((x) => !this.altIngest.has(x.id)))
+          this.d.log.warn('this ffmpeg cannot stream securely; using standard RTMP addresses', {
+            kinds: plain.map((x) => x.kind),
+          });
+        alt = new Set([...this.altIngest, ...plain.map((x) => x.id)]);
+      }
       const resolved = await resolveDestinations({
-        destinations: req.destinations.map(toEngineDestination),
+        destinations,
         getKey: this.d.getKey,
         protocols,
-        alt: new Set(),
+        alt,
       });
       if (seq !== this.seq) return;
       streams = resolved.urls;
@@ -437,17 +554,20 @@ export class Session {
       }
     }
 
-    // The stream window at the stream's size; wait for its first picture.
-    this.d.program.start({ width, height, fps });
-    const t0 = Date.now();
-    while (!this.d.program.frame && Date.now() - t0 < FIRST_FRAME_MS) {
-      this.d.program.repaint();
-      await new Promise((r) => setTimeout(r, 100));
-      if (seq !== this.seq) return;
+    if (!gpu) {
+      // The stream window at the stream's size (reopened if it was painting for the GPU); wait
+      // for its first picture.
+      this.d.program.start({ width, height, fps, gpu: false });
+      const t0 = Date.now();
+      while (!this.d.program.frame && Date.now() - t0 < FIRST_FRAME_MS) {
+        this.d.program.repaint();
+        await new Promise((r) => setTimeout(r, 100));
+        if (seq !== this.seq) return;
+      }
     }
 
     const args = buildArgs({
-      input: 'raw',
+      input: gpu ? 'flv' : 'raw',
       width,
       height,
       fps,
@@ -456,7 +576,8 @@ export class Session {
       encoder,
       audioEncoder: aac,
       x264Preset: profile.x264Preset,
-      ...(s.outputMode === 'advanced' ? { tuning: s.encoding } : {}),
+      // The advanced settings are for ffmpeg's encoders (the page's keeps its own low-delay ones).
+      ...(s.outputMode === 'advanced' && !gpu ? { tuning: s.encoding } : {}),
       ...(tls ? { tls } : {}),
       streams,
       record,
@@ -464,11 +585,14 @@ export class Session {
     this.targetKbps = videoKbps + profile.audioKbps;
     this.fileKbps = 0;
     this.d.log.info('starting encoder', {
+      pipeline: this.pipeline,
       width,
       height,
       fps,
       kbps: videoKbps,
-      encoder,
+      encoder: gpu ? 'webcodecs' : encoder,
+      ffmpeg,
+      secure: hasGoodTls(ffmpeg),
       outputs: streams.length,
       recording: record !== null,
     });
@@ -492,23 +616,38 @@ export class Session {
     video?.on('error', () => undefined); // EPIPE when ffmpeg goes: its exit is handled below
     sound?.on('error', () => undefined);
 
-    const frameBytes = width * height * 4;
-    const black = Buffer.alloc(frameBytes);
     const audio = new AudioClock(() => sound);
     this.audio = audio;
-    this.d.program.onPcm((chunk) => audio.write(chunk));
-    const pump = new FramePump(fps, {
-      write: () => {
-        if (!video?.writable || video.writableLength > frameBytes * 3) return false;
-        const f = this.d.program.frame;
-        video.write(f && f.data.length === frameBytes ? f.data : black);
-        return true;
-      },
-      afterTick: () => audio.topUp(),
-    });
-    this.pump = pump;
-    audio.begin();
-    pump.begin();
+    if (gpu) {
+      // The page encodes from now; picture and sound start together on its first frame
+      // (writeVideo), so its sound is dropped until then.
+      this.flv.reset();
+      this.encodeLive = false;
+      this.pageEncoded = 0;
+      this.pageDropped = 0;
+      this.rateAt = 0;
+      this.rateBytes = 0;
+      this.d.program.onPcm((chunk) => {
+        if (this.encodeLive) audio.write(chunk);
+      });
+      this.d.program.encode({ width, height, fps, kbps: videoKbps } satisfies EncodeConfig);
+    } else {
+      const frameBytes = width * height * 4;
+      const black = Buffer.alloc(frameBytes);
+      this.d.program.onPcm((chunk) => audio.write(chunk));
+      const pump = new FramePump(fps, {
+        write: () => {
+          if (!video?.writable || video.writableLength > frameBytes * 3) return false;
+          const f = this.d.program.frame;
+          video.write(f && f.data.length === frameBytes ? f.data : black);
+          return true;
+        },
+        afterTick: () => audio.topUp(),
+      });
+      this.pump = pump;
+      audio.begin();
+      pump.begin();
+    }
     this.startHealthLog(fps);
 
     const started = Date.now();
@@ -520,10 +659,16 @@ export class Session {
     this.set(
       {
         recordingPath: record,
-        pipeline: 'cpu',
+        pipeline: this.pipeline,
         delayMs: null,
         adaptedKbps: videoKbps < profile.videoKbps ? videoKbps : null,
-        advice: this.guard?.atFloor ? 'upload' : null,
+        advice: gpu
+          ? this.status.advice === 'upload'
+            ? 'upload'
+            : null
+          : this.guard?.atFloor
+            ? 'upload'
+            : null,
         height,
         frameRate: fps,
         lightened: this.lightenedBy,
@@ -538,7 +683,144 @@ export class Session {
     if (child.stderr) {
       createInterface({ input: child.stderr }).on('line', (raw) => this.onLine(raw, seq));
     }
-    child.on('exit', (code, signal) => this.onExit(seq, started, code, signal));
+    child.on('exit', (code, signal) => this.onExit(seq, started, code, signal, encoder));
+    // ffmpeg couldn't be started at all (not executable, blocked): like it stopping.
+    child.on('error', (err) => {
+      this.d.log.error('encoder could not run', { error: String(err) });
+    });
+    this.watchStart();
+  }
+
+  /** Can this stream use the GPU pipeline? (engine/pipeline.ts) */
+  private gpuAllowed(encoder: string, width: number, height: number, fps: number): boolean {
+    return gpuPossible({
+      sharedTextures: sharedTexturesAvailable(),
+      broken: this.gpuBroken,
+      forceCpu: process.env.ONDA_STREAM_PIPELINE === 'cpu',
+      encoder,
+      hardware: this.gpuCaps.get(capsKey(width, height, fps)),
+    });
+  }
+
+  /** Wait (briefly) to hear whether the hardware encoder can do this size. */
+  private async gpuCapsFor(width: number, height: number, fps: number): Promise<boolean> {
+    const key = capsKey(width, height, fps);
+    if (!this.gpuCaps.has(key))
+      await new Promise<void>((resolve) => {
+        const t = setTimeout(resolve, CAPS_TIMEOUT_MS);
+        this.capsWaiters.push(() => {
+          clearTimeout(t);
+          resolve();
+        });
+      });
+    return this.gpuCaps.get(key) === true;
+  }
+
+  private onEncoderReport(r: EncoderReport): void {
+    if (r.type === 'caps') {
+      const key = capsKey(r.width, r.height, r.fps);
+      this.gpuCaps.set(key, r.hardware);
+      this.d.log.info('hardware encoder', { size: key, hardware: r.hardware });
+      for (const w of this.capsWaiters.splice(0)) w();
+      return;
+    }
+    if (r.type === 'stats') {
+      this.pageEncoded = r.encoded;
+      this.pageDropped = r.dropped;
+      this.encodeMs = r.encodeMs;
+      return;
+    }
+    this.d.log.warn('hardware encoder failed; carrying on with ffmpeg encoding', {
+      message: r.message,
+    });
+    this.gpuBroken = true;
+    if (this.pipeline === 'gpu' && this.child) {
+      // Now on the CPU pipeline (the window reopens for it): a recording goes on as a new part.
+      if (this.want.record) this.part += 1;
+      this.dropBacklog = true;
+      void this.spawnEncoder();
+    }
+  }
+
+  /** GPU pipeline: an encoded frame from the page, on into ffmpeg (engine/flvFeed.ts). */
+  private writeVideo(f: EncodedFrame): void {
+    const stdin = this.child?.stdin;
+    if (this.pipeline !== 'gpu' || !stdin?.writable) return;
+    const step = this.flv.push(f, stdin.writableLength);
+    if (step.askKey) {
+      this.d.program.encode({ keyframe: true });
+      this.d.program.repaint();
+    }
+    if (step.first && !this.encodeLive) {
+      // The first picture is out: the sound starts with it, on the same clock.
+      this.encodeLive = true;
+      this.audio?.begin();
+      if (this.audioTimer) clearInterval(this.audioTimer);
+      const audio = this.audio;
+      this.audioTimer = setInterval(() => audio?.topUp(), AUDIO_TICK_MS);
+    }
+    if (step.write) stdin.write(step.write);
+  }
+
+  /** Frames encoded and frames late, from whichever pipeline is running. */
+  private frameCounts(): { sent: number; dropped: number; behind: number } {
+    if (this.pipeline === 'gpu')
+      return { sent: this.pageEncoded, dropped: this.pageDropped, behind: 0 };
+    return {
+      sent: this.pump?.framesSent ?? 0,
+      dropped: this.pump?.dropped ?? 0,
+      behind: this.pump?.behind ?? 0,
+    };
+  }
+
+  /**
+   * Stop feeding ffmpeg: the frame pump or the page's encoder (the next start is a fresh stream
+   * from a keyframe), and the sound's clock.
+   */
+  private stopFeeding(): void {
+    this.pump?.stop();
+    this.pump = null;
+    if (this.audioTimer) clearInterval(this.audioTimer);
+    this.audioTimer = null;
+    if (this.pipeline === 'gpu') this.d.program.encode(null);
+    this.encodeLive = false;
+    this.d.program.onPcm(null);
+    // A run that ends before it has been up for ON_AIR_MS was never on air.
+    if (this.confirmTimer) clearTimeout(this.confirmTimer);
+    this.confirmTimer = null;
+  }
+
+  /**
+   * A first start (not yet live this session) that sends nothing for a while is stuck: try the
+   * services' other addresses now, once, instead of waiting for ffmpeg to time out.
+   */
+  private watchStart(): void {
+    // Once per first start: restarts within it (backoff) don't move the deadline.
+    if (this.stuckTimer || !this.want.stream || this.everLive) return;
+    this.stuckTimer = setTimeout(() => {
+      this.stuckTimer = null;
+      if (this.everLive || !this.want.stream) return;
+      this.d.log.warn('stream sent nothing after starting; trying the other address', {
+        seconds: STUCK_START_MS / 1000,
+      });
+      if (this.switchToFallbackIngest()) {
+        if (this.want.record) this.part += 1;
+        void this.spawnEncoder();
+      }
+    }, STUCK_START_MS);
+  }
+
+  /** Switch channels that have a second address to it (once each); false: none left. */
+  private switchToFallbackIngest(): boolean {
+    const switching = (this.request?.destinations ?? [])
+      .map(toEngineDestination)
+      .filter((x) => x.enabled && hasFallbackIngest(x.kind) && !this.altIngest.has(x.id));
+    if (!switching.length) return false;
+    for (const x of switching) this.altIngest.add(x.id);
+    this.d.log.warn('channel could not connect; trying its other address', {
+      ids: switching.map((x) => x.id),
+    });
+    return true;
   }
 
   private onLine(raw: string, seq: number): void {
@@ -551,27 +833,43 @@ export class Session {
       const since =
         this.everLive && this.status.since ? this.status.since : new Date().toISOString();
       if (live) {
-        this.droppedAtLive = this.pump?.dropped ?? 0;
-        if (this.want.stream) this.onAir();
+        this.droppedAtLive = this.frameCounts().dropped;
+        if (this.want.stream) this.onAir(seq);
       }
+      const gpu = this.pipeline === 'gpu';
       // How far behind live the stream leaves this computer: real time (the sound's clock)
-      // against the time ffmpeg has got out. An upload that can't keep up makes it grow.
+      // against the time ffmpeg has got out (an upload that can't keep up makes it grow), plus,
+      // on the GPU, what comes before ffmpeg: a frame's wait for its turn and the encoder's time.
       const delayMs = this.audio?.started
-        ? Math.max(0, Math.round(this.audio.elapsedMs() - p.time * 1000))
+        ? Math.max(0, Math.round(this.audio.elapsedMs() - p.time * 1000)) +
+          (gpu ? Math.round(1000 / (p.fps || 30)) + this.encodeMs : 0)
         : null;
+      // GPU: ffmpeg gives no bitrate when it sends to several places: count the video bytes.
+      const at = performance.now();
+      const sentKbps =
+        gpu && this.rateAt
+          ? Math.round(((this.flv.bytes - this.rateBytes) * 8) / (at - this.rateAt))
+          : 0;
+      if (gpu) {
+        this.rateAt = at;
+        this.rateBytes = this.flv.bytes;
+      }
       if (delayMs !== null && this.status.state === 'live' && this.want.stream) {
         this.logDip(this.dips.next(delayMs, Date.now()));
-        this.keepUp(delayMs);
+        if (gpu) this.adaptBitrate(delayMs, sentKbps, at);
+        else this.keepUp(delayMs);
       }
+      const measured = p.kbps || (gpu && sentKbps ? sentKbps + (this.profile?.audioKbps ?? 0) : 0);
       this.set(
         {
           delayMs,
           fps: p.fps,
-          // ffmpeg says "N/A" when tee'ing or writing MP4: the recording's growth, else the target.
-          kbps: p.kbps || this.fileKbps || (this.want.stream ? this.targetKbps : 0),
-          kbpsSource: p.kbps || this.fileKbps ? 'measured' : 'target',
+          // ffmpeg says "N/A" when tee'ing or writing MP4: the bytes sent (GPU), the recording's
+          // growth, else the target.
+          kbps: measured || this.fileKbps || (this.want.stream ? this.targetKbps : 0),
+          kbpsSource: measured || this.fileKbps ? 'measured' : 'target',
           speed: p.speed,
-          dropped: Math.max(0, (this.pump?.dropped ?? 0) - this.droppedAtLive),
+          dropped: Math.max(0, this.frameCounts().dropped - this.droppedAtLive),
           droppedUpload: this.droppedUpload,
           ...(live
             ? {
@@ -616,7 +914,48 @@ export class Session {
 
   /** One line per upload dip: its shape and how it ended (to tune the guard on real networks). */
   private logDip(dip: DipSummary | null): void {
-    if (dip) this.d.log.info('upload dip', { ...dip, kbps: this.guard?.current ?? null });
+    if (dip)
+      this.d.log.info('upload dip', {
+        ...dip,
+        kbps: this.pipeline === 'gpu' ? this.abr.current : (this.guard?.current ?? null),
+      });
+  }
+
+  /**
+   * GPU pipeline: keep the stream within what the upload carries by changing the hardware
+   * encoder's bitrate on the fly (no restart, no gap). A backlog that built up anyway is thrown
+   * away by restarting, if the servers answer (catchUp).
+   */
+  private adaptBitrate(delayMs: number, sentKbps: number, at: number): void {
+    if (process.env.ONDA_ABR === '0') return; // measurements: the stream as it was without it
+    const action = this.abr.next({ delayMs, sentKbps, at });
+    this.adviseOnUpload(at);
+    if (!action) return;
+    if (action.kind === 'reconnect') {
+      this.d.log.warn('stream fell behind; restarting to catch up', {
+        delayMs,
+        kbps: this.abr.current,
+      });
+      this.abr.reconnected(at);
+      this.endDip('catchUp');
+      void this.catchUp();
+      return;
+    }
+    if (action.reason === 'congested') this.endDip('lower');
+    this.d.log.info('bitrate', { kbps: action.kbps, reason: action.reason, delayMs, sentKbps });
+    this.d.program.encode({ bitrate: action.kbps });
+    const full = this.profile?.videoKbps ?? action.kbps;
+    this.targetKbps = action.kbps + (this.profile?.audioKbps ?? 0);
+    this.set({ adaptedKbps: action.kbps < full ? action.kbps : null }, true);
+  }
+
+  /** GPU pipeline: the upload has held the bitrate far under the target: say so. */
+  private adviseOnUpload(at: number): void {
+    const starved = this.abr.starved(at);
+    if (starved && !this.status.advice) {
+      this.d.log.warn('upload too slow for this picture size', { kbps: this.abr.current });
+      this.set({ advice: 'upload' }, true);
+    } else if (!starved && this.status.advice === 'upload') this.set({ advice: null }, true);
   }
 
   private endDip(end: DipEnd): void {
@@ -654,20 +993,56 @@ export class Session {
     void this.spawnEncoder();
   }
 
-  private onExit(seq: number, started: number, code: number | null, signal: string | null): void {
+  private onExit(
+    seq: number,
+    started: number,
+    code: number | null,
+    signal: string | null,
+    encoder: string,
+  ): void {
+    if (seq !== this.seq) return; // an older run (its successor is already going)
     this.stopHealthLog();
-    this.pump?.stop();
-    this.pump = null;
-    this.d.program.onPcm(null);
+    this.stopFeeding();
     this.child = null;
-    if (seq !== this.seq || (!this.want.stream && !this.want.record)) return;
+    if (!this.want.stream && !this.want.record) return;
     this.d.log.warn('encoder stopped', {
       code,
       signal,
       last: this.tail.slice(-3).join(' | '),
     });
+    const quick = Date.now() - started < QUICK_EXIT_MS;
+    // A hardware encoder that fails at once (ffmpeg encoding): drop it and use another.
+    if (
+      quick &&
+      this.pipeline === 'cpu' &&
+      encoder !== 'libx264' &&
+      encoderFailed(this.tail, encoder)
+    ) {
+      this.d.log.warn('encoder failed at once; using another', { encoder });
+      this.brokenEncoders.add(encoder);
+      void this.spawnEncoder();
+      return;
+    }
     // It had been live and the connection went (an outage): keep trying, quietly, for a while.
     if (this.want.stream && this.everLive) return this.reconnectLater();
+    // It stopped at once because a channel couldn't connect (with no recording, nothing else
+    // keeps it going): try that service's other address once, then say why and stop, instead of
+    // retrying forever.
+    if (quick && this.want.stream && !this.want.record && connectFailed(this.tail)) {
+      if (this.switchToFallbackIngest()) {
+        void this.spawnEncoder();
+        return;
+      }
+      const reason = destinationFailure(this.tail.at(-1) ?? '', this.tail.slice(-12));
+      this.set({
+        destinations: this.status.destinations.map((x) => ({
+          ...x,
+          state: 'failed' as const,
+          reason,
+        })),
+      });
+      return this.fail('destinationFailed');
+    }
     // Otherwise try again, with backoff (a recording continues as a new part).
     if (Date.now() - started > STEADY_MS) this.restarts = 0;
     if (this.restarts >= MAX_RESTARTS) return this.fail('encoderStopped');
@@ -681,9 +1056,7 @@ export class Session {
   /** Close ffmpeg's inputs so it finishes its files; kill it if it doesn't. */
   private endEncoder(done: () => void, quick = false): void {
     this.stopHealthLog();
-    this.pump?.stop();
-    this.pump = null;
-    this.d.program.onPcm(null);
+    this.stopFeeding();
     const child = this.child;
     this.child = null;
     if (!child || child.exitCode !== null) {
@@ -718,18 +1091,30 @@ export class Session {
     this.loopDelay.enable();
     this.startSampling();
     this.healthTimer = setInterval(() => {
-      const pump = this.pump;
-      if (!pump) return;
+      if (!this.child) return;
+      const frames = this.frameCounts();
+      const gpu = this.pipeline === 'gpu';
       this.d.log.info('stream health', {
+        pipeline: this.pipeline,
         state: this.status.state,
         fps: this.status.fps,
         speed: this.status.speed,
         windowFps: Math.round((this.paints / HEALTH_LOG_MS) * 10_000) / 10,
         paint: this.d.program.takePaintStats(),
         delayMs: this.status.delayMs,
-        kbps: this.guard?.current ?? null,
-        framesBehind: pump.behind,
-        lateFrames: pump.dropped,
+        kbps: gpu ? this.abr.current : (this.guard?.current ?? null),
+        framesBehind: frames.behind,
+        lateFrames: frames.dropped,
+        ...(gpu
+          ? {
+              encoded: frames.sent,
+              encodeMs: this.encodeMs,
+              backlogS:
+                Math.round(this.flv.waiting(this.child.stdin?.writableLength ?? 0) * 100) / 100,
+              skips: this.flv.skips,
+              textures: this.d.program.relay.stats.toEncoder,
+            }
+          : {}),
         targetFps: fps,
         loopMaxMs: Math.round((this.loopDelay?.max ?? 0) / 1e6),
         loopP99Ms: Math.round((this.loopDelay?.percentile(99) ?? 0) / 1e6),
@@ -747,8 +1132,8 @@ export class Session {
   private startSampling(): void {
     if (this.sampleTimer) clearInterval(this.sampleTimer);
     this.samples = [];
-    let sent = this.pump?.framesSent ?? 0;
-    let dropped = this.pump?.dropped ?? 0;
+    let sent = this.frameCounts().sent;
+    let dropped = this.frameCounts().dropped;
     let fileBytes = 0;
     this.sampleTimer = setInterval(() => {
       // The recording's growth is its real bitrate (only when it's the only output: a stream's
@@ -764,8 +1149,8 @@ export class Session {
           // not written yet
         }
       } else this.fileKbps = 0;
-      const pump = this.pump;
-      if (!pump || this.status.state !== 'live') return;
+      if (!this.child || this.status.state !== 'live') return;
+      const pump = this.frameCounts();
       const late = pump.dropped - dropped;
       // Late because the upload stalled, or while starting: not the computer's doing.
       const stalled = (this.status.delayMs ?? 0) > UPLOAD_LATE_MS;
@@ -773,11 +1158,11 @@ export class Session {
       const counts = !stalled && Date.now() - this.encoderStarted >= WARM_UP_MS;
       this.samples.push({
         speed: this.status.speed,
-        sent: pump.framesSent - sent,
+        sent: pump.sent - sent,
         dropped: counts ? late : 0,
       });
       if (this.samples.length > RESTORE_SAMPLES) this.samples.shift();
-      sent = pump.framesSent;
+      sent = pump.sent;
       dropped = pump.dropped;
       const uploadBound = this.status.adaptedKbps !== null || (this.status.delayMs ?? 0) > 1500;
       const action = this.recovery.next(this.samples, {
@@ -837,12 +1222,22 @@ export class Session {
   }
 
   /** On air (first time, or back after a drop). */
-  private onAir(): void {
+  private onAir(seq: number): void {
     if (this.outageSince !== null)
       this.d.log.info('stream reconnected', {
         afterSeconds: Math.round((Date.now() - this.outageSince) / 1000),
       });
-    this.everLive = true;
+    // The first time, it counts as on air only once it has stayed up a while (ffmpeg's clock
+    // runs through the output queue even when a server never answers).
+    if (!this.everLive && !this.confirmTimer)
+      this.confirmTimer = setTimeout(() => {
+        this.confirmTimer = null;
+        if (seq !== this.seq || !this.child || this.status.state !== 'live') return;
+        this.everLive = true;
+        if (this.stuckTimer) clearTimeout(this.stuckTimer);
+        this.stuckTimer = null;
+        this.d.log.info('on air');
+      }, ON_AIR_MS);
     this.outageSince = null;
     this.checks = 0;
     this.reconnectTries = 0;

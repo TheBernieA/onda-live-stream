@@ -50,6 +50,15 @@ export const Channels = {
   /** stream window → main: its page is ready for parts; a batch of the stream's sound. */
   programReady: 'onda:program:ready',
   programPcm: 'onda:program:pcm',
+  /**
+   * GPU pipeline. main → stream window: encode (EncodeConfig), change the bitrate, ask for a
+   * keyframe, or stop (null); can this computer encode this size in hardware (EncodeConfig).
+   * stream window → main: an encoded frame (data, key, µs, avcC?); the encoder's reports.
+   */
+  programEncode: 'onda:program:encode',
+  programProbe: 'onda:program:probe',
+  programVideo: 'onda:program:video',
+  programEncoder: 'onda:program:encoder',
   /** studio → main: go live / record, stop; main → studio: the session's status. */
   sessionStart: 'onda:session:start',
   sessionStop: 'onda:session:stop',

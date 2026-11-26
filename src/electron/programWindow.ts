@@ -1,13 +1,49 @@
 import { BrowserWindow, ipcMain, type IpcMainEvent } from 'electron';
+import { z } from 'zod';
 import type { Logger } from '../engine/logger';
+import type { EncodeConfig, EncoderReport } from '../engine/types';
 import { Channels } from './ipcContract';
 import { secureWebPreferences } from './security/hardening';
 import { noteActivity } from './stallWatch';
+import { TextureRelay, type Watcher } from './textureRelay';
 
 /** Paints in a row at the wrong size before the window is reopened at the right one (2 s). */
 const RESIZE_GIVE_UP = 60;
 /** How big a part from the studio may be (the logo is a data URL of up to ~2 MB). */
 const MAX_PART_BYTES = 4_000_000;
+
+/** What the stream page's encoder is told: start, a new bitrate, a keyframe, or stop. */
+export type EncodeCommand = EncodeConfig | { keyframe: true } | { bitrate: number } | null;
+
+/** An encoded frame from the stream page (GPU pipeline). */
+export interface EncodedFrame {
+  data: Uint8Array;
+  key: boolean;
+  /** When it was made, in ms since encoding started. */
+  ms: number;
+  /** The encoder's configuration record (avcC), on keyframes. */
+  config: Uint8Array | null;
+}
+
+const ReportSchema: z.ZodType<EncoderReport> = z.union([
+  z.object({
+    type: z.literal('caps'),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+    fps: z.number().positive(),
+    hardware: z.boolean(),
+  }),
+  z.object({
+    type: z.literal('stats'),
+    encoded: z.number().nonnegative(),
+    dropped: z.number().nonnegative(),
+    encodeMs: z.number().nonnegative(),
+  }),
+  z.object({ type: z.literal('error'), message: z.string().max(2000) }),
+]);
+
+/** Nobody else watches the stream picture as GPU frames (the studio draws its own). */
+const NO_WATCHERS = new Map<number, Watcher>();
 
 export interface ProgramFrame {
   /** BGRA pixels, width × height × 4 bytes. */
@@ -38,6 +74,17 @@ export class ProgramWindow {
   private offSize = 0;
   /** The window was resized in place (not reopened) since it opened. */
   private resized = false;
+  /** GPU pipeline: the picture stays on the GPU (shared textures) for the page's encoder. */
+  private gpu = false;
+  /** The page has loaded and listens (commands sent before then wait). */
+  private ready = false;
+  private pendingEncode: EncodeConfig | null = null;
+  private pendingProbe: EncodeConfig | null = null;
+  private videoListener: ((f: EncodedFrame) => void) | null = null;
+  private reportListener: ((r: EncoderReport) => void) | null = null;
+  private reopenListener: (() => void) | null = null;
+  /** GPU pipeline: each painted texture to the page's encoder (newest wins). */
+  readonly relay: TextureRelay;
 
   constructor(
     private readonly d: {
@@ -48,6 +95,13 @@ export class ProgramWindow {
       log: Logger;
     },
   ) {
+    this.relay = new TextureRelay({
+      log: d.log,
+      pageFrame: () =>
+        this.gpu && this.win && !this.win.isDestroyed() ? this.win.webContents.mainFrame : null,
+      light: () => false,
+      debug: process.env.ONDA_FFMPEG_DEBUG === '1',
+    });
     ipcMain.on(Channels.programPush, (e, part: unknown) => {
       if (!this.trusted(e) || !isPart(part)) return;
       noteActivity(`part:${part.part}`);
@@ -56,8 +110,32 @@ export class ProgramWindow {
     });
     ipcMain.on(Channels.programReady, (e) => {
       if (!this.fromWindow(e)) return;
+      this.ready = true;
       for (const part of this.parts.values())
         this.win?.webContents.send(Channels.programPart, part);
+      // Asked for before the page had loaded.
+      if (this.pendingProbe) this.probe(this.pendingProbe);
+      if (this.pendingEncode) this.encode(this.pendingEncode);
+    });
+    ipcMain.on(
+      Channels.programVideo,
+      (e, data: unknown, key: unknown, timestampUs: unknown, config: unknown) => {
+        if (!this.fromWindow(e) || !(data instanceof Uint8Array)) return;
+        this.videoListener?.({
+          data,
+          key: key === true,
+          ms:
+            typeof timestampUs === 'number' && Number.isFinite(timestampUs)
+              ? timestampUs / 1000
+              : 0,
+          config: config instanceof Uint8Array ? config : null,
+        });
+      },
+    );
+    ipcMain.on(Channels.programEncoder, (e, raw: unknown) => {
+      if (!this.fromWindow(e)) return;
+      const r = ReportSchema.safeParse(raw);
+      if (r.success) this.reportListener?.(r.data);
     });
     ipcMain.on(Channels.programPcm, (e, chunk: unknown) => {
       if (!this.fromWindow(e) || !(chunk instanceof Uint8Array || chunk instanceof ArrayBuffer))
@@ -87,6 +165,49 @@ export class ProgramWindow {
     };
   }
 
+  /** GPU pipeline: each encoded frame from the page. */
+  onVideo(fn: ((f: EncodedFrame) => void) | null): void {
+    this.videoListener = fn;
+  }
+
+  /** GPU pipeline: the encoder's reports (caps, stats, errors). */
+  onEncoderReport(fn: ((r: EncoderReport) => void) | null): void {
+    this.reportListener = fn;
+  }
+
+  /** The window crashed and was reopened (an encoder on its page must start again). */
+  onReopen(fn: (() => void) | null): void {
+    this.reopenListener = fn;
+  }
+
+  /** Which pipeline the open window paints for (null: closed). */
+  get pipeline(): 'gpu' | 'cpu' | null {
+    return this.open ? (this.gpu ? 'gpu' : 'cpu') : null;
+  }
+
+  /** Tell the page's encoder to start (waits for the page if it hasn't loaded), change or stop. */
+  encode(cmd: EncodeCommand): void {
+    if (cmd && !('keyframe' in cmd) && !('bitrate' in cmd)) {
+      if (!this.ready) {
+        this.pendingEncode = cmd;
+        return;
+      }
+      this.pendingEncode = null;
+    }
+    if (cmd === null) this.pendingEncode = null;
+    if (this.ready && this.open) this.win?.webContents.send(Channels.programEncode, cmd);
+  }
+
+  /** Ask whether the hardware encoder can do this size (the answer is a 'caps' report). */
+  probe(cfg: EncodeConfig): void {
+    if (!this.ready || !this.open) {
+      this.pendingProbe = cfg;
+      return;
+    }
+    this.pendingProbe = null;
+    this.win?.webContents.send(Channels.programProbe, cfg);
+  }
+
   /** Called on each paint (for the health log). */
   onPaint(fn: (() => void) | null): void {
     this.paintListener = fn;
@@ -96,7 +217,15 @@ export class ProgramWindow {
    * Open, or resize the open window, and paint at `fps`. Resizing keeps the page (a mode
    * change mid-stream mustn't restart its videos, music or camera effects).
    */
-  start(o: { width: number; height: number; fps: number }): void {
+  start(o: { width: number; height: number; fps: number; gpu?: boolean }): void {
+    const gpu = o.gpu ?? false;
+    // The other pipeline: a window can't change how it paints, so it's reopened.
+    if (this.open && gpu !== this.gpu) {
+      this.d.log.info('stream window reopened for the other pipeline', {
+        pipeline: gpu ? 'gpu' : 'cpu',
+      });
+      this.close();
+    }
     this.fps = o.fps;
     if (this.open && this.win) {
       const [w, h] = this.win.getContentSize();
@@ -115,6 +244,8 @@ export class ProgramWindow {
     this.size = { width: o.width, height: o.height };
     this.offSize = 0;
     this.resized = false;
+    this.gpu = gpu;
+    this.ready = false;
     const win = new BrowserWindow({
       width: o.width,
       height: o.height,
@@ -127,7 +258,10 @@ export class ProgramWindow {
         ...secureWebPreferences(this.d.preload),
         // Painted at the stream's own size whatever the screen's scale (a Retina screen would
         // otherwise paint 4× the pixels, to be shrunk again here).
-        offscreen: { deviceScaleFactor: 1 },
+        // GPU pipeline: the picture stays on the GPU as shared textures for the page's encoder.
+        offscreen: gpu
+          ? { useSharedTexture: true, deviceScaleFactor: 1 }
+          : { deviceScaleFactor: 1 },
         backgroundThrottling: false,
         // Its videos and music start with sound, with nobody to click (the window is muted:
         // the sound goes into the stream mix).
@@ -139,8 +273,21 @@ export class ProgramWindow {
     // Its sound is captured into the stream, never played here.
     win.webContents.setAudioMuted(true);
     win.webContents.setFrameRate(o.fps);
-    win.webContents.on('paint', (_e, _dirty, image) => {
+    win.webContents.on('paint', (e, _dirty, image) => {
       const t0 = performance.now();
+      if (gpu) {
+        // Nothing comes to the CPU: the texture goes to the page's encoder.
+        this.relay.onTexture(e.texture ?? null, NO_WATCHERS);
+        const c = this.paintCost;
+        c.count++;
+        const ms = performance.now() - t0;
+        c.ms += ms;
+        c.maxMs = Math.max(c.maxMs, ms);
+        c.width = this.size.width;
+        c.height = this.size.height;
+        this.paintListener?.();
+        return;
+      }
       const got = image.getSize();
       // A screen scale other than 1 paints bigger than the stream: bring it to the stream's size.
       const fits = got.width === this.size.width && got.height === this.size.height;
@@ -155,7 +302,7 @@ export class ProgramWindow {
           got: `${got.width}x${got.height}`,
           want: `${this.size.width}x${this.size.height}`,
         });
-        const now = { ...this.size, fps: this.fps };
+        const now = { ...this.size, fps: this.fps, gpu: this.gpu };
         setImmediate(() => {
           this.close();
           this.start(now);
@@ -175,9 +322,15 @@ export class ProgramWindow {
     win.webContents.on('render-process-gone', (_e, details) => {
       this.d.log.warn('stream window crashed; reopening', { reason: details.reason });
       // At its current size and rate (a mode change since resized it, without reopening).
-      const now = { ...this.size, fps: this.fps };
+      const now = { ...this.size, fps: this.fps, gpu: this.gpu };
       this.close();
       this.start(now);
+      this.reopenListener?.();
+    });
+    // Problems inside the stream page (it has no screen to show them) go to the log.
+    win.webContents.on('console-message', (ev) => {
+      if (ev.level === 'warning' || ev.level === 'error')
+        this.d.log.warn('stream page', { level: ev.level, message: ev.message.slice(0, 400) });
     });
     win.on('closed', () => {
       if (this.win === win) this.win = null;
@@ -194,6 +347,10 @@ export class ProgramWindow {
     const win = this.win;
     this.win = null;
     this.frame = null;
+    this.ready = false;
+    this.pendingEncode = null;
+    this.pendingProbe = null;
+    this.relay.release();
     if (win && !win.isDestroyed()) win.destroy();
   }
 
