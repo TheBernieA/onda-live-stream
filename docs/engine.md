@@ -149,8 +149,20 @@ at once (after trying the service's other ingest address once).
 RTMP(S) output gets `rw_timeout` 5 s (`STALLED_WRITE_US`) and a send buffer of ~1 s of its bitrate
 (`sendBufferBytes`), so a dead connection fails within ~10–25 s like any other and reconnects.
 
-**Stuck first start.** Nothing sent 15 s after a first start → try the service's other address
+**Stuck first start.** Not on air 15 s after a first start → try the service's other address
 (e.g. YouTube's plain RTMP ingest) at once instead of waiting ~30 s for ffmpeg to give up.
+
+**On air.** A stream counts as having been on air (so a later drop is an outage, reconnected
+quietly, not a failed start) only after 10 s live (`ON_AIR_MS`, `engine/pipeline.ts`). Stream
+outputs write through a queue (`use_fifo`), so ffmpeg's clock runs even while a server never
+answers; such a connection times out within 5 s (`STALLED_WRITE_US`). Measured against a local
+server that accepts and never answers: before, "live" at once and a reconnect every 6 s forever;
+now restarts with backoff and the stuck-start switch at 15 s.
+
+**Upload guard vs adaptive bitrate.** The GPU pipeline changes the encoder's bitrate on the fly
+(above); the CPU pipeline can't, so `uploadGuard.ts` restarts ffmpeg lower instead. A session uses
+one or the other, never both. The bitrate controller's floor is 12 % of each mode's bitrate (at
+least 500 kb/s); a lighter mode starts no higher than what the upload was carrying.
 
 ## Secure streaming (RTMPS) on the Mac
 
