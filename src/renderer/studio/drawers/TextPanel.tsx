@@ -1,24 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import {
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
-  ArrowLeft,
-  Bookmark,
-  Check,
-  ChevronDown,
-  Eye,
-  EyeOff,
-  Plus,
-  RotateCcw,
-  Search,
-  Trash,
-  Type,
-  X,
-} from 'lucide-react';
-import { Button, IconButton } from '../components/Button';
+import { ArrowLeft, Eye, EyeOff, Plus, RotateCcw, Trash, Type } from 'lucide-react';
+import { IconButton } from '../components/Button';
 import { StackedField, TextArea, TextInput } from '../components/Field';
-import { Popover } from '../components/Popover';
 import { SectionLabel } from '../components/SectionLabel';
 import { Segmented } from '../components/Segmented';
 import { Slider } from '../components/Slider';
@@ -28,54 +11,33 @@ import { PlaceButtons } from '../scenes/PlaceButtons';
 import { NO_ITEMS, type TextSceneItem } from '../scenes/sceneItems';
 import { sceneFor, type StageTarget } from '../scenes/sceneModel';
 import { usePlaceItem } from '../scenes/usePlaceItem';
-import { deleteTextStyle, removeSceneItem } from '../state/deletions';
+import { removeSceneItem } from '../state/deletions';
 import { useStudioStore } from '../state/studio';
-import { styleOf, useTextStylesStore, type TextStyle } from '../state/textStyles';
+import { useTextStylesStore, type TextStyle } from '../state/textStyles';
 import { editStage, useUiStore } from '../state/ui';
-import {
-  canListFonts,
-  fontFamily,
-  fontName,
-  FONT_PRESETS,
-  installedFamilies,
-  localFont,
-} from '../text/fonts';
-import { MOTION_HINT, MOTION_LABEL, motionAnimation, TEXT_MOTIONS } from '../text/motion';
+import { fontFamily } from '../text/fonts';
+import { MOTION_HINT, MOTION_LABEL, TEXT_MOTIONS } from '../text/motion';
 import {
   LOOK_LABEL,
   MAX_LINES,
   TEMPLATES,
   TEXT_LOOKS,
   TEXT_TEMPLATES,
-  textAspect,
-  type TextAlign,
   type TextTemplateId,
   type TextWeight,
 } from '../text/templates';
-import { TextGraphic, type TextLike } from '../text/TextGraphic';
 import { DrawerFrame } from './Drawer';
+import { type Fields, fromTemplate } from './textFields';
+import { AlignPicker, FontPicker } from './TextPickers';
+import { SavedStyles, StyleChip } from './TextSavedStyles';
+import { Preview } from './TextPreview';
+import { Group } from './TextGroup';
 
 /** Accent colours ('' follows the studio's accent). */
 const SWATCHES = ['', '#ff3358', '#f5b942', '#34d399', '#38bdf8', '#ffffff', '#111114'];
+
 /** Custom text's word colours ('' is white). */
 const INK_SWATCHES = ['', '#111114', '#f5b942', '#ff3358', '#34d399', '#38bdf8'];
-
-type Fields = TextLike & Pick<TextSceneItem, 'motion'>;
-
-const fromTemplate = (template: TextTemplateId, style?: TextStyle): Fields => ({
-  template,
-  title: TEMPLATES[template].defaults.title,
-  subtitle: TEMPLATES[template].defaults.subtitle,
-  accent: '',
-  speed: 1,
-  font: '',
-  motion: TEMPLATES[template].motion,
-  color: '',
-  align: 'center',
-  weight: 'bold',
-  look: 'shadow',
-  ...(style ? styleOf(style) : {}),
-});
 
 /** Text: custom text and templates (lower thirds, tickers, titles), and the text in the scene. */
 export function TextPanel() {
@@ -492,355 +454,5 @@ function Editor({
 
       <SavedStyles fields={fields} set={set} />
     </div>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <SectionLabel>{title}</SectionLabel>
-        <span className="h-px flex-1 bg-line" />
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** A small "picture" with the text on it, where it will sit, playing its entrance. */
-function Preview({ fields, play = 0, large }: { fields: Fields; play?: number; large?: boolean }) {
-  const t = TEMPLATES[fields.template];
-  const aspect = textAspect(fields);
-  const full = t.placement.size >= 1;
-  return (
-    <div
-      className={cn(
-        'relative overflow-hidden bg-panel',
-        large ? 'aspect-video rounded-xl border border-line' : 'aspect-[16/6]',
-      )}
-    >
-      {/* Title-safe guides, as on a broadcast monitor. */}
-      <span className="pointer-events-none absolute inset-[6%] rounded-[2px] border border-dashed border-white/[0.06]" />
-      <div
-        key={play}
-        className={cn(
-          'absolute',
-          t.placement.anchor === 'center'
-            ? 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2'
-            : full
-              ? 'inset-x-0'
-              : 'left-[5%]',
-          t.placement.anchor?.startsWith('bottom') && 'bottom-[8%]',
-          t.placement.anchor === 'bottom' && full && 'bottom-0',
-          t.placement.anchor === 'top' && 'top-[8%]',
-        )}
-        style={{
-          width: full ? '100%' : `${Math.min(88, t.placement.size * (large ? 100 : 140))}%`,
-          aspectRatio: `${1 / aspect}`,
-          maxHeight: '84%',
-        }}
-      >
-        <div
-          className="size-full"
-          style={{ animation: play ? motionAnimation(fields.motion, 'in') : undefined }}
-        >
-          <TextGraphic item={fields} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function AlignPicker({ value, onChange }: { value: TextAlign; onChange: (a: TextAlign) => void }) {
-  const options: { value: TextAlign; icon: typeof AlignLeft; label: string }[] = [
-    { value: 'left', icon: AlignLeft, label: 'Align left' },
-    { value: 'center', icon: AlignCenter, label: 'Centre' },
-    { value: 'right', icon: AlignRight, label: 'Align right' },
-  ];
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Alignment"
-      className="inline-flex rounded-[10px] border border-line bg-bg/60 p-0.5"
-    >
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={value === o.value}
-          aria-label={o.label}
-          data-tip={o.label}
-          onClick={() => onChange(o.value)}
-          className={cn(
-            'grid h-6 w-7 place-items-center rounded-lg transition',
-            value === o.value ? 'bg-raised text-ink' : 'text-ink-3 hover:text-ink',
-          )}
-        >
-          <o.icon size={13} />
-        </button>
-      ))}
-    </div>
-  );
-}
-
-// ——— Fonts ————————————————————————————————————————————————————————————————————————
-
-/**
- * The font: the template's own, a preset, or one installed on this computer (asked for once;
- * each name shown in its own face).
- */
-function FontPicker({ value, onChange }: { value: string; onChange: (font: string) => void }) {
-  const [families, setFamilies] = useState<string[] | null>(null);
-  const [problem, setProblem] = useState(false);
-  const [query, setQuery] = useState('');
-  const loadMine = (): void => {
-    setProblem(false);
-    void installedFamilies().then((list) => {
-      if (list) setFamilies(list);
-      else setProblem(true);
-    });
-  };
-  const q = query.trim().toLowerCase();
-  const mine = (families ?? []).filter((f) => !q || f.toLowerCase().includes(q)).slice(0, 200);
-  const presets = FONT_PRESETS.filter((f) => !q || f.name.toLowerCase().includes(q));
-
-  return (
-    <Popover
-      align="start"
-      className="flex max-h-[420px] w-72 flex-col"
-      anchorClassName="w-full"
-      trigger={({ toggle, open }) => (
-        <button
-          type="button"
-          onClick={toggle}
-          aria-haspopup="listbox"
-          aria-expanded={open}
-          className={cn(
-            'flex h-9 w-full items-center gap-2 rounded-[10px] border bg-bg/70 pr-2.5 pl-3 text-left text-[13px] transition',
-            open
-              ? 'border-accent/60 ring-3 ring-accent/15'
-              : 'border-line hover:border-line-strong',
-          )}
-        >
-          <span className="min-w-0 flex-1 truncate" style={{ fontFamily: fontFamily(value) }}>
-            {fontName(value)}
-          </span>
-          <ChevronDown
-            size={14}
-            className={cn('text-ink-3 transition-transform', open && 'rotate-180')}
-          />
-        </button>
-      )}
-    >
-      {(close) => {
-        const pick = (font: string): void => {
-          onChange(font);
-          close();
-        };
-        return (
-          <>
-            <div className="relative mb-1.5 shrink-0">
-              <Search
-                size={13}
-                className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3"
-              />
-              <TextInput
-                value={query}
-                autoFocus
-                placeholder="Search fonts"
-                onChange={(e) => setQuery(e.target.value)}
-                className="w-full pl-8"
-              />
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              {!q && <FontRow name="Template font" chosen={value === ''} onPick={() => pick('')} />}
-              {presets.map((f) => (
-                <FontRow
-                  key={f.id}
-                  name={f.name}
-                  family={f.stack}
-                  chosen={value === f.id}
-                  onPick={() => pick(f.id)}
-                />
-              ))}
-              <div className="mx-2 mt-2 mb-1 text-[10.5px] font-medium text-ink-3">
-                On this computer
-              </div>
-              {families ? (
-                mine.length ? (
-                  mine.map((f) => (
-                    <FontRow
-                      key={f}
-                      name={f}
-                      family={`"${f}"`}
-                      chosen={value === localFont(f)}
-                      onPick={() => pick(localFont(f))}
-                    />
-                  ))
-                ) : (
-                  <p className="px-2 py-1.5 text-[11.5px] text-ink-3">No font matches.</p>
-                )
-              ) : canListFonts() ? (
-                <div className="flex flex-col gap-1.5 px-2 py-1.5">
-                  <p className="text-[11.5px] leading-snug text-ink-3">
-                    Use any font you’ve installed, your brand’s included.
-                    {problem && ' Onda couldn’t read the list; try again.'}
-                  </p>
-                  <Button size="sm" className="self-start" onClick={loadMine}>
-                    Show my fonts
-                  </Button>
-                </div>
-              ) : (
-                <p className="px-2 py-1.5 text-[11.5px] text-ink-3">
-                  This computer can’t list its fonts here.
-                </p>
-              )}
-            </div>
-          </>
-        );
-      }}
-    </Popover>
-  );
-}
-
-function FontRow({
-  name,
-  family,
-  chosen,
-  onPick,
-}: {
-  name: string;
-  family?: string;
-  chosen: boolean;
-  onPick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="option"
-      aria-selected={chosen}
-      onClick={onPick}
-      className={cn(
-        'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[14px] transition hover:bg-hover',
-        chosen && 'bg-hover',
-      )}
-    >
-      <span className="min-w-0 flex-1 truncate" style={{ fontFamily: family }}>
-        {name}
-      </span>
-      {chosen && <Check size={13} className="shrink-0 text-accent" />}
-    </button>
-  );
-}
-
-// ——— Saved styles —————————————————————————————————————————————————————————————————
-
-function StyleChip({
-  style,
-  active,
-  onClick,
-  onRemove,
-}: {
-  style: TextStyle;
-  active?: boolean;
-  onClick: () => void;
-  onRemove?: () => void;
-}) {
-  return (
-    <span
-      className={cn(
-        'group inline-flex h-7 items-center rounded-full border text-[12px] transition',
-        active ? 'border-accent/60 bg-accent/12' : 'border-line hover:border-line-strong',
-      )}
-    >
-      <button
-        type="button"
-        onClick={onClick}
-        className="flex h-full items-center gap-1.5 pr-2.5 pl-1.5"
-        data-tip={`${fontName(style.font)} · ${LOOK_LABEL[style.look]} · ${MOTION_LABEL[style.motion]}`}
-      >
-        <span
-          className="size-4 rounded-full ring-1 ring-white/20"
-          style={{ background: style.accent || 'var(--accent)' }}
-        />
-        <span className="max-w-[120px] truncate" style={{ fontFamily: fontFamily(style.font) }}>
-          {style.name}
-        </span>
-      </button>
-      {onRemove && (
-        <button
-          type="button"
-          aria-label={`Delete the style ${style.name}`}
-          onClick={onRemove}
-          className="-ml-1 mr-1 grid size-5 place-items-center rounded-full text-ink-3 opacity-0 transition group-hover:opacity-100 hover:bg-hover hover:text-ink"
-        >
-          <X size={11} />
-        </button>
-      )}
-    </span>
-  );
-}
-
-/** Apply a saved style, or save this text's look as one. */
-function SavedStyles({ fields, set }: { fields: Fields; set: (patch: Partial<Fields>) => void }) {
-  const styles = useTextStylesStore((s) => s.styles);
-  const save = useTextStylesStore((s) => s.save);
-  const [naming, setNaming] = useState<string | null>(null);
-  const current = JSON.stringify(styleOf(fields));
-  const commit = (): void => {
-    if (naming === null) return;
-    save(naming, styleOf(fields));
-    setNaming(null);
-  };
-  return (
-    <Group title="Saved styles">
-      {styles.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
-          {styles.map((st) => (
-            <StyleChip
-              key={st.id}
-              style={st}
-              active={JSON.stringify(styleOf(st)) === current}
-              onClick={() => set(styleOf(st))}
-              onRemove={() => void deleteTextStyle(st.id)}
-            />
-          ))}
-        </div>
-      ) : (
-        <p className="text-[11px] leading-snug text-ink-3">
-          Save this font, colours, look and motion to use on any text in one click.
-        </p>
-      )}
-      {naming === null ? (
-        <Button size="sm" icon={Bookmark} className="self-start" onClick={() => setNaming('')}>
-          Save this style
-        </Button>
-      ) : (
-        <form
-          className="flex items-center gap-1.5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            commit();
-          }}
-        >
-          <TextInput
-            value={naming}
-            autoFocus
-            maxLength={40}
-            placeholder="Style name"
-            onChange={(e) => setNaming(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') setNaming(null);
-            }}
-            className="min-w-0 flex-1"
-          />
-          <Button size="sm" variant="primary" type="submit">
-            Save
-          </Button>
-          <IconButton size="sm" icon={X} label="Cancel" onClick={() => setNaming(null)} />
-        </form>
-      )}
-    </Group>
   );
 }
