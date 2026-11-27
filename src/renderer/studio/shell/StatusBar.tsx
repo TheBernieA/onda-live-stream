@@ -22,7 +22,7 @@ import { BEHIND_MS } from '../../../engine/uploadGuard';
 import { cn } from '../lib/cn';
 import { streamMode } from '../lib/format';
 import { outputSummary } from '../lib/outputSummary';
-import { HISTORY, useAppMetrics, type MetricsHistory } from '../lib/useAppMetrics';
+import { useAppMetrics, type MetricsHistory } from '../lib/useAppMetrics';
 import {
   connectionSummary,
   sentKbps,
@@ -158,7 +158,7 @@ function HealthMonitor({ metrics }: { metrics: MetricsHistory }) {
             <Cpu size={13} />
             <Sparkline
               values={metrics.cpu}
-              slots={HISTORY}
+              slots={STREAM_HISTORY}
               max={Math.max(10, ...metrics.cpu)}
               className="h-3.5 w-12"
             />
@@ -386,7 +386,7 @@ function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: S
           >
             <Sparkline
               values={metrics.cpu}
-              slots={HISTORY}
+              slots={STREAM_HISTORY}
               max={Math.max(10, ...metrics.cpu)}
               className="h-10 w-full"
             />
@@ -401,7 +401,7 @@ function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: S
           >
             <Sparkline
               values={metrics.memoryMB}
-              slots={HISTORY}
+              slots={STREAM_HISTORY}
               max={Math.max(256, ...metrics.memoryMB) * 1.15}
               className="h-10 w-full"
             />

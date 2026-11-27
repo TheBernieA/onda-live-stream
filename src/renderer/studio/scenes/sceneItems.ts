@@ -1,3 +1,4 @@
+import { withoutKey } from '../lib/records';
 import { z } from 'zod';
 import { CameraEffectSchema, DEFAULT_EFFECT } from '../effects/effect';
 import { CAMERA_QUALITIES } from '../lib/cameraPool';
@@ -42,6 +43,16 @@ export const MediaSceneItemSchema = z.object({
   muted: z.boolean(),
 });
 
+/** A text item's style fields (the schema's defaults: what an older save without them loads as). */
+export const TEXT_STYLE_DEFAULTS = {
+  font: '',
+  motion: 'none',
+  color: '',
+  align: 'center',
+  weight: 'bold',
+  look: 'shadow',
+} as const;
+
 export const TextSceneItemSchema = z.object({
   ...base,
   type: z.literal('text'),
@@ -53,25 +64,15 @@ export const TextSceneItemSchema = z.object({
   /** Scrolling speed for marquees (1 = normal). */
   speed: z.number().min(0.25).max(4),
   /** '' (the template's), a preset, or `local:<family>` (text/fonts.ts). */
-  font: z.string().max(120).default(''),
+  font: z.string().max(120).default(TEXT_STYLE_DEFAULTS.font),
   /** How it comes on and goes off (text/motion.ts). */
-  motion: z.enum(TEXT_MOTIONS).default('none'),
+  motion: z.enum(TEXT_MOTIONS).default(TEXT_STYLE_DEFAULTS.motion),
   /** Custom text: the words' colour ('' white), alignment, weight and look. */
-  color: z.string().max(20).default(''),
-  align: z.enum(TEXT_ALIGNS).default('center'),
-  weight: z.enum(TEXT_WEIGHTS).default('bold'),
-  look: z.enum(TEXT_LOOKS).default('shadow'),
+  color: z.string().max(20).default(TEXT_STYLE_DEFAULTS.color),
+  align: z.enum(TEXT_ALIGNS).default(TEXT_STYLE_DEFAULTS.align),
+  weight: z.enum(TEXT_WEIGHTS).default(TEXT_STYLE_DEFAULTS.weight),
+  look: z.enum(TEXT_LOOKS).default(TEXT_STYLE_DEFAULTS.look),
 });
-
-/** A text item's style fields as an older save (without them) loads. */
-export const TEXT_STYLE_DEFAULTS = {
-  font: '',
-  motion: 'none',
-  color: '',
-  align: 'center',
-  weight: 'bold',
-  look: 'shadow',
-} as const;
 
 export const CameraSceneItemSchema = z.object({
   ...base,
@@ -209,7 +210,7 @@ export function removeMedia(all: SceneItems, mediaId: string): SceneItems {
 
 /** A scene was deleted: its items go with it. */
 export function dropScene(all: SceneItems, sceneId: string): SceneItems {
-  return Object.fromEntries(Object.entries(all).filter(([scene]) => scene !== sceneId));
+  return withoutKey(all, sceneId);
 }
 
 /** A scene with nothing in it (one shared empty list, so store selectors stay stable). */

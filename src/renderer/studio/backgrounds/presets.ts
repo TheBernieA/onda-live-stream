@@ -67,4 +67,3 @@ export const PRESET_GROUPS = [
 ] as const;
 
 export type PresetId = (typeof BACKGROUND_PRESETS)[number]['id'];
-export const PRESET_IDS = BACKGROUND_PRESETS.map((p) => p.id) as [PresetId, ...PresetId[]];

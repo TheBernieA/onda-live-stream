@@ -1,3 +1,4 @@
+import { peakDb as sampleDb } from '../../audio/meterBallistics';
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Channel } from '../../audio/mixerModel';
 import { Switch } from '../../components/Switch';
@@ -38,12 +39,12 @@ const buf = new Float32Array(1024);
 function peakDb(id: string): number {
   const tap = studioMeter(id);
   if (!tap) return -90;
-  let peak = 0;
+  let db = -90;
   for (const a of [tap.left, tap.right]) {
     a.getFloatTimeDomainData(buf);
-    for (const v of buf) peak = Math.max(peak, Math.abs(v));
+    db = Math.max(db, sampleDb(buf, 'sample'));
   }
-  return peak > 0 ? 20 * Math.log10(peak) : -90;
+  return db;
 }
 
 function Card({

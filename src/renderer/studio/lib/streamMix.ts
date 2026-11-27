@@ -6,8 +6,9 @@ import tapUrl from '../../encoder/pcmTap.worklet.js?url';
  * the PCM tap that hands it to the encoder. Only the stream window has one; the studio plays
  * sound for monitoring only.
  */
-export const inStreamWindow =
-  typeof document !== 'undefined' && document.documentElement.classList.contains('program');
+import { inStreamWindow } from './streamWindow';
+
+export { inStreamWindow };
 
 /** Media elements whose sound the stream mix takes: they load with CORS so WebAudio can hear them. */
 export const streamMediaProps: { crossOrigin?: 'anonymous' } = inStreamWindow

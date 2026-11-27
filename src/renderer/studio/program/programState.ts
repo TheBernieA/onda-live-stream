@@ -52,4 +52,3 @@ export const ProgramPartSchema = z.discriminatedUnion('part', [
   }),
 ]);
 export type ProgramPart = z.infer<typeof ProgramPartSchema>;
-export type ProgramPartName = ProgramPart['part'];

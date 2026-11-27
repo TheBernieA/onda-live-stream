@@ -21,8 +21,6 @@ export function liveInfoDestinations(): string[] {
     .map((d) => d.id);
 }
 
-export const wantsLiveInfo = (): boolean => liveInfoDestinations().length > 0;
-
 /** Applying the stream's title, description and thumbnail to the channels (main does the calls). */
 export const useLiveInfoStore = create<LiveInfoState>()((set) => ({
   applying: false,

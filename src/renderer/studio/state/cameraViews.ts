@@ -1,3 +1,4 @@
+import { withoutKey } from '../lib/records';
 import { create } from 'zustand';
 import type { CameraView } from '../follow/framing';
 
@@ -17,16 +18,12 @@ interface CameraViewsState {
 
 export const useCameraViewsStore = create<CameraViewsState>()(() => ({ views: {}, status: {} }));
 
-/** A copy of a record without one key. */
-const without = <V>(r: Readonly<Record<string, V>>, key: string): Record<string, V> =>
-  Object.fromEntries(Object.entries(r).filter(([k]) => k !== key));
-
 /** A camera's framing now, or a removal (the whole picture again). */
 export function setCameraView(deviceId: string, view: CameraView | null): void {
   useCameraViewsStore.setState((s) => {
     if (view === null) {
       if (!(deviceId in s.views)) return s;
-      return { views: without(s.views, deviceId) };
+      return { views: withoutKey(s.views, deviceId) };
     }
     return { views: { ...s.views, [deviceId]: view } };
   });
@@ -34,7 +31,8 @@ export function setCameraView(deviceId: string, view: CameraView | null): void {
 
 export function setFollowStatus(deviceId: string, status: FollowStatus | null): void {
   useCameraViewsStore.setState((s) => {
-    if (status === null) return deviceId in s.status ? { status: without(s.status, deviceId) } : s;
+    if (status === null)
+      return deviceId in s.status ? { status: withoutKey(s.status, deviceId) } : s;
     return s.status[deviceId] === status ? s : { status: { ...s.status, [deviceId]: status } };
   });
 }

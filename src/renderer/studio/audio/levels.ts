@@ -35,4 +35,7 @@ export function formatPan(pan: number): string {
 }
 
 /** dB to a linear gain; null (a fader all the way down) is silence. */
+/** The meters' colours along the fader's scale: green, amber from −12 dB, red from −3 dB. */
+export const METER_GRADIENT = `linear-gradient(to right, var(--color-ok) 0%, var(--color-ok) ${dbToFader(-12) * 100}%, var(--color-warn) ${dbToFader(-12) * 100}%, var(--color-warn) ${dbToFader(-3) * 100}%, var(--color-live) ${dbToFader(-3) * 100}%)`;
+
 export const dbToGain = (db: number | null): number => (db === null ? 0 : 10 ** (db / 20));

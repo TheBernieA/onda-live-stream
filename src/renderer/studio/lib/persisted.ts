@@ -1,9 +1,7 @@
+import { inStreamWindow } from './streamWindow';
 import { createJSONStorage, type PersistOptions } from 'zustand/middleware';
 import type { z } from 'zod';
 import { salvage } from './salvage';
-
-const isStreamWindow =
-  typeof document !== 'undefined' && document.documentElement.classList.contains('program');
 
 const memory = new Map<string, string>();
 const memoryStorage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = {
@@ -29,7 +27,7 @@ export function persisted<T, S extends z.ZodType>(
     version: 1,
     // The stream window shares the studio's storage (same origin) but must never write it: it
     // keeps its state in memory and gets it from the studio.
-    storage: createJSONStorage(() => (isStreamWindow ? memoryStorage : localStorage)),
+    storage: createJSONStorage(() => (inStreamWindow ? memoryStorage : localStorage)),
     partialize: pick,
     merge: (saved, current) => {
       // A field that can't be kept takes what the store would have without a save.
