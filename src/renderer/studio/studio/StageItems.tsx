@@ -1,3 +1,4 @@
+import { AnchorGrid } from '../components/AnchorGrid';
 import {
   useCallback,
   useEffect,
@@ -35,7 +36,7 @@ import { cn } from '../lib/cn';
 import { useDismiss } from '../lib/useDismiss';
 import { TOP_LAYER, useTopLayer } from '../lib/useTopLayer';
 import { useMonitorSink } from '../lib/useMonitorSink';
-import { ANCHORS, logoBox } from '../overlay/logoPlacement';
+import { logoBox } from '../overlay/logoPlacement';
 import { itemAspect, visibilityAction } from '../scenes/itemInfo';
 import { stageContent } from '../scenes/liveView';
 import {
@@ -423,31 +424,7 @@ function ItemToolbar({
       {/* Locked: nothing here moves or resizes it. */}
       {!item.locked && (
         <>
-          <div
-            className="grid grid-cols-3 gap-px rounded-md p-0.5"
-            role="radiogroup"
-            aria-label="Position"
-          >
-            {ANCHORS.map((a) => (
-              <button
-                key={a}
-                type="button"
-                role="radio"
-                aria-checked={p.anchor === a}
-                aria-label={a.replace('-', ' ')}
-                data-tip={a.replace('-', ' ')}
-                onClick={() => place({ anchor: a })}
-                className="grid size-3 place-items-center rounded-[3px] hover:bg-white/10"
-              >
-                <span
-                  className={cn(
-                    'size-1 rounded-[1px]',
-                    p.anchor === a ? 'bg-accent' : 'bg-white/30',
-                  )}
-                />
-              </button>
-            ))}
-          </div>
+          <AnchorGrid label="Position" value={p.anchor} onChange={(anchor) => place({ anchor })} />
           <Divider className="mx-0.5" />
           <IconButton
             size="sm"
