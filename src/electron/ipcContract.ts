@@ -220,11 +220,19 @@ export interface LiveInfo {
 export const BROADCAST_PRIVACY = ['public', 'unlisted', 'private'] as const;
 export type BroadcastPrivacy = (typeof BROADCAST_PRIVACY)[number];
 
+/**
+ * How far behind live YouTube viewers are: normal (15–30 s, the smoothest for viewers on weak
+ * connections), low (about 5–10 s), ultra low (2–5 s, chat feels live; more buffering for some).
+ */
+export const BROADCAST_LATENCY = ['normal', 'low', 'ultraLow'] as const;
+export type BroadcastLatency = (typeof BROADCAST_LATENCY)[number];
+
 /** What a YouTube event Onda makes is set up with (going live). */
 export interface BroadcastInfo {
   title: string;
   description: string;
   privacy: BroadcastPrivacy;
+  latency: BroadcastLatency;
 }
 
 /** What Onda did about a YouTube key's event on going live. */

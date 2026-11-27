@@ -70,7 +70,12 @@ function setup(o: { broadcasts?: Broadcast[]; refuse?: string; streamActive?: bo
     now: () => now,
     wait: () => Promise.resolve(),
   });
-  const info = { title: 'Sunday worship', description: 'Join us', privacy: 'public' as const };
+  const info = {
+    title: 'Sunday worship',
+    description: 'Join us',
+    privacy: 'public' as const,
+    latency: 'low' as const,
+  };
   return {
     auto,
     info,
@@ -100,7 +105,7 @@ describe('the YouTube event for a stream', () => {
     expect(t.bodies[0]).toMatchObject({
       snippet: { title: 'Sunday worship', description: 'Join us' },
       status: { privacyStatus: 'public' },
-      contentDetails: { enableAutoStart: true, enableAutoStop: false },
+      contentDetails: { enableAutoStart: true, enableAutoStop: false, latencyPreference: 'low' },
     });
     expect(t.broadcasts[0]).toMatchObject({ bound: 'S1', state: 'live' });
     expect(t.posted).toEqual([
@@ -166,7 +171,7 @@ describe('the YouTube event for a stream', () => {
       post: (r) => posted.push(r),
       log: quiet,
     });
-    await auto.prepare(['d1'], { title: '', description: '', privacy: 'public' });
+    await auto.prepare(['d1'], { title: '', description: '', privacy: 'public', latency: 'low' });
     expect(posted[0]).toMatchObject({ state: 'failed' });
   });
 

@@ -11,7 +11,12 @@ import * as liveView from '../scenes/liveView';
 import type { LiveView } from '../scenes/liveView';
 import { ANCHORS, type LogoPlacement } from '../overlay/logoPlacement';
 import { PLATFORM_IDS } from '../platforms/platforms';
-import { BROADCAST_PRIVACY, type BroadcastPrivacy } from '../contract';
+import {
+  BROADCAST_LATENCY,
+  BROADCAST_PRIVACY,
+  type BroadcastLatency,
+  type BroadcastPrivacy,
+} from '../contract';
 
 const DestinationSchema = z.object({
   id: z.string().min(1).max(64),
@@ -54,6 +59,8 @@ const StudioSchema = z.object({
   thumbnailId: z.string().max(64).nullable().prefault(null),
   /** Who can watch the YouTube event Onda makes when a key has none. */
   privacy: z.enum(BROADCAST_PRIVACY).prefault('public'),
+  /** How far behind live YouTube viewers are, for the events Onda makes. */
+  latency: z.enum(BROADCAST_LATENCY).prefault('low'),
   destinations: z.array(DestinationSchema).max(8),
   scenes: z.array(SceneSchema).min(1).max(scenes.MAX_SCENES),
   activeSceneId: z.string(),
@@ -80,6 +87,7 @@ interface StudioState extends Studio {
   setDescription: (description: string) => void;
   setThumbnail: (mediaId: string | null) => void;
   setPrivacy: (privacy: BroadcastPrivacy) => void;
+  setLatency: (latency: BroadcastLatency) => void;
   /** Add an item to the Edit scene (studio mode) or the Live one; its scene's id. */
   addItem: (to: scenes.StageTarget, item: SceneItem) => string;
   updateItem: (sceneId: string, id: string, patch: Partial<SceneItem>) => void;
@@ -127,6 +135,7 @@ export const useStudioStore = create<StudioState>()(
       description: '',
       thumbnailId: null,
       privacy: 'public',
+      latency: 'low',
       destinations: [],
       scenes: firstScenes,
       activeSceneId: firstScenes[0]?.id ?? '',
@@ -153,6 +162,7 @@ export const useStudioStore = create<StudioState>()(
       setDescription: (description) => set({ description }),
       setThumbnail: (thumbnailId) => set({ thumbnailId }),
       setPrivacy: (privacy) => set({ privacy }),
+      setLatency: (latency) => set({ latency }),
       addDestination: (d) => {
         const id = newId();
         set((s) => ({ destinations: [...s.destinations, { ...d, id, enabled: true }] }));
@@ -272,6 +282,7 @@ export const useStudioStore = create<StudioState>()(
         description: s.description,
         thumbnailId: s.thumbnailId,
         privacy: s.privacy,
+        latency: s.latency,
         destinations: s.destinations,
         scenes: s.scenes,
         activeSceneId: s.activeSceneId,

@@ -6,7 +6,9 @@
  */
 export {
   ACCOUNT_PLATFORMS,
+  BROADCAST_LATENCY,
   BROADCAST_PRIVACY,
+  type BroadcastLatency,
   type BroadcastInfo,
   type BroadcastPrivacy,
   type YouTubeEventResult,

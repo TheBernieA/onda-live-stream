@@ -93,6 +93,7 @@ export async function createBroadcast(
       contentDetails: {
         enableAutoStart: true,
         enableAutoStop: false,
+        latencyPreference: info.latency,
         enableDvr: true,
         monitorStream: { enableMonitorStream: false },
       },

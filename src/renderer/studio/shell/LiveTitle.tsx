@@ -6,7 +6,12 @@ import { PlatformMark } from '../components/PlatformMark';
 import { SectionLabel } from '../components/SectionLabel';
 import { Segmented } from '../components/Segmented';
 import { Switch } from '../components/Switch';
-import { mediaUrl, type BroadcastPrivacy, type LiveInfoResult } from '../contract';
+import {
+  mediaUrl,
+  type BroadcastLatency,
+  type BroadcastPrivacy,
+  type LiveInfoResult,
+} from '../contract';
 import { cn } from '../lib/cn';
 import { PLATFORMS, tightestLimit, titleFits, titleLength } from '../platforms/platforms';
 import { useStreamKeysStore } from '../state/streamKeys';
@@ -65,6 +70,12 @@ export function LiveTitle() {
   );
 }
 
+const LATENCY_OPTIONS: { value: BroadcastLatency; label: string }[] = [
+  { value: 'normal', label: 'Normal (15–30 s)' },
+  { value: 'low', label: 'Low (~5–10 s)' },
+  { value: 'ultraLow', label: 'Ultra low (2–5 s)' },
+];
+
 const PRIVACY_OPTIONS: { value: BroadcastPrivacy; label: string }[] = [
   { value: 'public', label: 'Public' },
   { value: 'unlisted', label: 'Unlisted' },
@@ -85,6 +96,8 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
   const descLength = titleLength(description);
   const privacy = useStudioStore((s) => s.privacy);
   const setPrivacy = useStudioStore((s) => s.setPrivacy);
+  const latency = useStudioStore((s) => s.latency);
+  const setLatency = useStudioStore((s) => s.setLatency);
   const hasYouTube = enabled.some((d) => d.platform === 'youtube');
 
   const applying = useLiveInfoStore((s) => s.applying);
@@ -149,6 +162,20 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
               <p className="mt-1.5 text-[11.5px] text-ink-3">
                 When your stream key has no YouTube event, Onda creates one as you go live, with
                 this title and description.
+              </p>
+            </Field>
+          )}
+          {hasYouTube && (
+            <Field label="How far behind live viewers are">
+              <Segmented
+                label="How far behind live viewers are"
+                value={latency}
+                options={LATENCY_OPTIONS}
+                onChange={setLatency}
+              />
+              <p className="mt-1.5 text-[11.5px] text-ink-3">
+                Lower feels more live (chat answers sooner); Normal buffers least for viewers on
+                weak connections. For events Onda creates.
               </p>
             </Field>
           )}

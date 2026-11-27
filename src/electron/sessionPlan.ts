@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { StreamSettingsSchema, type StreamDestination } from '../engine/types';
-import { BROADCAST_PRIVACY } from './ipcContract';
+import { BROADCAST_LATENCY, BROADCAST_PRIVACY } from './ipcContract';
 
 /**
  * What the studio sends to go live: its channels as it keeps them, and the stream settings.
@@ -61,6 +61,7 @@ export const SessionRequestSchema = z.object({
       title: z.string().max(500),
       description: z.string().max(5000),
       privacy: z.enum(BROADCAST_PRIVACY),
+      latency: z.enum(BROADCAST_LATENCY).default('low'),
     })
     .optional(),
 });
