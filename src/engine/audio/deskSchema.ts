@@ -99,21 +99,6 @@ export const DeskProfileSchema = z.object({
 });
 export type DeskProfile = z.infer<typeof DeskProfileSchema>;
 
-/** Where the desk is, and which profile speaks to it. */
-const DeskSettingsSchema = z.object({
-  enabled: z.boolean().default(false),
-  profile: z.string().max(60).default('behringer-xair'),
-  host: z
-    .string()
-    .trim()
-    .max(253)
-    .regex(/^[A-Za-z0-9.:\-[\]]*$/)
-    .default(''),
-  /** 0: the profile's own port. */
-  port: z.number().int().min(0).max(65_535).default(0),
-});
-export type DeskSettings = z.infer<typeof DeskSettingsSchema>;
-
 /** A file holding a desk profile (Settings › Audio › Sound desk › Import a desk profile). */
 export const DESK_PROFILE_FORMAT = 'lampstand-desk-profile';
 export const DeskProfileFileSchema = z.object({
