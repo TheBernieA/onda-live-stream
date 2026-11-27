@@ -163,9 +163,7 @@ function NodeControls({
           size={knob}
         />
         <div className="flex flex-col items-center gap-1">
-          <span className="text-[10px] font-semibold tracking-wide text-ink-3 uppercase">
-            Slope
-          </span>
+          <span className="text-[10.5px] font-medium text-ink-3">Slope</span>
           <Segmented<CutSlope>
             label={`${name} slope (dB per octave)`}
             value={slope}

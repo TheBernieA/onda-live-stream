@@ -515,7 +515,7 @@ function Preview({ fields, play = 0, large }: { fields: Fields; play?: number; l
   return (
     <div
       className={cn(
-        'relative overflow-hidden bg-[#121317]',
+        'relative overflow-hidden bg-panel',
         large ? 'aspect-video rounded-xl border border-line' : 'aspect-[16/6]',
       )}
     >

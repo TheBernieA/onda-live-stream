@@ -107,7 +107,7 @@ export function Knob({
 
   return (
     <div className={`flex flex-col items-center gap-0.5 ${disabled ? 'opacity-45' : ''}`}>
-      <span className="text-[10px] font-semibold tracking-wide text-ink-3 uppercase">{label}</span>
+      <span className="text-[10.5px] font-medium text-ink-3">{label}</span>
       <div
         role="slider"
         tabIndex={disabled ? -1 : 0}

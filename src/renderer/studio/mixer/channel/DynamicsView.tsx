@@ -124,7 +124,7 @@ function TransferCurve({ ch }: { ch: Channel }) {
       height={S}
       viewBox={`0 0 ${S} ${S}`}
       aria-hidden
-      className="shrink-0 rounded-md bg-[#0e0e10] ring-1 ring-line-strong ring-inset"
+      className="shrink-0 rounded-md bg-scope ring-1 ring-line-strong ring-inset"
     >
       {[-48, -36, -24, -12].map((d) => (
         <g key={d}>
@@ -158,7 +158,7 @@ function GrMeter({ id, height = 150 }: { id: string; height?: number }) {
       </div>
       {/* A fixed width: "0" to "−20.0" mustn't resize the column (it moved the whole card). */}
       <span ref={text} className="w-9 text-center font-mono text-[10px] text-ink-2 tabular-nums" />
-      <span className="text-[10px] font-semibold tracking-wide text-ink-3 uppercase">GR</span>
+      <span className="text-[10px] font-semibold text-ink-3">GR</span>
     </div>
   );
 }

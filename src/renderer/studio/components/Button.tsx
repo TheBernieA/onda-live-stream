@@ -14,7 +14,7 @@ const VARIANTS: Record<Variant, string> = {
   secondary:
     'bg-white/[0.05] text-ink border border-line enabled:hover:bg-white/[0.08] enabled:hover:border-line-strong',
   ghost: 'text-ink-2 enabled:hover:text-ink enabled:hover:bg-hover',
-  live: 'bg-live text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.16)] enabled:hover:bg-[#ec5a5f] enabled:active:bg-[#d23f44]',
+  live: 'bg-live text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.16)] enabled:hover:bg-live-hover enabled:active:bg-live-press',
   danger: 'text-live enabled:hover:bg-live/10',
 };
 const SIZES: Record<Size, string> = {

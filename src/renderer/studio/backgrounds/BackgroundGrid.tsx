@@ -42,7 +42,7 @@ export function BackgroundGrid({
         {tile(
           { kind: 'none' },
           noneLabel,
-          <span className="grid size-full place-items-center bg-[radial-gradient(80%_60%_at_20%_10%,color-mix(in_oklab,var(--accent)_22%,transparent),transparent_60%)]">
+          <span className="grid size-full place-items-center bg-raised">
             <Ban size={14} className="text-ink-3" />
           </span>,
           'none',
