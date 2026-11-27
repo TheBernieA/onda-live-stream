@@ -155,7 +155,8 @@ export function GrMeter({ id, height = 150 }: { id: string; height?: number }) {
       >
         <span ref={bar} className="absolute inset-x-0 top-0 bg-warn" />
       </div>
-      <span ref={text} className="font-mono text-[10px] text-ink-2 tabular-nums" />
+      {/* A fixed width: "0" to "−20.0" mustn't resize the column (it moved the whole card). */}
+      <span ref={text} className="w-9 text-center font-mono text-[10px] text-ink-2 tabular-nums" />
       <span className="text-[10px] font-semibold tracking-wide text-ink-3 uppercase">GR</span>
     </div>
   );
