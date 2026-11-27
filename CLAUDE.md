@@ -387,7 +387,7 @@ good/ok/bad/noData, the bound broadcast's state, privacy, auto-start), logs `you
 each change, and the page turns it into `youtubeProblem`: Health banner, channel chip, a notice.
 Onda's "On air" only means ffmpeg is sending; this is whether viewers get it). **YouTube events**
 (`youtube/autoBroadcast.ts`, `AutoBroadcast`): going live (`sessionStart` with `broadcast`: title,
-description, privacy and latency (normal / low, the default / ultraLow) from the studio store, set in the stream info dialog) gives each YouTube key
+description, each YouTube destination's own privacy and latency (normal / low, the default / ultraLow; set in its destination dialog), set in the stream info dialog) gives each YouTube key
 an event if none is bound to it (liveBroadcasts.insert: auto-start, no monitor stream, auto-stop
 off; bind; started with a transition if auto-start doesn't take); an event already on the key is
 used as it is. `LiveStatsService.onUnbound` → `heal` (at most every 2 min) remakes one that went

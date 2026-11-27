@@ -18,6 +18,7 @@ import {
   ACCOUNT_PLATFORMS,
   CHAT_MAX_LENGTH,
   Channels,
+  DEFAULT_BROADCAST,
   type AppMetrics,
   type EncoderSupport,
   type KeyChannel,
@@ -329,7 +330,11 @@ export function registerIpc({
     session.start(req);
     // Going live (not a change while live): each YouTube key gets an event if it has none.
     if (req.stream && !wasStreaming && req.broadcast)
-      void autoBroadcast.prepare(session.streamingTo('youtube'), req.broadcast);
+      void autoBroadcast.prepare(
+        session.streamingTo('youtube'),
+        req.broadcast,
+        (id) => req.broadcast?.events[id] ?? DEFAULT_BROADCAST,
+      );
     return Promise.resolve(session.current);
   });
   handle(Channels.sessionStop, SessionStopSchema, (what) => {

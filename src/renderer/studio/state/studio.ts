@@ -11,12 +11,7 @@ import * as liveView from '../scenes/liveView';
 import type { LiveView } from '../scenes/liveView';
 import { ANCHORS, type LogoPlacement } from '../overlay/logoPlacement';
 import { PLATFORM_IDS } from '../platforms/platforms';
-import {
-  BROADCAST_LATENCY,
-  BROADCAST_PRIVACY,
-  type BroadcastLatency,
-  type BroadcastPrivacy,
-} from '../contract';
+import { BROADCAST_LATENCY, BROADCAST_PRIVACY } from '../contract';
 
 const DestinationSchema = z.object({
   id: z.string().min(1).max(64),
@@ -27,6 +22,9 @@ const DestinationSchema = z.object({
   enabled: z.boolean(),
   /** Use the studio's live title on this platform. */
   syncTitle: z.boolean(),
+  /** YouTube: who can watch the events Onda makes on this channel, and how far behind live. */
+  privacy: z.enum(BROADCAST_PRIVACY).prefault('public'),
+  latency: z.enum(BROADCAST_LATENCY).prefault('low'),
 });
 export type Destination = z.infer<typeof DestinationSchema>;
 
@@ -58,9 +56,6 @@ const StudioSchema = z.object({
   description: z.string().max(5000).prefault(''),
   thumbnailId: z.string().max(64).nullable().prefault(null),
   /** Who can watch the YouTube event Onda makes when a key has none. */
-  privacy: z.enum(BROADCAST_PRIVACY).prefault('public'),
-  /** How far behind live YouTube viewers are, for the events Onda makes. */
-  latency: z.enum(BROADCAST_LATENCY).prefault('low'),
   destinations: z.array(DestinationSchema).max(8),
   scenes: z.array(SceneSchema).min(1).max(scenes.MAX_SCENES),
   activeSceneId: z.string(),
@@ -86,8 +81,6 @@ interface StudioState extends Studio {
   setTitle: (title: string) => void;
   setDescription: (description: string) => void;
   setThumbnail: (mediaId: string | null) => void;
-  setPrivacy: (privacy: BroadcastPrivacy) => void;
-  setLatency: (latency: BroadcastLatency) => void;
   /** Add an item to the Edit scene (studio mode) or the Live one; its scene's id. */
   addItem: (to: scenes.StageTarget, item: SceneItem) => string;
   updateItem: (sceneId: string, id: string, patch: Partial<SceneItem>) => void;
@@ -105,7 +98,10 @@ interface StudioState extends Studio {
   /** Set the background of these scenes. */
   setBackground: (sceneIds: readonly string[], bg: SceneBackground) => void;
   /** Add a destination (on); its id, for saving its stream key. */
-  addDestination: (d: Omit<Destination, 'id' | 'enabled'>) => string;
+  addDestination: (
+    d: Omit<Destination, 'id' | 'enabled' | 'privacy' | 'latency'> &
+      Partial<Pick<Destination, 'privacy' | 'latency'>>,
+  ) => string;
   updateDestination: (id: string, patch: Partial<Omit<Destination, 'id'>>) => void;
   removeDestination: (id: string) => void;
   addScene: () => void;
@@ -134,8 +130,6 @@ export const useStudioStore = create<StudioState>()(
       title: '',
       description: '',
       thumbnailId: null,
-      privacy: 'public',
-      latency: 'low',
       destinations: [],
       scenes: firstScenes,
       activeSceneId: firstScenes[0]?.id ?? '',
@@ -161,11 +155,14 @@ export const useStudioStore = create<StudioState>()(
       setTitle: (title) => set({ title }),
       setDescription: (description) => set({ description }),
       setThumbnail: (thumbnailId) => set({ thumbnailId }),
-      setPrivacy: (privacy) => set({ privacy }),
-      setLatency: (latency) => set({ latency }),
       addDestination: (d) => {
         const id = newId();
-        set((s) => ({ destinations: [...s.destinations, { ...d, id, enabled: true }] }));
+        set((s) => ({
+          destinations: [
+            ...s.destinations,
+            { privacy: 'public', latency: 'low', ...d, id, enabled: true },
+          ],
+        }));
         return id;
       },
       updateDestination: (id, patch) =>
@@ -281,8 +278,6 @@ export const useStudioStore = create<StudioState>()(
         title: s.title,
         description: s.description,
         thumbnailId: s.thumbnailId,
-        privacy: s.privacy,
-        latency: s.latency,
         destinations: s.destinations,
         scenes: s.scenes,
         activeSceneId: s.activeSceneId,

@@ -60,8 +60,16 @@ export const SessionRequestSchema = z.object({
     .object({
       title: z.string().max(500),
       description: z.string().max(5000),
-      privacy: z.enum(BROADCAST_PRIVACY),
-      latency: z.enum(BROADCAST_LATENCY).default('low'),
+      /** Each YouTube destination's privacy and delay, by destination id. */
+      events: z
+        .record(
+          z.string().max(64),
+          z.object({
+            privacy: z.enum(BROADCAST_PRIVACY),
+            latency: z.enum(BROADCAST_LATENCY),
+          }),
+        )
+        .default({}),
     })
     .optional(),
 });

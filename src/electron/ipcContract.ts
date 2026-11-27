@@ -227,12 +227,17 @@ export type BroadcastPrivacy = (typeof BROADCAST_PRIVACY)[number];
 export const BROADCAST_LATENCY = ['normal', 'low', 'ultraLow'] as const;
 export type BroadcastLatency = (typeof BROADCAST_LATENCY)[number];
 
-/** What a YouTube event Onda makes is set up with (going live). */
-export interface BroadcastInfo {
-  title: string;
-  description: string;
+/** A YouTube channel's own choices for the events Onda makes on it (set in its destination). */
+export interface BroadcastSettings {
   privacy: BroadcastPrivacy;
   latency: BroadcastLatency;
+}
+export const DEFAULT_BROADCAST: BroadcastSettings = { privacy: 'public', latency: 'low' };
+
+/** What a YouTube event Onda makes is set up with (going live). */
+export interface BroadcastInfo extends BroadcastSettings {
+  title: string;
+  description: string;
 }
 
 /** What Onda did about a YouTube key's event on going live. */

@@ -113,6 +113,19 @@ describe('the YouTube event for a stream', () => {
     ]);
   });
 
+  it('uses each destination’s own privacy and delay', async () => {
+    const t = setup();
+    await t.auto.prepare(['d1'], t.info, (id) =>
+      id === 'd1'
+        ? { privacy: 'unlisted', latency: 'ultraLow' }
+        : { privacy: 'public', latency: 'low' },
+    );
+    expect(t.bodies[0]).toMatchObject({
+      status: { privacyStatus: 'unlisted' },
+      contentDetails: { latencyPreference: 'ultraLow' },
+    });
+  });
+
   it('uses an event already set up on the key, and makes nothing', async () => {
     const t = setup({ broadcasts: [{ id: 'mine', state: 'ready', bound: 'S1' }] });
     await t.auto.prepare(['d1'], t.info);
@@ -171,7 +184,7 @@ describe('the YouTube event for a stream', () => {
       post: (r) => posted.push(r),
       log: quiet,
     });
-    await auto.prepare(['d1'], { title: '', description: '', privacy: 'public', latency: 'low' });
+    await auto.prepare(['d1'], { title: '', description: '' });
     expect(posted[0]).toMatchObject({ state: 'failed' });
   });
 

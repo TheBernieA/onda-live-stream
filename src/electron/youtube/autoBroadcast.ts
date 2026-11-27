@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import type { Logger } from '../../engine/logger';
 import type { Fetch } from '../accounts/google';
-import type { BroadcastInfo, KeyChannel, YouTubeEventResult } from '../ipcContract';
+import {
+  DEFAULT_BROADCAST,
+  type BroadcastInfo,
+  type BroadcastSettings,
+  type KeyChannel,
+  type YouTubeEventResult,
+} from '../ipcContract';
 import { forYouTube, YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TITLE_MAX } from '../liveInfo/youtubeInfo';
 import { reasonOf, YOUTUBE_API, YouTubeError, youtubeGet, type YouTubeGet } from './broadcasts';
 
@@ -155,7 +161,10 @@ export interface AutoBroadcastDeps {
  */
 export class AutoBroadcast {
   private queue: Promise<unknown> = Promise.resolve();
-  private info: BroadcastInfo | null = null;
+  /** This stream's title and description (null: not streaming, or Onda doesn't make events). */
+  private text: { title: string; description: string } | null = null;
+  /** Each key's event settings (its destination's privacy and delay), for remaking one. */
+  private settings = new Map<string, BroadcastSettings>();
   /** Events Onda made this stream: channel, id. */
   private made: { channelId: string; id: string }[] = [];
   private healedAt = new Map<string, number>();
@@ -168,13 +177,20 @@ export class AutoBroadcast {
     return run;
   }
 
-  /** Going live on these destinations: give each YouTube key an event. */
-  prepare(destinationIds: string[], info: BroadcastInfo): Promise<void> {
-    this.info = info;
+  /**
+   * Going live on these destinations: give each YouTube key an event, with this stream's title
+   * and description and its destination's privacy and delay (`settingsOf`).
+   */
+  prepare(
+    destinationIds: string[],
+    text: { title: string; description: string },
+    settingsOf: (destinationId: string) => BroadcastSettings = () => DEFAULT_BROADCAST,
+  ): Promise<void> {
+    this.text = { title: text.title, description: text.description };
     return this.enqueue(async () => {
       const found = await this.d.channels(destinationIds).catch(() => []);
       const seen = new Set<string>();
-      for (const c of found) {
+      for (const [i, c] of found.entries()) {
         // A key from a channel Onda isn't signed in to: it can't make that channel's event.
         if (c.state === 'other')
           this.d.post({
@@ -185,6 +201,8 @@ export class AutoBroadcast {
           });
         if (c.state !== 'channel' || !c.streamId || seen.has(c.streamId)) continue;
         seen.add(c.streamId);
+        const id = destinationIds[i];
+        this.settings.set(c.streamId, id === undefined ? DEFAULT_BROADCAST : settingsOf(id));
         await this.ensure(c.id, c.name, c.streamId, true);
       }
     });
@@ -192,7 +210,7 @@ export class AutoBroadcast {
 
   /** Mid-stream, YouTube says this key feeds no event: make one again (not too often). */
   heal(channel: { id: string; name: string }, streamId: string): void {
-    if (!this.info) return;
+    if (!this.text) return;
     const now = (this.d.now ?? Date.now)();
     if (now - (this.healedAt.get(streamId) ?? -Infinity) < HEAL_GAP_MS) return;
     this.healedAt.set(streamId, now);
@@ -203,7 +221,8 @@ export class AutoBroadcast {
   finish(): Promise<void> {
     const made = this.made;
     this.made = [];
-    this.info = null;
+    this.text = null;
+    this.settings.clear();
     this.healedAt.clear();
     return this.enqueue(async () => {
       for (const m of made) {
@@ -225,8 +244,11 @@ export class AutoBroadcast {
     streamId: string,
     sayExisting: boolean,
   ): Promise<void> {
-    const info = this.info;
-    if (!info) return;
+    if (!this.text) return;
+    const info: BroadcastInfo = {
+      ...this.text,
+      ...(this.settings.get(streamId) ?? DEFAULT_BROADCAST),
+    };
     const token = await this.d.accessToken(channelId).catch(() => null);
     if (!token) return;
     const get = youtubeGet(this.d.fetch, token);
@@ -240,7 +262,11 @@ export class AutoBroadcast {
       }
       const id = await createBroadcast(send, streamId, info, new Date((this.d.now ?? Date.now)()));
       this.made.push({ channelId, id });
-      this.d.log.info('youtube event created', { privacy: info.privacy, videoId: id });
+      this.d.log.info('youtube event created', {
+        privacy: info.privacy,
+        latency: info.latency,
+        videoId: id,
+      });
       this.d.post({ state: 'created', channel: channelName, privacy: info.privacy, videoId: id });
       void this.startWhenFlowing(get, send, id, streamId);
     } catch (err) {
