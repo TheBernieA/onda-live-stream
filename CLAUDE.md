@@ -32,6 +32,9 @@ pnpm build && env -u ELECTRON_RUN_AS_NODE npx electron .   # the built app (out/
 pnpm test            # vitest, src/**/*.test.ts
 pnpm ffmpeg:prepare  # put the platform's ffmpeg in resources/ffmpeg/<platform>-<arch>/
 pnpm ffmpeg:build:mac  # Onda's own Mac ffmpeg (mbedTLS); needs Xcode CLT + brew nasm pkgconf
+pnpm dist:mac:local    # Mac installer for your own Macs (release/<version>/*.dmg); docs/packaging.md
+pnpm dist:win          # Windows installer (Onda Setup <version>.exe); on a PC, or a Mac with Rosetta
+# All three installers on GitHub: push a tag v* (.github/workflows/release.yml)
 ```
 
 ffmpeg binaries for mac-arm64, mac-x64 and win-x64 were copied from Lampstand into
