@@ -271,7 +271,10 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   `components/SectionLabel.tsx` (the small uppercase group label), `scenes/sceneItems.ts`
   (`NO_ITEMS`, `cornerPlacement`, `FULL_FRAME`, `clampAspect`), `scenes/sceneModel.ts`
   (`StageTarget`, `sceneFor`, `MAX_SCENES`), `lib/refPool.ts` (`LINGER_MS`), `lib/keys.ts`
-  (`isTypingTarget`, for every shortcut), `lib/useDismiss.ts` (outside click / Escape, with
+  (`isTypingTarget`, for every shortcut), `lib/math.ts` (`clamp`), `lib/records.ts` (`withoutKey`),
+  `lib/streamWindow.ts` (`inStreamWindow`), `lib/sessionTally.ts` (`sessionTally`: the on-air label
+  the top bar and Health share), `audio/levels.ts` (`METER_GRADIENT`), `lib/streamHistory.ts`
+  (`keep`, `STREAM_HISTORY`), `lib/useDismiss.ts` (outside click / Escape, with
   `within` and `keepWhileTyping`), `components/Divider`, `components/MediaThumb`,
   `components/Field` (`Row` for settings pages, `SwitchRow` for panels and popups),
   `IconButton` (`active`, `tone="danger"`), `state/media.useMediaItems` (loads the library),
@@ -395,7 +398,7 @@ key's `streamId` it also reads YouTube's own view, `ingestView` (stream active/i
 good/ok/bad/noData, the bound broadcast's state, privacy, auto-start), logs `youtube sees` on
 each change, and the page turns it into `youtubeProblem`: Health banner, channel chip, a notice.
 Onda's "On air" only means ffmpeg is sending; this is whether viewers get it). **YouTube events**
-(`youtube/autoBroadcast.ts`, `AutoBroadcast`): going live (`sessionStart` with `broadcast`: title,
+(`youtube/autoBroadcast.ts`, `AutoBroadcast`; YouTube failures in words: `youtubeFailure`, quota: `isQuota`, both in `youtube/broadcasts.ts`): going live (`sessionStart` with `broadcast`: title,
 description, each YouTube destination's own privacy and latency (normal / low, the default / ultraLow; set in its destination dialog), set in the stream info dialog) gives each YouTube key
 an event if none is bound to it (liveBroadcasts.insert: auto-start, no monitor stream, auto-stop
 off; bind; started with a transition if auto-start doesn't take); an event already on the key is
