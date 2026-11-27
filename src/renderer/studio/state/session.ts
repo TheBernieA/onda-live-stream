@@ -24,7 +24,7 @@ interface SessionState {
 
 /** What main needs to go live: the channels and the stream settings, as the studio has them. */
 function request(what: { stream: boolean; record: boolean }) {
-  const { destinations } = useStudioStore.getState();
+  const { destinations, title, description } = useStudioStore.getState();
   const p = usePrefsStore.getState();
   return {
     ...what,
@@ -43,6 +43,16 @@ function request(what: { stream: boolean; record: boolean }) {
       autoLighten: p.autoLighten,
       recording: { folder: null, recordWhileStreaming: p.recordWhileStreaming },
     }),
+    // For the YouTube event Onda makes when the stream key has none.
+    broadcast: {
+      title,
+      description,
+      events: Object.fromEntries(
+        destinations
+          .filter((d) => d.platform === 'youtube')
+          .map((d) => [d.id, { privacy: d.privacy, latency: d.latency }]),
+      ),
+    },
   };
 }
 
@@ -97,3 +107,8 @@ export function followSession(): () => void {
     offPrefs();
   };
 }
+
+// Development: a hot update would leave a second copy of this store that only part of the page
+// uses (the rest, the stream feed and the session status among them, keeps the old one), so
+// reload the page instead. The session and the stream window carry on.
+if (import.meta.hot) import.meta.hot.accept(() => location.reload());

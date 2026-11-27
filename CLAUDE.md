@@ -32,6 +32,9 @@ pnpm build && env -u ELECTRON_RUN_AS_NODE npx electron .   # the built app (out/
 pnpm test            # vitest, src/**/*.test.ts
 pnpm ffmpeg:prepare  # put the platform's ffmpeg in resources/ffmpeg/<platform>-<arch>/
 pnpm ffmpeg:build:mac  # Onda's own Mac ffmpeg (mbedTLS); needs Xcode CLT + brew nasm pkgconf
+pnpm dist:mac:local    # Mac installer for your own Macs (release/<version>/*.dmg); docs/packaging.md
+pnpm dist:win          # Windows installer (Onda Setup <version>.exe); on a PC, or a Mac with Rosetta
+# All three installers on GitHub: push a tag v* (.github/workflows/release.yml)
 ```
 
 ffmpeg binaries for mac-arm64, mac-x64 and win-x64 were copied from Lampstand into
@@ -155,10 +158,33 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   toolbar. Live (or the single picture) plays video sound; Edit is muted. Background audio is
   `shell/BackgroundAudio.tsx` on the monitoring device. Text templates: `text/templates.ts`
   and `text/TextGraphic.tsx` (sizes in container units, marquee speed from `marqueeSeconds`).
+  Custom text (`template: 'custom'`) sizes its box to its words (`textAspect`); every text item has
+  a font (`text/fonts.ts`: '' / a preset stack / `local:<family>`, listed with `queryLocalFonts`,
+  allowed by `security/permissions.ts` as 'local-fonts'), a motion (`text/motion.ts`, keyframes
+  `tx-*` in styles.css; `StageItems` plays it in on mount and keeps a hidden/removed text on screen
+  while it plays out, `useLeaving`), and saved styles (`state/textStyles.ts`; delete via
+  `deleteTextStyle`). Leaving the Text panel lets go of the selection (`ui.ts` `leaveText`).
   The compositor draws these into the stream later (status: preview).
 - **Sources** (`sources/`): `catalog.ts` lists every kind of source (capture, media, Onda's own)
   with what each does; Sources › + (or a quick button) opens `AddSourceDialog`. All are "soon"
-  until the compositor; add a source kind here and it appears in the picker.
+  until the compositor; add a source kind here and it appears in the picker. `SourcesDock` lists
+  the Edit scene front first, laid out like OBS/Prism: compact one-line rows (kind icon, name =
+  the item's own `label` else `itemLabel`, `itemDetail` as its tooltip, a red tally when viewers
+  see it via `liveView.isOnAir`), eye (state) and lock (`locked`: no move/resize on the picture)
+  always at the right, then ⋯; drag to reorder (`moveItem`), double-click to edit, ⋯ or right-click for
+  rename, duplicate, Put/Update on Live (`livePut`, `putOnLive`: one item without sending the
+  scene), front/back. Footer: OBS's − ⚙ ↑ ↓ on the selected source, then quick adds; adding
+  everything else is the header's +.
+  Lock and name changes follow Live at once (`followFact`), so they never count as unsent.
+- **Audio visualizer** (`visualizer/`; Sources › Add source › Audio visualizer opens the
+  `visualizer` drawer, which has no rail button: `DRAWERS[d].rail`): scene items of type
+  `visualizer` (style bars / mirror / wave / circle, `source` 'master' or a channel id, colour,
+  bars, sensitivity). `visualizer.ts` is the pure maths (log-spaced `bandLevels`, `smoothLevels`,
+  `wavePoints`; tested); `VisualizerView` draws a canvas per frame from an AnalyserNode: in the
+  stream window `streamMix().analyser` (master = after the limiter; channels register their strip
+  output with `addOut` in `ProgramSound`), in the studio `studioMix().analyser` (there while the
+  mixer dock makes the studio's sound). `drawers/VisualizerPanel` is its properties (new: live
+  preview + Preview/Go live; selected: edits in place). Shared colour dots: `components/Swatches`.
 - **Scenes and studio mode** (`scenes/sceneModel.ts`): Onda always opens in studio mode (the
   switch and the Edit scene aren't saved; Edit starts on what's live). `activeSceneId` is Live (what the stream
   shows); in studio mode selecting a scene sets `previewSceneId` (Edit) and `takeLive` sends it
@@ -166,6 +192,15 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   taken at each send (`scenes/liveView.ts`, store `live`), so edits stay in Edit even when Edit
   and Live are the same scene; "Go live" from a panel adds to the copy at once; the arrow and
   the Background panel's Send live light up when `editIsAhead`.
+- **Follow me** (`follow/`): a camera item's toolbar switches `follow` on (`{ on, size }`, size
+  Close/Waist/Full). `follow/runner.ts` (studio window only, started by App) keeps one Follower
+  per followed camera (`targets.ts` `followTargets`: shown, in Edit or on Live): the stages'
+  pooled stream (`acquireCamera`), MediaPipe's pose model (`detector.ts`, lite, loaded on first
+  use; `.task` is served by appProtocol), `PersonLock` + `DigitalFollow` (`framing.ts`, ported
+  from Lampstand's core without PTZ: keep the two in step) about 8×/s (4×/s under relief).
+  Framing goes to `state/cameraViews` (by device id), to the stream window as program part
+  'views' (only on a visible change), and on every stage as a CSS transform (`view.ts`
+  `viewTransform`, mirror-aware) in `StageItems` `FollowFrame`: the stream window does no work.
 - **Cameras** (rail › Cameras, `drawers/CameraPanel.tsx`): pick a camera, quality (720p/1080p/4K)
   and mirror (saved in prefs), then Preview or Go live. On opening, `scenes/showCameraOnOpen.ts` puts the saved camera on Live if Live has none (prefs `camera.onOpen`; `scenes/cameraItem.ts` makes camera items). `lib/cameraPool.ts` opens each camera
   once per quality for every view and closes it 1.5 s after the last; `lib/devices.ts` lists
@@ -239,7 +274,10 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   `components/SectionLabel.tsx` (the small uppercase group label), `scenes/sceneItems.ts`
   (`NO_ITEMS`, `cornerPlacement`, `FULL_FRAME`, `clampAspect`), `scenes/sceneModel.ts`
   (`StageTarget`, `sceneFor`, `MAX_SCENES`), `lib/refPool.ts` (`LINGER_MS`), `lib/keys.ts`
-  (`isTypingTarget`, for every shortcut), `lib/useDismiss.ts` (outside click / Escape, with
+  (`isTypingTarget`, for every shortcut), `lib/math.ts` (`clamp`), `lib/records.ts` (`withoutKey`),
+  `lib/streamWindow.ts` (`inStreamWindow`), `lib/sessionTally.ts` (`sessionTally`: the on-air label
+  the top bar and Health share), `audio/levels.ts` (`METER_GRADIENT`), `lib/streamHistory.ts`
+  (`keep`, `STREAM_HISTORY`), `lib/useDismiss.ts` (outside click / Escape, with
   `within` and `keepWhileTyping`), `components/Divider`, `components/MediaThumb`,
   `components/Field` (`Row` for settings pages, `SwitchRow` for panels and popups),
   `IconButton` (`active`, `tone="danger"`), `state/media.useMediaItems` (loads the library),
@@ -257,7 +295,9 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   disconnectAccount), which asks with `askConfirm` (`state/confirm.ts`, one `ConfirmDialog` in
   App) and says what goes with it. A new delete belongs there, not inline in a button.
 - **Reusable UI** in `components/` (Button, IconButton, Badge/StatusBadge/FeatureBadge, Switch,
-  Slider, Segmented, Row/TextInput/Select, Popover/MenuItem, EmptyState, PlatformMark,
+  Slider, Segmented, Row/TextInput/TextArea/StackedField (label above a control, count or note at
+  its right, hint or error below), InlineRename (names edited in place), AnchorGrid (the 3×3
+  position picker), Swatches, Popover/MenuItem, EmptyState, PlatformMark,
   SoonPanel). Popovers and the stage items' toolbar open in the top layer (`lib/useTopLayer.ts`:
   `popover` attribute, placed by `lib/placePopover.ts`), so no dock or stage edge covers or clips them. Tooltips: put `data-tip` (and `data-tip-side`: top, right) on an element;
   `components/TooltipLayer.tsx` draws one tooltip in the top layer (never clipped by a panel,
@@ -362,7 +402,14 @@ and stream info all use the key's channel, never just the first connected;
 key's `streamId` it also reads YouTube's own view, `ingestView` (stream active/inactive, health
 good/ok/bad/noData, the bound broadcast's state, privacy, auto-start), logs `youtube sees` on
 each change, and the page turns it into `youtubeProblem`: Health banner, channel chip, a notice.
-Onda's "On air" only means ffmpeg is sending; this is whether viewers get it).
+Onda's "On air" only means ffmpeg is sending; this is whether viewers get it). **YouTube events**
+(`youtube/autoBroadcast.ts`, `AutoBroadcast`; every YouTube call goes through `youtube/client.ts`: the API addresses, `youtubeGet`/`youtubeSend`/`youtubeUpload`, `YouTubeError`, `reasonOf`, `isQuota`, `youtubeFailure`): going live (`sessionStart` with `broadcast`: title,
+description, each YouTube destination's own privacy and latency (normal / low, the default / ultraLow; set in its destination dialog), set in the stream info dialog) gives each YouTube key
+an event if none is bound to it (liveBroadcasts.insert: auto-start, no monitor stream, auto-stop
+off; bind; started with a transition if auto-start doesn't take); an event already on the key is
+used as it is. `LiveStatsService.onUnbound` → `heal` (at most every 2 min) remakes one that went
+away mid-stream; the stream ending (`streaming` → false) `finish`es (completes) only the events
+Onda made. Results reach the page as `youtubeEvent` notices (`state/liveStats.ts`).
 
 **Reconnecting** is ported (below): a channel that drops after being live, or ffmpeg exiting
 then, goes to `reconnectLater` (status `error: 'reconnecting'`, RECONNECTING pill, notices

@@ -1,3 +1,4 @@
+import { clamp } from '../../lib/math';
 import { useRef, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react';
 
 /** The knob turns through 270°, from 7:30 to 4:30. */
@@ -36,8 +37,6 @@ function arc(cx: number, cy: number, r: number, from: number, to: number): strin
   return `M${x1.toFixed(2)},${y1.toFixed(2)} A${r},${r} 0 ${b - a > 180 ? 1 : 0} 1 ${x2.toFixed(2)},${y2.toFixed(2)}`;
 }
 
-const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
-
 /**
  * A rotary control, like a desk's: drag up or down (Shift for fine), scroll, or use the arrow
  * keys; double-click to reset. The value is written under it.
@@ -55,7 +54,7 @@ export function Knob({
   step = 0.01,
 }: KnobProps) {
   const drag = useRef<{ y: number; pos: number } | null>(null);
-  const p = clamp01(pos);
+  const p = clamp(pos, 0, 1);
   const c = size / 2;
   const r = c - 4;
   const angle = START + p * SWEEP;
@@ -64,7 +63,7 @@ export function Knob({
   const [ix, iy] = polar(c, c, r - 13, angle);
 
   const set = (next: number): void => {
-    const v = clamp01(next);
+    const v = clamp(next, 0, 1);
     if (Math.abs(v - p) > 1e-6) onPos(v);
   };
   const down = (e: PointerEvent<HTMLDivElement>): void => {
@@ -108,7 +107,7 @@ export function Knob({
 
   return (
     <div className={`flex flex-col items-center gap-0.5 ${disabled ? 'opacity-45' : ''}`}>
-      <span className="text-[10px] font-semibold tracking-wide text-ink-3 uppercase">{label}</span>
+      <span className="text-[10.5px] font-medium text-ink-3">{label}</span>
       <div
         role="slider"
         tabIndex={disabled ? -1 : 0}
@@ -118,7 +117,7 @@ export function Knob({
         aria-valuenow={Math.round(p * 100)}
         aria-valuetext={text}
         aria-disabled={disabled || undefined}
-        title={onReset ? `${label}: ${text} (double-click to reset)` : `${label}: ${text}`}
+        data-tip={onReset ? `${label}: ${text} (double-click to reset)` : `${label}: ${text}`}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}

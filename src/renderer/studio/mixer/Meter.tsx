@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { dbToFader } from '../audio/levels';
+import { dbToFader, METER_GRADIENT } from '../audio/levels';
 import { decayed, peakDb } from '../audio/meterBallistics';
 import { studioMeter } from '../lib/studioMix';
 import { usePrefsStore } from '../state/prefs';
 
 /** Meter colours by level: green, then amber from -12 dB, red from -3 dB (fader scale). */
-const GRADIENT = `linear-gradient(to right, var(--color-ok) 0%, var(--color-ok) ${dbToFader(-12) * 100}%, var(--color-warn) ${dbToFader(-12) * 100}%, var(--color-warn) ${dbToFader(-3) * 100}%, var(--color-live) ${dbToFader(-3) * 100}%)`;
 
 const clip = (db: number): string => `inset(0 ${(1 - dbToFader(db)) * 100}% 0 0)`;
 
@@ -62,7 +61,7 @@ function Bar({ ref }: { ref: React.RefObject<HTMLDivElement | null> }) {
       <div
         ref={ref}
         className="absolute inset-0"
-        style={{ backgroundImage: GRADIENT, clipPath: clip(-Infinity) }}
+        style={{ backgroundImage: METER_GRADIENT, clipPath: clip(-Infinity) }}
       />
     </div>
   );

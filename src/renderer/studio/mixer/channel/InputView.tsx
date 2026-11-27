@@ -1,7 +1,7 @@
 import type { Channel } from '../../audio/mixerModel';
 import { formatPan } from '../../audio/levels';
 import { SwitchRow } from '../../components/Field';
-import { clamp } from './eqGeometry';
+import { clamp } from '../../lib/math';
 import { setChannel } from './eqEdit';
 import { Knob } from './Knob';
 

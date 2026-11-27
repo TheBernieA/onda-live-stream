@@ -149,10 +149,10 @@ function begin(c: EncodeConfig): void {
   lastKey = 0;
   avcC = null;
   started = false;
-  first();
   sentAt.clear();
   encodeSum = 0;
   encodeCount = 0;
+  first();
   stats = setInterval(() => {
     const encodeMs = encodeCount ? Math.round(encodeSum / encodeCount) : 0;
     encodeSum = 0;

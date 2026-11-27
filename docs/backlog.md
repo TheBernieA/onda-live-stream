@@ -29,9 +29,9 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | Sources: capture | Cameras in studio | Cameras work in the studio (Cameras panel: pick, quality, mirror; `lib/cameraPool.ts` opens each once); they reach the stream with the compositor. Microphones and desktop audio are mixer channels (Settings › Audio; shown as available in the picker). Still planned: app audio, screen, screen region, window, game (Windows), NDI input, Spout (Windows) / Syphon (macOS). Listed in Sources › + (`sources/catalog.ts`). |
 | Sources: media | Planned | Video / music, image, image slideshow, web page (OBS browser-source URLs), text, colour panel. |
 | Media and text on the stream | UI ready | Media library (rail › Media) and text graphics (rail › Text) are placed per scene (`scenes/sceneItems.ts`) and play in the studio; the compositor draws them into the stream, and video and background-audio sound joins the mixer with the sound engine. |
-| Text: animated in/out, own fonts, read text from a file | Planned | |
+| Text: read text from a file, import a font file (fonts must be installed for now), exit motion when an item is deleted (it cuts) | Planned | |
 | Music playlist (queue, shuffle, crossfade, ducking) | Planned | Background audio plays one track with loop today. |
-| Onda sources and widgets | Planned | Phone camera, guest, chat overlay, text templates, stickers and GIFs, music playlist, audio visualizer, background templates, clock and countdown, viewers and goals. |
+| Onda sources and widgets | Planned | Phone camera, guest, chat overlay, text templates, stickers and GIFs, music playlist, background templates, clock and countdown, viewers and goals. |
 | Source transforms (move, resize, crop), visibility, lock, order | Planned | |
 | Real scene thumbnails | Planned | Cards show a tint until the compositor renders them. |
 | Studio mode pictures | UI ready | Edit / Live, cut and fade work in the studio; real pictures need the compositor. The fade is a fade-in of the new scene; a true crossfade comes with the compositor. |

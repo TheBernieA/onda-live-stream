@@ -1,3 +1,5 @@
+import { InlineRename } from '../../components/InlineRename';
+import { SCOPE_NAME } from '../../state/presets';
 import { useState } from 'react';
 import { Download, Pencil, Plus, Send, Trash2, Upload } from 'lucide-react';
 import type { FitNote } from '../../../../engine/audio/processing';
@@ -24,7 +26,6 @@ import { useDeskStore } from '../../state/desk';
 import { usePresetsStore } from '../../state/presets';
 import { ProcessingCurve } from './ProcessingCurve';
 
-export const SCOPE_NAME: Record<PresetScope, string> = { all: 'Whole channel', eq: 'EQ only' };
 const SCOPE_HELP: Record<PresetScope, string> = {
   all: 'EQ, low and high cut, gate and compressor.',
   eq: 'The EQ with the low and high cut; the gate and compressor stay as they are wherever it’s applied.',
@@ -68,20 +69,15 @@ function PresetRow({
       <ProcessingCurve processing={preset.processing} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {renaming ? (
-          <TextInput
-            autoFocus
-            aria-label="Preset name"
-            defaultValue={preset.name}
+          <InlineRename
+            initial={preset.name}
             maxLength={60}
-            onBlur={(e) => {
-              if (e.currentTarget.value.trim()) renamePreset(preset.id, e.currentTarget.value);
-              setRenaming(false);
+            label="Preset name"
+            onCommit={(name) => {
+              if (name) renamePreset(preset.id, name);
             }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') e.currentTarget.blur();
-              if (e.key === 'Escape') setRenaming(false);
-            }}
-            className="h-7"
+            onDone={() => setRenaming(false)}
+            className="no-drag h-7 rounded-[10px] border border-line bg-bg/70 px-3 text-[13px] text-ink outline-none focus:border-accent/60 focus:ring-3 focus:ring-accent/15"
           />
         ) : (
           <span className="truncate text-[12px] font-semibold text-ink">{preset.name}</span>

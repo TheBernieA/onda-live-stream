@@ -2,11 +2,11 @@ import { biquadDb, eqStages, stagesDb, type FilterStage } from '../../audio/eqFi
 import { EQ_MAX_DB, type Eq, type EqBand } from '../../audio/mixerModel';
 
 /** The graph's frequency range (log scale) and gain range (linear dB). */
-export const LO_HZ = 20;
-export const HI_HZ = 20_000;
+const LO_HZ = 20;
+const HI_HZ = 20_000;
 export const GRAPH_DB = EQ_MAX_DB;
 /** The rate the curve is drawn at (the mixer's contexts run at 48 kHz). */
-export const SAMPLE_RATE = 48_000;
+const SAMPLE_RATE = 48_000;
 
 /** A node on the graph: the low cut, the six bands, the high cut. */
 export type NodeId = 'hpf' | 0 | 1 | 2 | 3 | 4 | 5 | 'lpf';
@@ -16,7 +16,7 @@ export const NODE_IDS: readonly NodeId[] = ['hpf', 0, 1, 2, 3, 4, 5, 'lpf'];
  * Each node's colour: the cuts in a neutral steel, the bands around the wheel from warm lows to
  * cool highs (no tally red or green, which mean on air and preview).
  */
-export const NODE_COLOUR: Record<string, string> = {
+const NODE_COLOUR: Record<string, string> = {
   hpf: '#9aa3b5',
   0: '#f29f4c',
   1: '#e9c46a',
@@ -105,5 +105,3 @@ export const HPF_RANGE = [20, 400] as const;
 export const LPF_RANGE = [1000, 20_000] as const;
 export const BAND_RANGE = [LO_HZ, HI_HZ] as const;
 export const Q_RANGE = [0.1, 18] as const;
-
-export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));

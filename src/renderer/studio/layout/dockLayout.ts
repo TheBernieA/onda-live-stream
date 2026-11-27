@@ -1,3 +1,5 @@
+import { clamp } from '../lib/math';
+
 /**
  * The dock workspace as plain data: which dock sits in which zone and in what order, which are
  * hidden or collapsed, and how big each zone is. Pure functions only, so the store stays thin and
@@ -56,8 +58,6 @@ export const DEFAULT_LAYOUT: DockLayout = {
 };
 
 export const isDockId = (v: string): v is DockId => (DOCK_IDS as readonly string[]).includes(v);
-const clamp = (n: number, [lo, hi]: readonly [number, number]): number =>
-  Math.min(hi, Math.max(lo, n));
 
 function without(l: DockLayout, id: DockId): DockLayout {
   return {
@@ -105,7 +105,7 @@ export function toggleCollapsed(l: DockLayout, id: DockId): DockLayout {
 }
 
 export function resizeZone(l: DockLayout, zone: Zone, px: number): DockLayout {
-  return { ...l, sizes: { ...l.sizes, [zone]: Math.round(clamp(px, SIZE_LIMITS[zone])) } };
+  return { ...l, sizes: { ...l.sizes, [zone]: Math.round(clamp(px, ...SIZE_LIMITS[zone])) } };
 }
 
 /** What a saved layout may look like once it has been parsed as JSON of the right shape. */
@@ -137,8 +137,8 @@ export function normalizeLayout(s: StoredLayout): DockLayout {
       else zones[HOME_ZONE[id]].push(id);
     }
   const sizes = {
-    right: clamp(s.sizes.right, SIZE_LIMITS.right),
-    bottom: clamp(s.sizes.bottom, SIZE_LIMITS.bottom),
+    right: clamp(s.sizes.right, ...SIZE_LIMITS.right),
+    bottom: clamp(s.sizes.bottom, ...SIZE_LIMITS.bottom),
   };
   const weights = Object.fromEntries(
     Object.entries(s.weights ?? {}).filter(

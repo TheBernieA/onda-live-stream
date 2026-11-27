@@ -1,9 +1,10 @@
+import { peakDb as sampleDb } from '../../audio/meterBallistics';
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Channel } from '../../audio/mixerModel';
 import { Switch } from '../../components/Switch';
 import { cn } from '../../lib/cn';
 import { studioMeter, studioStrip } from '../../lib/studioMix';
-import { clamp } from './eqGeometry';
+import { clamp } from '../../lib/math';
 import { setChannel } from './eqEdit';
 import { Knob } from './Knob';
 
@@ -38,12 +39,12 @@ const buf = new Float32Array(1024);
 function peakDb(id: string): number {
   const tap = studioMeter(id);
   if (!tap) return -90;
-  let peak = 0;
+  let db = -90;
   for (const a of [tap.left, tap.right]) {
     a.getFloatTimeDomainData(buf);
-    for (const v of buf) peak = Math.max(peak, Math.abs(v));
+    db = Math.max(db, sampleDb(buf, 'sample'));
   }
-  return peak > 0 ? 20 * Math.log10(peak) : -90;
+  return db;
 }
 
 function Card({
@@ -97,7 +98,7 @@ function GateBar({ ch }: { ch: Channel }) {
 }
 
 /** Output for an input level (dB) through the compressor: a 6 dB soft knee. */
-export function compOut(x: number, threshold: number, ratio: number, knee = 6): number {
+function compOut(x: number, threshold: number, ratio: number, knee = 6): number {
   const over = x - threshold;
   if (2 * over < -knee) return x;
   if (2 * Math.abs(over) <= knee)
@@ -123,7 +124,7 @@ function TransferCurve({ ch }: { ch: Channel }) {
       height={S}
       viewBox={`0 0 ${S} ${S}`}
       aria-hidden
-      className="shrink-0 rounded-md bg-[#0e0e10] ring-1 ring-line-strong ring-inset"
+      className="shrink-0 rounded-md bg-scope ring-1 ring-line-strong ring-inset"
     >
       {[-48, -36, -24, -12].map((d) => (
         <g key={d}>
@@ -139,7 +140,7 @@ function TransferCurve({ ch }: { ch: Channel }) {
 }
 
 /** Gain reduction, growing down from the top (to −20 dB), with its reading. */
-export function GrMeter({ id, height = 150 }: { id: string; height?: number }) {
+function GrMeter({ id, height = 150 }: { id: string; height?: number }) {
   const bar = useRef<HTMLSpanElement>(null);
   const text = useRef<HTMLSpanElement>(null);
   useFrame(() => {
@@ -155,8 +156,9 @@ export function GrMeter({ id, height = 150 }: { id: string; height?: number }) {
       >
         <span ref={bar} className="absolute inset-x-0 top-0 bg-warn" />
       </div>
-      <span ref={text} className="font-mono text-[10px] text-ink-2 tabular-nums" />
-      <span className="text-[10px] font-semibold tracking-wide text-ink-3 uppercase">GR</span>
+      {/* A fixed width: "0" to "−20.0" mustn't resize the column (it moved the whole card). */}
+      <span ref={text} className="w-9 text-center font-mono text-[10px] text-ink-2 tabular-nums" />
+      <span className="text-[10px] font-semibold text-ink-3">GR</span>
     </div>
   );
 }

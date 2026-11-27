@@ -1,15 +1,20 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Eye, EyeOff, KeyRound, Lock } from 'lucide-react';
 import { Button } from '../components/Button';
-import { SwitchRow, TextInput } from '../components/Field';
+import { StackedField, SwitchRow, TextInput } from '../components/Field';
+import { Segmented } from '../components/Segmented';
 import { Modal } from '../components/Modal';
 import { PlatformMark } from '../components/PlatformMark';
-import { cn } from '../lib/cn';
 import { forgetStreamKey } from '../state/deletions';
 import { useStreamKeysStore } from '../state/streamKeys';
 import { useStudioStore, type Destination } from '../state/studio';
 import { useUiStore, type DestinationDialog as DialogState } from '../state/ui';
-import { ACCOUNT_PLATFORMS, type AccountPlatform } from '../contract';
+import {
+  ACCOUNT_PLATFORMS,
+  type AccountPlatform,
+  type BroadcastLatency,
+  type BroadcastPrivacy,
+} from '../contract';
 import { useChannels } from '../state/accounts';
 import { AccountConnect } from './AccountConnect';
 import { ChannelKeyPicker, KeyChannelLine, type PickedKey } from './ChannelKeys';
@@ -120,6 +125,8 @@ function DestinationFormView({
   const [key, setKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [syncTitle, setSyncTitle] = useState(editing?.syncTitle ?? info.hasTitle);
+  const [privacy, setPrivacy] = useState<BroadcastPrivacy>(editing?.privacy ?? 'public');
+  const [latency, setLatency] = useState<BroadcastLatency>(editing?.latency ?? 'low');
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   /** A key picked from a connected channel instead of pasted. */
@@ -150,6 +157,8 @@ function DestinationFormView({
       name: name.trim(),
       url: checked.server,
       syncTitle: info.hasTitle && syncTitle,
+      privacy,
+      latency,
     };
     const id = editing ? editing.id : add({ platform, ...fields });
     if (editing) update(editing.id, fields);
@@ -209,7 +218,7 @@ function DestinationFormView({
       >
         {isAccountPlatform(platform) && <AccountConnect platform={platform} />}
 
-        <Field label="Name" error={problems.name}>
+        <StackedField label="Name" error={problems.name}>
           {(id) => (
             <TextInput
               id={id}
@@ -219,7 +228,7 @@ function DestinationFormView({
               className="w-full"
             />
           )}
-        </Field>
+        </StackedField>
 
         {info.server === 'fixed' ? (
           <div className="flex items-center gap-2.5 rounded-xl border border-line bg-bg/50 px-3 py-2.5 text-xs text-ink-3">
@@ -227,7 +236,7 @@ function DestinationFormView({
             Onda connects to {info.name}’s secure server (RTMPS) for you.
           </div>
         ) : (
-          <Field
+          <StackedField
             label={info.server === 'address' ? 'Receiver address' : 'Server'}
             hint={
               info.server === 'address'
@@ -248,7 +257,7 @@ function DestinationFormView({
                 className="w-full font-mono text-[12px]"
               />
             )}
-          </Field>
+          </StackedField>
         )}
 
         {usesKey && channels.length > 0 && (
@@ -269,7 +278,7 @@ function DestinationFormView({
         )}
 
         {usesKey && (
-          <Field
+          <StackedField
             label={channels.length > 0 ? 'Or paste a stream key' : 'Stream key'}
             hint={
               picked
@@ -305,7 +314,7 @@ function DestinationFormView({
                 </button>
               </div>
             )}
-          </Field>
+          </StackedField>
         )}
 
         {usesKey && editing && hasKey && !picked && !key && isAccountPlatform(platform) && (
@@ -347,6 +356,39 @@ function DestinationFormView({
           </div>
         )}
 
+        {platform === 'youtube' && (
+          <div className="flex flex-col gap-3 rounded-xl border border-line p-3.5">
+            <div>
+              <div className="text-[13px] font-medium">When Onda creates the live event</div>
+              <div className="text-xs text-ink-3">
+                If no YouTube event uses this key when you go live, Onda creates one with these. An
+                event you scheduled in YouTube Studio keeps its own.
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-ink-2">Who can watch</span>
+              <Segmented
+                label="Who can watch"
+                value={privacy}
+                options={PRIVACY_OPTIONS}
+                onChange={setPrivacy}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-ink-2">
+                How far behind live viewers are
+              </span>
+              <Segmented
+                label="How far behind live viewers are"
+                value={latency}
+                options={LATENCY_OPTIONS}
+                onChange={setLatency}
+              />
+              <span className="text-xs text-ink-3">{LATENCY_HINT[latency]}</span>
+            </div>
+          </div>
+        )}
+
         {info.hasTitle && (
           <SwitchRow
             boxed
@@ -363,32 +405,24 @@ function DestinationFormView({
   );
 }
 
+const PRIVACY_OPTIONS: { value: BroadcastPrivacy; label: string }[] = [
+  { value: 'public', label: 'Public' },
+  { value: 'unlisted', label: 'Unlisted' },
+  { value: 'private', label: 'Private' },
+];
+
+const LATENCY_OPTIONS: { value: BroadcastLatency; label: string }[] = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'low', label: 'Low' },
+  { value: 'ultraLow', label: 'Ultra low' },
+];
+
+const LATENCY_HINT: Record<BroadcastLatency, string> = {
+  normal: '15–30 s behind. Smoothest for viewers on slow connections.',
+  low: 'About 5–10 s behind. A good balance for most streams.',
+  ultraLow:
+    '2–5 s behind: chat feels live. Viewers on slow connections may pause more; no live captions.',
+};
+
 const isAccountPlatform = (p: PlatformId): p is AccountPlatform & PlatformId =>
   (ACCOUNT_PLATFORMS as readonly string[]).includes(p);
-
-function Field({
-  label,
-  hint,
-  error,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  error?: string | undefined;
-  children: (id: string) => ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-xs font-medium text-ink-2">
-        {label}
-      </label>
-      <div className={cn(error && '[&_input]:border-live/70')}>{children(id)}</div>
-      {error ? (
-        <div className="text-xs text-live">{error}</div>
-      ) : (
-        hint && <div className="text-xs text-ink-3">{hint}</div>
-      )}
-    </div>
-  );
-}

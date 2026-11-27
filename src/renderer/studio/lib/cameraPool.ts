@@ -93,6 +93,10 @@ export class CameraPool {
 
 const pool = new CameraPool((c) => navigator.mediaDevices.getUserMedia(c), realSchedule);
 
+/** A camera from the shared pool outside React (Follow me reads the picture the stages show). */
+export const acquireCamera = (deviceId: string, quality: CameraQuality): CameraLease =>
+  pool.acquire(deviceId, quality);
+
 /** A camera's live picture for as long as the component shows it. */
 export function useCamera(
   deviceId: string | null,

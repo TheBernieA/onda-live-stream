@@ -11,7 +11,7 @@ import { useMixerStore } from './mixer';
  * its own. It floats over the studio (moved and resized freely) or docks as the Channel dock;
  * where it was, its size and the tab last used are saved on this computer.
  */
-export const CHANNEL_TABS = ['eq', 'dynamics', 'input', 'presets', 'desk'] as const;
+const CHANNEL_TABS = ['eq', 'dynamics', 'input', 'presets', 'desk'] as const;
 export type ChannelTab = (typeof CHANNEL_TABS)[number];
 
 export interface WindowRect {
@@ -87,3 +87,8 @@ export function fitRect(r: WindowRect, vw: number, vh: number): WindowRect {
 export function setRect(rect: WindowRect): void {
   useChannelWindow.setState({ rect });
 }
+
+// Development: a hot update would leave a second copy of this store that only part of the page
+// uses (the rest, the stream feed and the session status among them, keeps the old one), so
+// reload the page instead. The session and the stream window carry on.
+if (import.meta.hot) import.meta.hot.accept(() => location.reload());

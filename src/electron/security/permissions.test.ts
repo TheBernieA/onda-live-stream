@@ -12,6 +12,8 @@ describe('permissions', () => {
     expect(ask('speaker-selection')).toBe(true);
     // Desktop audio: main grants sound only, never the screen.
     expect(ask('display-capture')).toBe(true);
+    // The Text panel's font picker lists installed fonts.
+    expect(ask('local-fonts')).toBe(true);
   });
 
   it('refuses screen media and an empty ask', () => {
@@ -26,5 +28,6 @@ describe('permissions', () => {
     expect(ask('media', ['audio'], false)).toBe(false);
     expect(ask('media', ['video'], false)).toBe(false);
     expect(ask('speaker-selection', [], false)).toBe(false);
+    expect(ask('local-fonts', [], false)).toBe(false);
   });
 });

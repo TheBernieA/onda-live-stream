@@ -16,7 +16,7 @@ export function BrandingSection() {
       </Card>
       <Card title="Background">
         <div className="-mx-3">
-          <BackgroundOptions />
+          <BackgroundOptions sendLive="top" />
         </div>
       </Card>
     </>

@@ -1,3 +1,5 @@
+import { clamp } from '../lib/math';
+
 /**
  * Where the logo sits on the stream picture. Positions are fractions of the picture (0–1), so the
  * same placement works at any output size. A logo is either pinned to one of nine anchors (it
@@ -42,7 +44,8 @@ export const STAGE_ASPECT = 16 / 9;
 /** Snap distance while dragging, as a fraction of the picture. */
 const SNAP = 0.025;
 
-const clamp01 = (n: number, max: number): number => Math.min(Math.max(n, 0), Math.max(max, 0));
+/** Between 0 and `max` (0 when `max` is below it: something wider than the picture). */
+const within = (n: number, max: number): number => clamp(n, 0, Math.max(max, 0));
 
 /** The logo's height as a fraction of the picture's height, from its width and own shape. */
 function heightOf(size: number, imageAspect: number): number {
@@ -71,7 +74,7 @@ export function logoBox(p: LogoPlacement, imageAspect: number): Box {
   const w = p.size;
   const h = heightOf(p.size, imageAspect);
   const at = p.anchor ? anchorPoint(p.anchor, w, h, p.margin) : { x: p.x, y: p.y };
-  return { x: clamp01(at.x, 1 - w), y: clamp01(at.y, 1 - h), w, h };
+  return { x: within(at.x, 1 - w), y: within(at.y, 1 - h), w, h };
 }
 
 /**
@@ -90,8 +93,8 @@ export function dropLogo(
     const a = anchorPoint(anchor, w, h, p.margin);
     if (Math.abs(a.x - x) < SNAP && Math.abs(a.y - y) < SNAP * STAGE_ASPECT) {
       // Kept inside the picture even when the box is bigger than it (a tall phone camera).
-      return { ...p, anchor, x: clamp01(a.x, 1 - w), y: clamp01(a.y, 1 - h) };
+      return { ...p, anchor, x: within(a.x, 1 - w), y: within(a.y, 1 - h) };
     }
   }
-  return { ...p, anchor: null, x: clamp01(x, 1 - w), y: clamp01(y, 1 - h) };
+  return { ...p, anchor: null, x: within(x, 1 - w), y: within(y, 1 - h) };
 }

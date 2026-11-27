@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { dbToFader, formatDb } from '../audio/levels';
+import { dbToFader, formatDb, METER_GRADIENT } from '../audio/levels';
 import { decayed, peakDb } from '../audio/meterBallistics';
 import { rawInput } from '../lib/devices';
 import { usePrefsStore } from '../state/prefs';
@@ -7,8 +7,6 @@ import { usePrefsStore } from '../state/prefs';
 /** One audio context for every live meter on the page. */
 let shared: AudioContext | null = null;
 const context = (): AudioContext => (shared ??= new AudioContext());
-
-const GRADIENT = `linear-gradient(to right, var(--color-ok) 0%, var(--color-ok) ${dbToFader(-12) * 100}%, var(--color-warn) ${dbToFader(-12) * 100}%, var(--color-warn) ${dbToFader(-3) * 100}%, var(--color-live) ${dbToFader(-3) * 100}%)`;
 
 /**
  * A live level meter for an input device, with the meter settings (peak type, decay) applied.
@@ -74,12 +72,12 @@ export function LevelMeter({ deviceId, label }: { deviceId: string; label: strin
         <div
           ref={bar}
           className="absolute inset-0"
-          style={{ backgroundImage: GRADIENT, clipPath: 'inset(0 100% 0 0)' }}
+          style={{ backgroundImage: METER_GRADIENT, clipPath: 'inset(0 100% 0 0)' }}
         />
       </div>
       <span
         ref={readout}
-        className="w-10 text-right font-mono text-[10.5px] text-ink-3 tabular-nums"
+        className="w-16 shrink-0 text-right font-mono text-[10.5px] whitespace-nowrap text-ink-3 tabular-nums"
       >
         -∞
       </span>

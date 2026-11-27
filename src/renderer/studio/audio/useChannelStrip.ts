@@ -1,3 +1,4 @@
+import type { DesktopAudioProblem } from './mixerModel';
 import { useEffect, useRef } from 'react';
 import { rawInput } from '../lib/devices';
 import { ChannelStrip } from './channelStrip';
@@ -79,7 +80,6 @@ export function captureMic(
 }
 
 /** Why desktop audio is silent: no permission (macOS: System Audio Recording), or no support. */
-export type DesktopAudioProblem = 'permission' | 'unsupported';
 
 /**
  * The computer's sound (system loopback), minus Onda's own, into `into`. Main answers with

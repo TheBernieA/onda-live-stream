@@ -25,7 +25,7 @@ import { usePresetsStore } from '../../state/presets';
 import { useUiStore } from '../../state/ui';
 import { setChannel } from './eqEdit';
 import { ProcessingCurve } from './ProcessingCurve';
-import { SCOPE_NAME } from './PresetsView';
+import { SCOPE_NAME } from '../../state/presets';
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (

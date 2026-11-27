@@ -20,7 +20,11 @@
     "test:watch": "vitest",
     "verify": "pnpm typecheck && pnpm lint && pnpm test",
     "ffmpeg:prepare": "node scripts/prepareFfmpeg.mjs",
-    "ffmpeg:build:mac": "bash scripts/buildFfmpegMac.sh"
+    "ffmpeg:build:mac": "bash scripts/buildFfmpegMac.sh",
+    "dist:mac": "node scripts/prepareFfmpeg.mjs mac && electron-vite build && electron-builder --mac",
+    "dist:mac:local": "node scripts/prepareFfmpeg.mjs mac && electron-vite build && electron-builder --mac -c.mac.notarize=false -c.mac.identity=-",
+    "dist:mac:local:intel": "node scripts/prepareFfmpeg.mjs mac x64 && electron-vite build && electron-builder --mac --x64 -c.mac.notarize=false -c.mac.identity=-",
+    "dist:win": "node scripts/prepareFfmpeg.mjs win x64 && electron-vite build && electron-builder --win --x64"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.2",
@@ -39,6 +43,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "electron": "45.3.1",
+    "electron-builder": "26.18.0",
     "electron-vite": "^6.0.0",
     "eslint": "10.14.0",
     "eslint-plugin-react-hooks": "^7.1.1",

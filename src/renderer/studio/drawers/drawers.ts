@@ -1,11 +1,13 @@
-import { Images, Type, Webcam, type LucideIcon } from 'lucide-react';
+import { AudioWaveform, Images, Type, Webcam, type LucideIcon } from 'lucide-react';
 
 /** The panels that open beside the rail. A new one = an id here, its entry, and its component. */
-export const DRAWER_IDS = ['cameras', 'media', 'text'] as const;
+export const DRAWER_IDS = ['cameras', 'media', 'text', 'visualizer'] as const;
 export type Drawer = (typeof DRAWER_IDS)[number];
 
-export const DRAWERS: Record<Drawer, { label: string; icon: LucideIcon }> = {
-  cameras: { label: 'Cameras', icon: Webcam },
-  media: { label: 'Media', icon: Images },
-  text: { label: 'Text', icon: Type },
+/** `rail`: has a button on the rail (the rest open from Sources › Add source and Edit). */
+export const DRAWERS: Record<Drawer, { label: string; icon: LucideIcon; rail: boolean }> = {
+  cameras: { label: 'Cameras', icon: Webcam, rail: true },
+  media: { label: 'Media', icon: Images, rail: true },
+  text: { label: 'Text', icon: Type, rail: true },
+  visualizer: { label: 'Audio visualizer', icon: AudioWaveform, rail: false },
 };

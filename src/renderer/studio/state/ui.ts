@@ -72,14 +72,32 @@ const TOAST_MS = 4200;
 const TOAST_ACTION_MS = 12_000;
 let nextToast = 1;
 
+/**
+ * Leaving the Text (or Visualizer) panel lets go of the selection, so it opens on its gallery next time rather
+ * than on the text being edited when it closed (the toolbar's Edit text selects first, then
+ * opens it).
+ */
+function leaveText(
+  s: { drawer: Drawer | null; selected: Selection | null },
+  next: Drawer | null,
+): { selected?: null } {
+  const editor = s.drawer === 'text' || s.drawer === 'visualizer';
+  return editor && next !== s.drawer && s.selected ? { selected: null } : {};
+}
+
 export const useUiStore = create<UiState>()((set, get) => ({
   view: 'studio',
   section: 'guide',
   destinationDialog: null,
   drawer: null,
-  toggleDrawer: (d) => set((s) => ({ drawer: s.drawer === d ? null : d, view: 'studio' })),
-  openDrawer: (drawer) => set({ drawer, view: 'studio' }),
-  closeDrawer: () => set({ drawer: null }),
+  toggleDrawer: (d) =>
+    set((s) => ({
+      drawer: s.drawer === d ? null : d,
+      view: 'studio',
+      ...leaveText(s, s.drawer === d ? null : d),
+    })),
+  openDrawer: (drawer) => set((s) => ({ drawer, view: 'studio', ...leaveText(s, drawer) })),
+  closeDrawer: () => set((s) => ({ drawer: null, ...leaveText(s, null) })),
   selected: null,
   select: (selected) => set({ selected }),
   sourcePicker: null,
@@ -98,3 +116,8 @@ export const useUiStore = create<UiState>()((set, get) => ({
   },
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })),
 }));
+
+// Development: a hot update would leave a second copy of this store that only part of the page
+// uses (the rest, the stream feed and the session status among them, keeps the old one), so
+// reload the page instead. The session and the stream window carry on.
+if (import.meta.hot) import.meta.hot.accept(() => location.reload());

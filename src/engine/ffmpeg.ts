@@ -166,35 +166,65 @@ export function findFfmpeg(): string | null {
   return path;
 }
 
-let protocols: Promise<string[]> | null = null;
-
-/** The protocols this ffmpeg can send over (asked once): 'rtmp', 'srt', 'udp'… */
-export function probeProtocols(ffmpeg: string): Promise<string[]> {
-  protocols ??= new Promise((resolve) => {
-    execFile(ffmpeg, ['-hide_banner', '-protocols'], { timeout: 10_000 }, (err, stdout) => {
-      if (err) return resolve([]);
-      const out = stdout.split(/Output:/i)[1] ?? '';
-      resolve(out.split(/\s+/).filter(Boolean));
-    });
+/**
+ * One answer per ffmpeg (a different binary may differ), asked once. A failed or empty answer
+ * (a timeout on a busy start-up, say) isn't kept: the next call asks again, so one slow start
+ * doesn't leave the whole run without SRT, hardware encoders or the better AAC.
+ */
+function askedOnce<T>(
+  cache: Map<string, Promise<T>>,
+  ffmpeg: string,
+  ask: () => Promise<{ value: T; ok: boolean }>,
+): Promise<T> {
+  const known = cache.get(ffmpeg);
+  if (known) return known;
+  const asking = ask().then(({ value, ok }) => {
+    if (!ok) cache.delete(ffmpeg);
+    return value;
   });
-  return protocols;
+  cache.set(ffmpeg, asking);
+  return asking;
 }
 
-let encoders: Promise<{ video: string[]; audio: string[] }> | null = null;
+const protocols = new Map<string, Promise<string[]>>();
 
-/** The encoders this ffmpeg has, video and audio (asked once). */
+/** The protocols this ffmpeg can send over: 'rtmp', 'srt', 'udp'… */
+export function probeProtocols(ffmpeg: string): Promise<string[]> {
+  return askedOnce(
+    protocols,
+    ffmpeg,
+    () =>
+      new Promise((resolve) => {
+        execFile(ffmpeg, ['-hide_banner', '-protocols'], { timeout: 10_000 }, (err, stdout) => {
+          if (err) return resolve({ value: [], ok: false });
+          const out = stdout.split(/Output:/i)[1] ?? '';
+          const value = out.split(/\s+/).filter(Boolean);
+          resolve({ value, ok: value.length > 0 });
+        });
+      }),
+  );
+}
+
+const encoders = new Map<string, Promise<{ video: string[]; audio: string[] }>>();
+
+/** The encoders this ffmpeg has, video and audio. */
 function probeAll(ffmpeg: string): Promise<{ video: string[]; audio: string[] }> {
-  encoders ??= new Promise((resolve) => {
-    execFile(ffmpeg, ['-hide_banner', '-encoders'], { timeout: 10_000 }, (err, stdout) => {
-      if (err) return resolve({ video: [], audio: [] });
-      // Lines like " V....D h264_videotoolbox  …" or " A....D aac  …".
-      const rows = stdout.split('\n').map((l) => /^\s*([VA])\S*\s+(\S+)/.exec(l));
-      const of = (kind: 'V' | 'A'): string[] =>
-        rows.flatMap((m) => (m?.[1] === kind && m[2] ? [m[2]] : []));
-      resolve({ video: of('V'), audio: of('A') });
-    });
-  });
-  return encoders;
+  return askedOnce(
+    encoders,
+    ffmpeg,
+    () =>
+      new Promise((resolve) => {
+        execFile(ffmpeg, ['-hide_banner', '-encoders'], { timeout: 10_000 }, (err, stdout) => {
+          if (err) return resolve({ value: { video: [], audio: [] }, ok: false });
+          // Lines like " V....D h264_videotoolbox  …" or " A....D aac  …".
+          const rows = stdout.split('\n').map((l) => /^\s*([VA])\S*\s+(\S+)/.exec(l));
+          const of = (kind: 'V' | 'A'): string[] =>
+            rows.flatMap((m) => (m?.[1] === kind && m[2] ? [m[2]] : []));
+          const value = { video: of('V'), audio: of('A') };
+          resolve({ value, ok: value.video.length > 0 });
+        });
+      }),
+  );
 }
 
 /**
@@ -244,7 +274,13 @@ export function probeEncoders(ffmpeg: string): Promise<string[]> {
       );
       return known.filter((_, i) => ok[i]);
     });
-    working = { ffmpeg, list };
+    const entry = { ffmpeg, list };
+    working = entry;
+    // Nothing found (ffmpeg didn't answer): ask again next time rather than keep "none".
+    void list.then((found) => {
+      if (found.length === 0 && working === entry) working = null;
+    });
+    return list;
   }
   return working.list;
 }

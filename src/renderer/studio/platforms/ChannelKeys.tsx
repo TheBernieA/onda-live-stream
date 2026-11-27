@@ -145,7 +145,7 @@ export function KeyChannelLine({ id }: { id: string }) {
 }
 
 /** What a key's channel means for the creator (null: nothing worth saying). */
-export function keyChannelText(found: KeyChannel | undefined): string | null {
+function keyChannelText(found: KeyChannel | undefined): string | null {
   switch (found?.state) {
     case 'channel':
       return `This key streams to ${found.name}.`;

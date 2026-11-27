@@ -1,3 +1,4 @@
+import { cleanupTempFiles } from './atomic';
 import { DeskLink } from './desk/deskLink';
 import { app, BrowserWindow, powerSaveBlocker, shell } from 'electron';
 import { join } from 'node:path';
@@ -16,6 +17,7 @@ import { thumbnailFrom } from './liveInfo/thumbnail';
 import { ProgramWindow } from './programWindow';
 import { Session } from './session';
 import { LiveStatsService } from './youtube/liveStats';
+import { AutoBroadcast } from './youtube/autoBroadcast';
 import { registerIpc, streamKeyName } from './ipc';
 import { Channels, type ChatEvent } from './ipcContract';
 import { MediaLibrary } from './media/mediaLibrary';
@@ -74,9 +76,15 @@ function postToPages(channel: string, payload?: unknown): void {
     if (isOurPage(win.webContents.getURL())) win.webContents.send(channel, payload);
 }
 
+/**
+ * The studio window. Not getAllWindows()[0]: the hidden stream window is a window too, so it
+ * could be that one, and it keeps "every window closed" from ever happening while live.
+ */
+let studioWin: BrowserWindow | null = null;
+
 /** Back to Onda after signing in in the browser. */
 function focusApp(): void {
-  const win = BrowserWindow.getAllWindows()[0];
+  const win = studioWin;
   if (!win) return;
   if (win.isMinimized()) win.restore();
   win.show();
@@ -90,6 +98,8 @@ registerSchemes();
 // on Windows, lower its process priority (backgroundThrottling covers its timers, not that).
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 void app.whenReady().then(() => {
+  // Half-written settings files from a crash mid-write.
+  void cleanupTempFiles(app.getPath('userData'));
   log.info('Onda started', {
     version: app.getVersion(),
     log: logFile.open(join(app.getPath('userData'), 'logs')),
@@ -151,7 +161,20 @@ void app.whenReady().then(() => {
     isOurPage,
     log: log.child('program'),
   });
+  // The YouTube event for each key Onda goes live on (made when the key has none).
+  const autoBroadcast = new AutoBroadcast({
+    channels: (ids) =>
+      Promise.all(
+        ids.map((id) => keyChannels.ofDestination(id).catch(() => ({ state: 'unknown' as const }))),
+      ),
+    accessToken: (id) => accounts.accessToken('youtube', id),
+    fetch: (input, init) => fetch(input, init),
+    post: (r) => postToPages(Channels.youtubeEvent, r),
+    log: log.child('youtube-event'),
+  });
+  endYouTubeEvents = () => autoBroadcast.finish();
   const liveStats = new LiveStatsService({
+    onUnbound: (channel, streamId) => autoBroadcast.heal(channel, streamId),
     channels: () =>
       Promise.all(
         (session?.streamingTo('youtube') ?? []).map((id) =>
@@ -183,6 +206,7 @@ void app.whenReady().then(() => {
   const profile = MainProfile.enabled()
     ? new MainProfile(join(app.getPath('userData'), 'logs'), log.child('profile'))
     : null;
+  let wasStreaming = false;
   session = new Session({
     program,
     getKey: (id) => secrets.get(streamKeyName(id)),
@@ -198,6 +222,9 @@ void app.whenReady().then(() => {
         void profile?.start();
       }
       postToPages(Channels.sessionStatus, status);
+      // The stream ended (not a restart or reconnect): end the YouTube events Onda made for it.
+      if (wasStreaming && !status.streaming) void autoBroadcast.finish();
+      wasStreaming = status.streaming;
       // Through a restart ('starting' again) too, so the readings don't blink off.
       const onAir = status.streaming && (status.state === 'live' || status.state === 'starting');
       liveStats.follow(onAir && (session?.streamingTo('youtube').length ?? 0) > 0);
@@ -228,6 +255,7 @@ void app.whenReady().then(() => {
     chat,
     keyChannels,
     session,
+    autoBroadcast,
     liveInfo,
     desk,
     log: log.child('ipc'),
@@ -235,22 +263,40 @@ void app.whenReady().then(() => {
   // The page stops following chat when its panel closes; if the window closes or its page
   // crashes first, main stops it (the API allowance is spent per poll).
   const stopChat = (): void => void chat.watch(false);
-  createStudioWindow(stopChat);
+  const openStudio = (): void => {
+    const win = createStudioWindow(stopChat);
+    studioWin = win;
+    win.on('closed', () => {
+      if (studioWin === win) studioWin = null;
+      // Windows and Linux: closing the studio quits, even while the hidden stream window runs.
+      if (process.platform !== 'darwin') app.quit();
+    });
+  };
+  openStudio();
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createStudioWindow(stopChat);
+    if (!studioWin) openStudio();
   });
 });
 
 /** The live session (set once the app is ready). */
 let session: Session | null = null;
 
-// Quitting while recording: let ffmpeg finish the file first.
+/** Ends the YouTube events Onda made for the stream (set once the app is ready). */
+let endYouTubeEvents: (() => Promise<void>) | null = null;
+/** At most this long to finish up before quitting anyway. */
+const QUIT_GRACE_MS = 8000;
+
+// Quitting while live or recording: let ffmpeg finish the file and end the YouTube events Onda
+// made (they don't end by themselves), then quit.
 let finishing = false;
 app.on('before-quit', (e) => {
-  if (finishing || !session?.current.recording) return;
+  const s = session?.current;
+  if (finishing || !session || !(s?.recording || s?.streaming)) return;
   e.preventDefault();
   finishing = true;
-  void session.shutdown().finally(() => app.quit());
+  const done = Promise.all([session.shutdown(), endYouTubeEvents?.()]);
+  const grace = new Promise((r) => setTimeout(r, QUIT_GRACE_MS));
+  void Promise.race([done, grace]).finally(() => app.quit());
 });
 
 app.on('window-all-closed', () => {

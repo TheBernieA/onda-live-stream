@@ -24,7 +24,8 @@ export const EMPTY_HISTORY: StreamHistory = {
   lastDropped: 0,
 };
 
-const keep = (list: number[], v: number): number[] => [...list.slice(1 - STREAM_HISTORY), v];
+/** A history with the newest reading added and the oldest dropped past STREAM_HISTORY. */
+export const keep = (list: number[], v: number): number[] => [...list.slice(1 - STREAM_HISTORY), v];
 
 /** The bitrate actually going out: the lowered target while lowered, else ffmpeg's reading. */
 export const sentKbps = (s: StreamStatus): number => s.adaptedKbps ?? Math.round(s.kbps);

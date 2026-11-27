@@ -52,4 +52,3 @@ export const needsSegmentation = (mode: EffectMode): boolean =>
   mode === 'blur' || mode === 'remove';
 
 /** The picture has see-through parts (the scene's background shows behind). */
-export const isCutOut = (mode: EffectMode): boolean => mode === 'remove' || mode === 'chroma';

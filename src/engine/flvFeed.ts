@@ -2,9 +2,9 @@ import { Backlog } from './backlog';
 import { FLV_HEADER, flvFrame, flvSequenceHeader } from './flv';
 
 /** About this much video waiting for ffmpeg: skip ahead to the next keyframe. */
-export const MAX_BACKLOG_S = 1.2;
+const MAX_BACKLOG_S = 1.2;
 /** After a skip, the next keyframe is taken only once less than this is waiting. */
-export const RESUME_BACKLOG_S = 0.3;
+const RESUME_BACKLOG_S = 0.3;
 
 /** An encoded frame from the GPU pipeline's page encoder. */
 export interface EncodedChunk {

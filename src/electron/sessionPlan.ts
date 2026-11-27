@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { StreamSettingsSchema, type StreamDestination } from '../engine/types';
+import { BROADCAST_LATENCY, BROADCAST_PRIVACY } from './ipcContract';
 
 /**
  * What the studio sends to go live: its channels as it keeps them, and the stream settings.
@@ -7,7 +8,7 @@ import { StreamSettingsSchema, type StreamDestination } from '../engine/types';
  */
 
 /** Onda's channel kinds (the studio's PlatformId). */
-export const SessionDestinationSchema = z.object({
+const SessionDestinationSchema = z.object({
   id: z.string().min(1).max(64),
   platform: z.enum(['youtube', 'twitch', 'facebook', 'kick', 'custom', 'srt']),
   name: z.string().min(1).max(60),
@@ -54,6 +55,23 @@ export const SessionRequestSchema = z.object({
   record: z.boolean(),
   destinations: z.array(SessionDestinationSchema).max(8),
   settings: StreamSettingsSchema,
+  /** For the YouTube event Onda makes when a key has none (absent: Onda doesn't make one). */
+  broadcast: z
+    .object({
+      title: z.string().max(500),
+      description: z.string().max(5000),
+      /** Each YouTube destination's privacy and delay, by destination id. */
+      events: z
+        .record(
+          z.string().max(64),
+          z.object({
+            privacy: z.enum(BROADCAST_PRIVACY),
+            latency: z.enum(BROADCAST_LATENCY),
+          }),
+        )
+        .default({}),
+    })
+    .optional(),
 });
 
 export const SessionStopSchema = z.object({ stream: z.boolean(), record: z.boolean() });

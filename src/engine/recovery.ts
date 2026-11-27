@@ -1,15 +1,15 @@
 import { isKeepingUp, isStruggling, type HealthSample } from './health';
 
 /** Lighten by itself (setting on): still struggling this long after the warning… */
-export const AUTO_LIGHTEN_AFTER_MS = 30_000;
+const AUTO_LIGHTEN_AFTER_MS = 30_000;
 /** …and never change the stream's mode twice within this (each change is a short pause). */
-export const CHANGE_GAP_MS = 60_000;
+const CHANGE_GAP_MS = 60_000;
 /** Lightened: steady this long (and at least since the last change) before going back up. */
-export const RESTORE_AFTER_MS = 120_000;
+const RESTORE_AFTER_MS = 120_000;
 /** Samples (2 s each) that must be clean before going back up: the last 2 minutes. */
 export const RESTORE_SAMPLES = 60;
 /** Struggling again this soon after going back up: that mode is too much for this stream. */
-export const RESTORE_HELD_MS = 5 * 60_000;
+const RESTORE_HELD_MS = 5 * 60_000;
 
 export type RecoveryAction =
   /** Warn that this computer can't keep up (and ease off the studio). */

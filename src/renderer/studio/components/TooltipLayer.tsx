@@ -105,7 +105,7 @@ export function TooltipLayer() {
       ref={el}
       popover="manual"
       role="tooltip"
-      className="animate-tip pointer-events-none fixed inset-auto m-0 max-w-72 rounded-[7px] border-0 bg-[#1f1f29] px-2 py-[5px] text-[11.5px] leading-snug font-medium text-ink shadow-(--shadow-float)"
+      className="animate-tip pointer-events-none fixed inset-auto m-0 max-w-72 rounded-[7px] border-0 bg-tip px-2 py-[5px] text-[11.5px] leading-snug font-medium text-ink shadow-(--shadow-float)"
     >
       {tip?.text}
     </div>

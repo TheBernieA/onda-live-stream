@@ -1,3 +1,4 @@
+import { StackedField, TextArea } from '../components/Field';
 import { useEffect, useState } from 'react';
 import { Captions, Check, ImagePlus, LogIn, TriangleAlert, Upload, X } from 'lucide-react';
 import { Button } from '../components/Button';
@@ -110,10 +111,10 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
       <div className="grid grid-cols-[260px_1fr] gap-5">
         <Thumbnail />
         <div className="flex min-w-0 flex-col gap-4">
-          <Field
+          <StackedField
             label="Title"
-            count={limit !== undefined ? `${length}/${limit}` : undefined}
-            over={titleOver}
+            aside={limit !== undefined ? `${length}/${limit}` : undefined}
+            asideWarn={titleOver}
           >
             <input
               autoFocus
@@ -127,18 +128,18 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
                 titleOver ? 'border-warn/60' : 'border-line',
               )}
             />
-          </Field>
-          <Field label="Description" count={`${descLength}/${DESCRIPTION_MAX}`}>
-            <textarea
+          </StackedField>
+          <StackedField label="Description" aside={`${descLength}/${DESCRIPTION_MAX}`}>
+            <TextArea
               value={description}
               maxLength={DESCRIPTION_MAX}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="What viewers will see under the stream: links, schedule, socials…"
               aria-label="Description"
               rows={6}
-              className="w-full resize-none rounded-lg border border-line bg-bg/70 px-3 py-2 text-[13px] leading-relaxed outline-none placeholder:text-ink-3 focus:border-accent/60"
+              className="leading-relaxed"
             />
-          </Field>
+          </StackedField>
         </div>
       </div>
 
@@ -157,37 +158,6 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
         )}
       </section>
     </Modal>
-  );
-}
-
-function Field({
-  label,
-  count,
-  over,
-  children,
-}: {
-  label: string;
-  count?: string | undefined;
-  over?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="flex flex-col gap-1.5">
-      <span className="flex items-baseline justify-between text-xs font-medium text-ink-2">
-        {label}
-        {count && (
-          <span
-            className={cn(
-              'font-mono text-[10.5px] tabular-nums',
-              over ? 'text-warn' : 'text-ink-3',
-            )}
-          >
-            {count}
-          </span>
-        )}
-      </span>
-      {children}
-    </label>
   );
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TextSceneItem } from '../scenes/sceneItems';
+import { TEXT_STYLE_DEFAULTS, type TextSceneItem } from '../scenes/sceneItems';
 import { stillShown } from './selectionGuard';
 
 const item = (id: string, visible = true): TextSceneItem => ({
@@ -10,6 +10,7 @@ const item = (id: string, visible = true): TextSceneItem => ({
   subtitle: '',
   accent: '',
   speed: 1,
+  ...TEXT_STYLE_DEFAULTS,
   visible,
   placement: { anchor: 'center', x: 0, y: 0, size: 0.5, margin: 0 },
 });

@@ -7,6 +7,7 @@ import {
   LockOpen,
   PanelBottom,
   Power,
+  RotateCcw,
   SquareArrowOutUpRight,
   X,
 } from 'lucide-react';
@@ -33,6 +34,7 @@ import {
 import { useLayoutStore } from '../../state/layout';
 import { useMixerStore } from '../../state/mixer';
 import { usePresetsStore } from '../../state/presets';
+import { resetChannelDynamics, resetChannelEq } from '../../state/deletions';
 import { StereoMeter } from '../Meter';
 import { StudioSound } from '../StudioSound';
 import { DeskView } from './DeskView';
@@ -229,7 +231,7 @@ export function ChannelWindow({ mode }: { mode: 'floating' | 'docked' }) {
         )}
       >
         <ChannelPicker ch={ch} />
-        <div className="h-2 w-24 shrink-0" title="Level after the fader">
+        <div className="h-2 w-24 shrink-0" data-tip="Level after the fader">
           <StereoMeter tap={ch.id} />
         </div>
         <span className="flex-1" />
@@ -241,12 +243,30 @@ export function ChannelWindow({ mode }: { mode: 'floating' | 'docked' }) {
           size="sm"
         />
         <span className="flex-1" />
+        {(tab === 'eq' || tab === 'dynamics') && (
+          <button
+            type="button"
+            disabled={off}
+            data-tip={
+              tab === 'eq'
+                ? 'Put the EQ back as a new channel starts'
+                : 'Put the gate and compressor back as a new channel starts'
+            }
+            onClick={() =>
+              void (tab === 'eq' ? resetChannelEq(ch.id) : resetChannelDynamics(ch.id))
+            }
+            className="flex h-7 items-center gap-1 rounded-md bg-hover px-2 text-xs font-medium text-ink-2 transition hover:text-ink disabled:opacity-40"
+          >
+            <RotateCcw size={12} />
+            Reset
+          </button>
+        )}
         {tab === 'eq' && (
           <button
             type="button"
             aria-pressed={!ch.eq.on}
             disabled={off}
-            title="Hear the channel without its EQ (the cuts stay on), to compare"
+            data-tip="Hear the channel without its EQ (the cuts stay on), to compare"
             onClick={() => setEq(ch.id, { on: !ch.eq.on })}
             className={cn(
               'flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition disabled:opacity-40',

@@ -1,8 +1,12 @@
+import { withoutKey } from '../lib/records';
 import { z } from 'zod';
 import { CameraEffectSchema, DEFAULT_EFFECT } from '../effects/effect';
 import { CAMERA_QUALITIES } from '../lib/cameraPool';
 import { ANCHORS } from '../overlay/logoPlacement';
-import { TEXT_TEMPLATES } from '../text/templates';
+import { TEXT_MOTIONS } from '../text/motion';
+import { TEXT_ALIGNS, TEXT_LOOKS, TEXT_TEMPLATES, TEXT_WEIGHTS } from '../text/templates';
+import { VIS_STYLES } from '../visualizer/visualizer';
+import { SHOT_SIZES } from '../follow/framing';
 
 /**
  * What a scene shows: cameras, media (pictures and videos from the library) and text, each in a box on
@@ -21,6 +25,10 @@ const base = {
   id: z.string().min(1).max(64),
   placement: PlacementSchema,
   visible: z.boolean(),
+  /** Can't be moved or resized on the picture (so a click never knocks it out of place). */
+  locked: z.boolean().optional(),
+  /** The creator's own name for it in lists ('' or absent: named after what it shows). */
+  label: z.string().max(80).optional(),
 };
 
 export const MediaSceneItemSchema = z.object({
@@ -35,6 +43,16 @@ export const MediaSceneItemSchema = z.object({
   muted: z.boolean(),
 });
 
+/** A text item's style fields (the schema's defaults: what an older save without them loads as). */
+export const TEXT_STYLE_DEFAULTS = {
+  font: '',
+  motion: 'none',
+  color: '',
+  align: 'center',
+  weight: 'bold',
+  look: 'shadow',
+} as const;
+
 export const TextSceneItemSchema = z.object({
   ...base,
   type: z.literal('text'),
@@ -45,6 +63,15 @@ export const TextSceneItemSchema = z.object({
   accent: z.string().max(20),
   /** Scrolling speed for marquees (1 = normal). */
   speed: z.number().min(0.25).max(4),
+  /** '' (the template's), a preset, or `local:<family>` (text/fonts.ts). */
+  font: z.string().max(120).default(TEXT_STYLE_DEFAULTS.font),
+  /** How it comes on and goes off (text/motion.ts). */
+  motion: z.enum(TEXT_MOTIONS).default(TEXT_STYLE_DEFAULTS.motion),
+  /** Custom text: the words' colour ('' white), alignment, weight and look. */
+  color: z.string().max(20).default(TEXT_STYLE_DEFAULTS.color),
+  align: z.enum(TEXT_ALIGNS).default(TEXT_STYLE_DEFAULTS.align),
+  weight: z.enum(TEXT_WEIGHTS).default(TEXT_STYLE_DEFAULTS.weight),
+  look: z.enum(TEXT_LOOKS).default(TEXT_STYLE_DEFAULTS.look),
 });
 
 export const CameraSceneItemSchema = z.object({
@@ -60,13 +87,31 @@ export const CameraSceneItemSchema = z.object({
   aspect: z.number().positive().max(20),
   /** Background effect: blur, remove, green screen (effects/effect.ts). */
   effect: CameraEffectSchema.prefault(DEFAULT_EFFECT),
+  /** Follow me: keep the person framed (follow/), at this shot size. Absent: off. */
+  follow: z.object({ on: z.boolean(), size: z.enum(SHOT_SIZES) }).optional(),
+});
+
+export const VisualizerSceneItemSchema = z.object({
+  ...base,
+  type: z.literal('visualizer'),
+  /** What it follows: 'master' or a mixer channel's id. */
+  source: z.string().min(1).max(64),
+  style: z.enum(VIS_STYLES),
+  /** '' white. */
+  color: z.string().max(20),
+  /** How many bars (bars, mirrored, circle). */
+  bars: z.number().int().min(8).max(96),
+  /** Lifts quiet sound (1 = as is). */
+  sensitivity: z.number().min(0.5).max(4),
 });
 
 export const SceneItemSchema = z.discriminatedUnion('type', [
   MediaSceneItemSchema,
   TextSceneItemSchema,
   CameraSceneItemSchema,
+  VisualizerSceneItemSchema,
 ]);
+export type VisualizerSceneItem = z.infer<typeof VisualizerSceneItemSchema>;
 export type CameraSceneItem = z.infer<typeof CameraSceneItemSchema>;
 export type MediaSceneItem = z.infer<typeof MediaSceneItemSchema>;
 export type TextSceneItem = z.infer<typeof TextSceneItemSchema>;
@@ -109,6 +154,50 @@ export function raiseItem(all: SceneItems, sceneId: string, id: string): SceneIt
   return list && item ? { ...all, [sceneId]: [...list.filter((it) => it.id !== id), item] } : all;
 }
 
+/** Send an item to the back of its scene. */
+export function lowerItem(all: SceneItems, sceneId: string, id: string): SceneItems {
+  const list = all[sceneId];
+  const item = list?.find((it) => it.id === id);
+  return list && item ? { ...all, [sceneId]: [item, ...list.filter((it) => it.id !== id)] } : all;
+}
+
+/**
+ * Move an item to `index` in its scene's back-to-front order (the index it ends up at, clamped).
+ */
+export function moveItem(all: SceneItems, sceneId: string, id: string, index: number): SceneItems {
+  const list = all[sceneId];
+  const item = list?.find((it) => it.id === id);
+  if (!list || !item) return all;
+  const rest = list.filter((it) => it.id !== id);
+  const at = Math.max(0, Math.min(rest.length, Math.round(index)));
+  if (list.indexOf(item) === at) return all;
+  return { ...all, [sceneId]: [...rest.slice(0, at), item, ...rest.slice(at)] };
+}
+
+/**
+ * A copy of an item just in front of it, nudged down and right when it's placed freely (a pinned
+ * one stays on its spot), so both can be seen.
+ */
+export function duplicateItem(
+  all: SceneItems,
+  sceneId: string,
+  id: string,
+  newId: string,
+): SceneItems {
+  const list = all[sceneId];
+  const i = list?.findIndex((it) => it.id === id) ?? -1;
+  const item = list?.[i];
+  if (!list || !item) return all;
+  const p = item.placement;
+  const nudge = (v: number): number => Math.min(1, Math.round((v + 0.03) * 1000) / 1000);
+  const copy = {
+    ...item,
+    id: newId,
+    placement: p.anchor === null ? { ...p, x: nudge(p.x), y: nudge(p.y) } : p,
+  };
+  return { ...all, [sceneId]: [...list.slice(0, i + 1), copy, ...list.slice(i + 1)] };
+}
+
 /** A file left the library: it leaves every scene too. */
 export function removeMedia(all: SceneItems, mediaId: string): SceneItems {
   return Object.fromEntries(
@@ -121,7 +210,7 @@ export function removeMedia(all: SceneItems, mediaId: string): SceneItems {
 
 /** A scene was deleted: its items go with it. */
 export function dropScene(all: SceneItems, sceneId: string): SceneItems {
-  return Object.fromEntries(Object.entries(all).filter(([scene]) => scene !== sceneId));
+  return withoutKey(all, sceneId);
 }
 
 /** A scene with nothing in it (one shared empty list, so store selectors stay stable). */

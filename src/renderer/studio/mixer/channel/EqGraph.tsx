@@ -1,3 +1,4 @@
+import { clamp } from '../../lib/math';
 import {
   useEffect,
   useLayoutEffect,
@@ -14,7 +15,6 @@ import { SPECTRUM_BINS, SPECTRUM_FLOOR_DB, spectrumHz } from '../../audio/spectr
 import { studioStrip } from '../../lib/studioMix';
 import {
   BAND_RANGE,
-  clamp,
   curve,
   dbToY,
   formatGain,
@@ -323,7 +323,7 @@ export function EqGraph({ ch, node, onSelect, disabled }: Props) {
   return (
     <div
       ref={box}
-      className="relative h-full min-h-0 w-full select-none overflow-hidden rounded-lg bg-[#0e0e10] ring-1 ring-line-strong ring-inset"
+      className="relative h-full min-h-0 w-full select-none overflow-hidden rounded-lg bg-scope ring-1 ring-line-strong ring-inset"
       onPointerMove={(e) => !drag.current && setHover(local(e))}
       onPointerLeave={() => !drag.current && setHover(null)}
       onDoubleClick={graphDouble}
@@ -509,9 +509,7 @@ export function EqGraph({ ch, node, onSelect, disabled }: Props) {
       )}
       {!c.eq.on && (
         <div className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded bg-black/55 px-2.5 py-1">
-          <span className="text-[11px] font-semibold tracking-wide text-ink-2 uppercase">
-            EQ bypassed
-          </span>
+          <span className="text-[11px] font-semibold text-ink-2">EQ bypassed</span>
         </div>
       )}
     </div>

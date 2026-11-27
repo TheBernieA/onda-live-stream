@@ -122,7 +122,7 @@ function ChannelChip({ d, tabbable }: { d: Destination; tabbable: boolean }) {
         tabIndex={tabbable ? 0 : -1}
         onClick={() => openDialog({ id: d.id })}
         className="flex items-center gap-2 text-left"
-        title={
+        data-tip={
           live?.state === 'failed'
             ? `Didn’t connect: ${live.reason ?? 'check its key'}`
             : 'Edit channel'

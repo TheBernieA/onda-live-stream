@@ -1,3 +1,4 @@
+import { withoutKey } from '../lib/records';
 import { z } from 'zod';
 
 /**
@@ -37,7 +38,7 @@ export function withoutMedia(all: SceneBackgrounds, mediaId: string): SceneBackg
 }
 
 export function withoutScene(all: SceneBackgrounds, sceneId: string): SceneBackgrounds {
-  return Object.fromEntries(Object.entries(all).filter(([id]) => id !== sceneId));
+  return withoutKey(all, sceneId);
 }
 
 export const sameBackground = (a: SceneBackground, b: SceneBackground): boolean =>

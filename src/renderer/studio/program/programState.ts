@@ -38,6 +38,17 @@ export const ProgramPartSchema = z.discriminatedUnion('part', [
     volume: z.number().min(0).max(1),
   }),
   z.object({ part: z.literal('mixer'), mixer: MixerSchema }),
+  z.object({
+    part: z.literal('views'),
+    /** Follow me's framing of each followed camera, by device id (absent: the whole picture). */
+    views: z.record(
+      z.string().max(300),
+      z.object({
+        x: z.number().min(0).max(1),
+        y: z.number().min(0).max(1),
+        zoom: z.number().min(1).max(8),
+      }),
+    ),
+  }),
 ]);
 export type ProgramPart = z.infer<typeof ProgramPartSchema>;
-export type ProgramPartName = ProgramPart['part'];

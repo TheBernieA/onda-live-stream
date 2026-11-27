@@ -50,7 +50,7 @@ export type AudioKbps = (typeof AUDIO_KBPS)[number];
  * up to half as much again; constant quality ('cqp') ignores the bitrate (for recording; most
  * platforms reject or stall on it).
  */
-export const RATE_CONTROLS = ['cbr', 'vbr', 'cqp'] as const;
+const RATE_CONTROLS = ['cbr', 'vbr', 'cqp'] as const;
 export type RateControl = (typeof RATE_CONTROLS)[number];
 
 /**
@@ -134,7 +134,7 @@ export const ENCODER_CAPS: Record<StreamEncoderId, EncoderCaps> = {
 };
 
 /** A place the stream goes. Its key is stored encrypted, never here. */
-export const StreamDestinationSchema = z.object({
+const StreamDestinationSchema = z.object({
   id: z.string().min(1).max(64),
   /**
    * 'direct' is a direct link to a receiver you run (OBS, vMix, VLC, a decoder box): SRT or
