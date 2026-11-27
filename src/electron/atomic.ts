@@ -1,7 +1,7 @@
 import { mkdir, open, readdir, readFile, rename, rm } from 'node:fs/promises';
 import type { Dirent } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { z } from 'zod';
 /** What reading a JSON file gave: its value, nothing there, or something invalid. */
 export type ReadResult<T> =
@@ -77,15 +77,6 @@ export async function readJson<T>(
   return { status: 'ok', value: parsed.data, raw };
 }
 
-/** Move an invalid file into `<root>/quarantine/` so it never crashes the app again (§6.2). */
-export async function quarantine(file: string, root: string): Promise<string> {
-  const dir = join(root, 'quarantine');
-  await mkdir(dir, { recursive: true });
-  const target = join(dir, `${Date.now()}-${basename(file)}`);
-  await rename(file, target);
-  return target;
-}
-
 /** Entries of a folder, or an empty list if it doesn't exist (yet) or can't be read. */
 export async function listDir(dir: string): Promise<Dirent[]> {
   try {
@@ -95,11 +86,14 @@ export async function listDir(dir: string): Promise<Dirent[]> {
   }
 }
 
-/** Crash recovery: remove stale `.tmp` files left by an interrupted write. */
+/** A temp file of ours: `<file>.<uuid>.tmp` (writeNow). Others' `.tmp` files are left alone. */
+const OUR_TEMP = /\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/i;
+
+/** Crash recovery: remove the temp files an interrupted write left (at start-up). */
 export async function cleanupTempFiles(dir: string): Promise<number> {
   let n = 0;
   for (const e of await listDir(dir)) {
-    if (e.isFile() && e.name.endsWith('.tmp')) {
+    if (e.isFile() && OUR_TEMP.test(e.name)) {
       await rm(join(dir, e.name), { force: true });
       n++;
     }

@@ -1,3 +1,4 @@
+import { isQuota } from '../youtube/broadcasts';
 import { z } from 'zod';
 import type { ChatMessage } from '../ipcContract';
 import { findLiveBroadcast } from '../youtube/broadcasts';
@@ -171,7 +172,7 @@ export class YouTubeChat extends PollingProvider {
     if (r.reason === 'signedOut') return this.stop();
     if (['liveChatEnded', 'liveChatNotFound', 'liveChatDisabled'].includes(r.reason))
       return this.ended(run);
-    if (r.reason === 'quotaExceeded' || r.reason === 'dailyLimitExceeded') {
+    if (isQuota(r.reason)) {
       this.setStatus('quota');
       this.later(run, QUOTA_WAIT_MS, () => this.begin(run));
       return;

@@ -1,6 +1,7 @@
 import type { Logger } from '../../engine/logger';
 import type { Fetch } from '../accounts/google';
 import type { KeyChannel, LiveInfo, LiveInfoResult } from '../ipcContract';
+import { isQuota } from '../youtube/broadcasts';
 import { findBroadcast, setThumbnail, updateVideo, YouTubeError } from './youtubeInfo';
 
 /** Waits between looks for the broadcast YouTube opens once the stream arrives. */
@@ -22,7 +23,7 @@ export interface LiveInfoDeps {
 /** Why YouTube said no, in words. */
 function youTubeReason(err: unknown, part: 'details' | 'thumbnail'): string {
   if (!(err instanceof YouTubeError)) return 'YouTube couldn’t be reached. Try again.';
-  if (err.reason === 'quotaExceeded') return 'YouTube’s daily allowance for Onda is used up.';
+  if (isQuota(err.reason)) return 'YouTube’s daily allowance for Onda is used up.';
   if (part === 'thumbnail' && err.status === 403)
     return 'YouTube takes custom thumbnails once the channel is verified (youtube.com/verify).';
   if (err.status === 401 || err.status === 403)

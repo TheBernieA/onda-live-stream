@@ -9,7 +9,14 @@ import {
   type YouTubeEventResult,
 } from '../ipcContract';
 import { forYouTube, YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TITLE_MAX } from '../liveInfo/youtubeInfo';
-import { reasonOf, YOUTUBE_API, YouTubeError, youtubeGet, type YouTubeGet } from './broadcasts';
+import {
+  isQuota,
+  reasonOf,
+  YOUTUBE_API,
+  YouTubeError,
+  youtubeGet,
+  type YouTubeGet,
+} from './broadcasts';
 
 /**
  * The YouTube event for a stream, made by Onda: when Onda goes live on a key no event uses, it
@@ -129,7 +136,7 @@ const StreamStatusSchema = z.object({
 /** Why YouTube said no, in words for the creator. */
 export function eventFailure(err: unknown): string {
   if (!(err instanceof YouTubeError)) return 'YouTube couldn’t be reached.';
-  if (err.reason === 'quotaExceeded') return 'YouTube’s daily allowance for Onda is used up.';
+  if (isQuota(err.reason)) return 'YouTube’s daily allowance for Onda is used up.';
   if (err.reason === 'liveStreamingNotEnabled' || err.reason === 'livePermissionBlocked')
     return 'Live streaming isn’t enabled on this channel yet (YouTube Studio › Go live enables it; it can take a day).';
   if (err.status === 401 || err.status === 403)

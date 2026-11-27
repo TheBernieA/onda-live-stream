@@ -32,16 +32,22 @@ export class LogFile {
     else this.fd = openSync(this.file, 'a');
     const early = this.early;
     this.early = [];
-    for (const l of early) this.write(l);
+    for (const l of early) this.writeStamped(l);
     return this.file;
   }
 
   write(line: string): void {
     const stamped = `${this.now().toISOString()} ${line}\n`;
+    // Before the file is open: kept with the time it was logged, not the time it's written.
     if (this.fd === null) {
-      if (!this.file && this.early.length < EARLY_LINES) this.early.push(line);
+      if (!this.file && this.early.length < EARLY_LINES) this.early.push(stamped);
       return;
     }
+    this.writeStamped(stamped);
+  }
+
+  private writeStamped(stamped: string): void {
+    if (this.fd === null) return;
     try {
       this.bytes += writeSync(this.fd, stamped);
       if (this.bytes > this.maxBytes) this.rotate();

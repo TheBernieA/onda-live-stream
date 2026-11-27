@@ -260,11 +260,6 @@ export class Session {
   private stuckTimer: ReturnType<typeof setTimeout> | null = null;
   /** Live, but not yet long enough to count as on air (ON_AIR_MS). */
   private confirmTimer: ReturnType<typeof setTimeout> | null = null;
-  private probes: Promise<{
-    encoders: string[];
-    protocols: string[];
-    aac: 'aac' | 'aac_at';
-  }> | null = null;
 
   constructor(private readonly d: SessionDeps) {
     d.program.onVideo((f) => this.writeVideo(f));
@@ -319,11 +314,13 @@ export class Session {
       this.dips = new DipTrace();
       if (this.stuckTimer) clearTimeout(this.stuckTimer);
       this.stuckTimer = null;
+      // Adding Record to a running stream keeps these: the upload guard's lowered rate is what
+      // the upload carries.
+      this.restarts = 0;
+      this.guard = null;
     }
     this.want = next;
     this.part = 1;
-    this.restarts = 0;
-    this.guard = null;
     void this.spawnEncoder();
   }
 
@@ -413,10 +410,13 @@ export class Session {
       stream: what.stream ?? false,
       record: what.record ?? false,
     });
-    this.want = {
+    const next = {
       stream: this.want.stream && !what.stream,
       record: this.want.record && !what.record,
     };
+    // Nothing to stop (a double click, or "stop recording" with no recording): no restart.
+    if (next.stream === this.want.stream && next.record === this.want.record && this.child) return;
+    this.want = next;
     if (this.want.stream || this.want.record) {
       // One of the two goes on: restart the encoder without the other (a new recording part).
       this.part += 1;
@@ -468,13 +468,11 @@ export class Session {
 
     const ffmpeg = findFfmpeg();
     if (!ffmpeg) return this.fail('noFfmpeg');
-    this.probes ??= Promise.all([
+    // The engine asks ffmpeg once per binary (and again after a failed answer).
+    const [encoders, protocols, aac, tls] = await Promise.all([
       probeEncoders(ffmpeg),
       probeProtocols(ffmpeg),
       probeAacEncoder(ffmpeg),
-    ]).then(([encoders, protocols, aac]) => ({ encoders, protocols, aac }));
-    const [{ encoders, protocols, aac }, tls] = await Promise.all([
-      this.probes,
       tlsOptionsFor(ffmpeg),
     ]);
     if (seq !== this.seq) return;
@@ -561,6 +559,8 @@ export class Session {
     this.outputs = this.status.destinations
       .filter((x) => x.state === 'connecting')
       .map((x) => x.id);
+    // This run's servers only (a disabled or deleted channel's mustn't decide a reconnect).
+    this.endpointById = new Map();
     this.outputs.forEach((id, i) => {
       const e = streams[i] ? endpointOf(streams[i]) : null;
       if (e) this.endpointById.set(id, e);
@@ -732,9 +732,11 @@ export class Session {
       createInterface({ input: child.stderr }).on('line', (raw) => this.onLine(raw, seq));
     }
     child.on('exit', (code, signal) => this.onExit(seq, started, code, signal, encoder));
-    // ffmpeg couldn't be started at all (not executable, blocked): like it stopping.
+    // ffmpeg couldn't be started at all (not executable, blocked): like it stopping. Node then
+    // emits no 'exit', so without this the session would wait at "starting" forever.
     child.on('error', (err) => {
       this.d.log.error('encoder could not run', { error: String(err) });
+      if (child.pid === undefined) this.onExit(seq, started, null, null, encoder);
     });
     this.watchStart();
   }
@@ -755,11 +757,18 @@ export class Session {
     const key = capsKey(width, height, fps);
     if (!this.gpuCaps.has(key))
       await new Promise<void>((resolve) => {
-        const t = setTimeout(resolve, CAPS_TIMEOUT_MS);
-        this.capsWaiters.push(() => {
+        const waiter = (): void => {
           clearTimeout(t);
           resolve();
-        });
+        };
+        const t = setTimeout(() => {
+          // No answer: take it as "no" for this size, so later restarts don't wait again (and
+          // reopen the window twice), and drop the waiter.
+          if (!this.gpuCaps.has(key)) this.gpuCaps.set(key, false);
+          this.capsWaiters = this.capsWaiters.filter((w) => w !== waiter);
+          resolve();
+        }, CAPS_TIMEOUT_MS);
+        this.capsWaiters.push(waiter);
       });
     return this.gpuCaps.get(key) === true;
   }

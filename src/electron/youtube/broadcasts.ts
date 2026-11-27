@@ -153,6 +153,10 @@ export async function channelStreams(get: YouTubeGet): Promise<ChannelStream[]> 
   });
 }
 
+/** Google's reasons for "the day's allowance is used up" (both are seen). */
+export const isQuota = (reason: string): boolean =>
+  reason === 'quotaExceeded' || reason === 'dailyLimitExceeded';
+
 /** A refused YouTube call: its HTTP status and Google's reason ("quotaExceeded", …). */
 export class YouTubeError extends Error {
   constructor(

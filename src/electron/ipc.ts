@@ -155,7 +155,14 @@ export function registerIpc({
       if (!isOurPage(e.senderFrame?.url)) return null;
       const args = schema.safeParse(raw);
       if (!args.success) return null;
-      return fn(args.data);
+      // A handler that throws gives the page null (like a refusal) and the log the reason,
+      // never Node's raw error (it can carry file paths).
+      try {
+        return await fn(args.data);
+      } catch (err) {
+        log.warn('ipc handler failed', { channel, reason: String(err) });
+        return null;
+      }
     });
   };
 
@@ -327,7 +334,11 @@ export function registerIpc({
   // Going live and recording: the studio asks, main runs ffmpeg (keys never leave main).
   handle(Channels.sessionStart, SessionRequestSchema, (req) => {
     const wasStreaming = session.current.streaming;
-    session.start(req);
+    // Where recordings go is main's to decide (the page never chooses a path): Movies/Videos.
+    session.start({
+      ...req,
+      settings: { ...req.settings, recording: { ...req.settings.recording, folder: null } },
+    });
     // Going live (not a change while live): each YouTube key gets an event if it has none.
     if (req.stream && !wasStreaming && req.broadcast)
       void autoBroadcast.prepare(

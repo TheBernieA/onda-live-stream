@@ -3,6 +3,7 @@ import type { Fetch } from '../accounts/google';
 import type { IngestView, KeyChannel, LiveStats } from '../ipcContract';
 import {
   broadcastStats,
+  isQuota,
   findLiveBroadcast,
   ingestView,
   YouTubeError,
@@ -162,7 +163,7 @@ export class LiveStatsService {
 
   private failure(err: unknown): LiveStats {
     const reason = err instanceof YouTubeError ? err.reason : '';
-    const quota = reason === 'quotaExceeded' || reason === 'dailyLimitExceeded';
+    const quota = isQuota(reason);
     if (!quota)
       this.d.log.warn('live stats refused', {
         status: err instanceof YouTubeError ? err.status : 0,
