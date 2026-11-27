@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Logger } from '../../engine/logger';
 import type { KeyChannel, LiveStats } from '../ipcContract';
-import {
-  broadcastStats,
-  channelStreams,
-  findLiveBroadcast,
-  ingestView,
-  type YouTubeGet,
-} from './broadcasts';
+import { broadcastStats, channelStreams, findLiveBroadcast, ingestView } from './broadcasts';
+import type { YouTubeGet } from './client';
 import { LiveStatsService } from './liveStats';
 
 /** A YouTube answering by URL; records the calls. */

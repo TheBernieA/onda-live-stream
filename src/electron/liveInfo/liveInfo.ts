@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Logger } from '../../engine/logger';
 import type { Fetch } from '../accounts/google';
 import type { KeyChannel, LiveInfo, LiveInfoResult } from '../ipcContract';
-import { youtubeFailure } from '../youtube/broadcasts';
+import { youtubeFailure } from '../youtube/client';
 import { findBroadcast, setThumbnail, updateVideo } from './youtubeInfo';
 
 /** Waits between looks for the broadcast YouTube opens once the stream arrives. */

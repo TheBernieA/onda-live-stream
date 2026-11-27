@@ -1,14 +1,8 @@
 import type { Logger } from '../../engine/logger';
 import type { Fetch } from '../accounts/google';
 import type { IngestView, KeyChannel, LiveStats } from '../ipcContract';
-import {
-  broadcastStats,
-  isQuota,
-  findLiveBroadcast,
-  ingestView,
-  YouTubeError,
-  youtubeGet,
-} from './broadcasts';
+import { broadcastStats, findLiveBroadcast, ingestView } from './broadcasts';
+import { isQuota, YouTubeError, youtubeGet } from './client';
 
 /** Between readings while live (each is one or two cheap API calls). */
 const STATS_POLL_MS = 30_000;

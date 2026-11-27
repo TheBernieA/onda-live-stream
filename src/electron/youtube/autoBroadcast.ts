@@ -1,3 +1,4 @@
+import { isFinished } from './broadcasts';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import type { Logger } from '../../engine/logger';
@@ -12,12 +13,12 @@ import {
 import { forYouTube, YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TITLE_MAX } from '../liveInfo/youtubeInfo';
 import {
   youtubeFailure,
-  reasonOf,
   YOUTUBE_API,
-  YouTubeError,
   youtubeGet,
+  youtubeSend,
   type YouTubeGet,
-} from './broadcasts';
+  type YouTubeSend,
+} from './client';
 
 /**
  * The YouTube event for a stream, made by Onda: when Onda goes live on a key no event uses, it
@@ -25,9 +26,6 @@ import {
  * stream shows without a trip to YouTube Studio. An event already set up on the key (scheduled
  * in Studio) is used as it is. The events Onda made are ended when the stream ends.
  */
-
-/** A broadcast that's finished: never reused. */
-const DONE = new Set(['complete', 'revoked']);
 
 const BoundSchema = z.object({
   items: z
@@ -53,8 +51,7 @@ async function boundBroadcast(
       ),
     ).items ?? [];
   const b = items.find(
-    (x) =>
-      x.contentDetails?.boundStreamId === streamId && !DONE.has(x.status?.lifeCycleStatus ?? ''),
+    (x) => x.contentDetails?.boundStreamId === streamId && !isFinished(x.status?.lifeCycleStatus),
   );
   return b ? { id: b.id, state: b.status?.lifeCycleStatus ?? '' } : null;
 }
@@ -67,23 +64,6 @@ export function eventTitle(title: string, now: Date): string {
   return `Live stream · ${day}`;
 }
 
-type Send = (url: string, method: 'POST', body?: unknown) => Promise<unknown>;
-
-function youtubeSend(fetchFn: Fetch, token: string): Send {
-  return async (url, method, body) => {
-    const res = await fetchFn(url, {
-      method,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    if (!res.ok) throw new YouTubeError(res.status, await reasonOf(res));
-    return (await res.json()) as unknown;
-  };
-}
-
 const IdSchema = z.object({ id: z.string() });
 
 /**
@@ -91,7 +71,7 @@ const IdSchema = z.object({ id: z.string() });
  * the video arrives (no monitor stream, so it can go straight to live) and Onda ends it.
  */
 async function createBroadcast(
-  send: Send,
+  send: YouTubeSend,
   streamId: string,
   info: BroadcastInfo,
   now: Date,
@@ -121,7 +101,7 @@ async function createBroadcast(
 }
 
 /** Move a broadcast on (to 'live', or 'complete' to end it). */
-function transition(send: Send, id: string, to: 'live' | 'complete'): Promise<unknown> {
+function transition(send: YouTubeSend, id: string, to: 'live' | 'complete'): Promise<unknown> {
   return send(
     `${YOUTUBE_API}/liveBroadcasts/transition?broadcastStatus=${to}&id=${encodeURIComponent(id)}&part=status`,
     'POST',
@@ -280,7 +260,7 @@ export class AutoBroadcast {
    */
   private async startWhenFlowing(
     get: YouTubeGet,
-    send: Send,
+    send: YouTubeSend,
     id: string,
     streamId: string,
   ): Promise<void> {

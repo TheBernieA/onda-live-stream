@@ -1,14 +1,10 @@
 import { z } from 'zod';
 import type { IngestView } from '../ipcContract';
+import { YOUTUBE_API, type YouTubeGet } from './client';
 
-/**
- * Finding the account's live broadcast and reading it (YouTube Data API). Shared by chat, stream
- * info and live stats. Each takes `get`: one authorised GET that returns the JSON body or throws.
- */
-
-export const YOUTUBE_API = 'https://www.googleapis.com/youtube/v3';
-
-export type YouTubeGet = (url: string) => Promise<unknown>;
+/** A broadcast that's finished: never reused, never "the key's event". */
+export const isFinished = (lifeCycleStatus: string | undefined): boolean =>
+  lifeCycleStatus === 'complete' || lifeCycleStatus === 'revoked';
 
 /** A broadcast YouTube counts as on air. */
 const ON_AIR = new Set(['live', 'liveStarting']);
@@ -29,6 +25,7 @@ const ListSchema = z.object({
     )
     .optional(),
 });
+
 type Item = NonNullable<z.infer<typeof ListSchema>['items']>[number];
 
 export interface Broadcast {
@@ -153,62 +150,6 @@ export async function channelStreams(get: YouTubeGet): Promise<ChannelStream[]> 
   });
 }
 
-/** Google's reasons for "the day's allowance is used up" (both are seen). */
-export const isQuota = (reason: string): boolean =>
-  reason === 'quotaExceeded' || reason === 'dailyLimitExceeded';
-
-/**
- * Why a YouTube call failed, in words for the creator. `part`: what was being done, for the
- * refusals that mean something specific there (a thumbnail before verification; an event on a
- * channel without live streaming).
- */
-export function youtubeFailure(err: unknown, part: 'details' | 'thumbnail' | 'event'): string {
-  if (!(err instanceof YouTubeError)) return 'YouTube couldn’t be reached. Try again.';
-  if (isQuota(err.reason)) return 'YouTube’s daily allowance for Onda is used up.';
-  if (part === 'thumbnail' && err.status === 403)
-    return 'YouTube takes custom thumbnails once the channel is verified (youtube.com/verify).';
-  if (
-    part === 'event' &&
-    (err.reason === 'liveStreamingNotEnabled' || err.reason === 'livePermissionBlocked')
-  )
-    return 'Live streaming isn’t enabled on this channel yet (YouTube Studio › Go live enables it; it can take a day).';
-  if (err.status === 401 || err.status === 403)
-    return 'YouTube refused. Disconnect and connect your account again.';
-  return `YouTube didn’t take it (${err.reason || err.status}).`;
-}
-
-/** A refused YouTube call: its HTTP status and Google's reason ("quotaExceeded", …). */
-export class YouTubeError extends Error {
-  constructor(
-    readonly status: number,
-    readonly reason: string,
-  ) {
-    super(`YouTube ${status} ${reason}`);
-  }
-}
-
-/** Google's error reason from a refused response. */
-export async function reasonOf(res: Response): Promise<string> {
-  try {
-    const body = (await res.json()) as { error?: { errors?: { reason?: string }[] } };
-    return body.error?.errors?.[0]?.reason ?? '';
-  } catch {
-    return '';
-  }
-}
-
-/** An authorised GET with this token: the JSON body, or a YouTubeError. */
-export function youtubeGet(
-  fetchFn: (url: string, init?: RequestInit) => Promise<Response>,
-  token: string,
-): YouTubeGet {
-  return async (url) => {
-    const res = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) throw new YouTubeError(res.status, await reasonOf(res));
-    return (await res.json()) as unknown;
-  };
-}
-
 const IngestSchema = z.object({
   items: z
     .array(
@@ -272,7 +213,7 @@ export async function ingestView(get: YouTubeGet, streamId: string): Promise<Ing
   ]);
   const s = IngestSchema.parse(streams).items?.[0]?.status;
   const open = (BoundSchema.parse(broadcasts).items ?? []).filter(
-    (x) => x.status?.lifeCycleStatus !== 'complete' && x.status?.lifeCycleStatus !== 'revoked',
+    (x) => !isFinished(x.status?.lifeCycleStatus),
   );
   const b = open.find((x) => x.contentDetails?.boundStreamId === streamId);
   return {

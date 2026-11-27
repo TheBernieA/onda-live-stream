@@ -1,7 +1,8 @@
 import type { Logger } from '../../engine/logger';
 import type { Fetch } from '../accounts/google';
 import type { ChannelStreamKey, ConnectedAccount, KeyChannel } from '../ipcContract';
-import { channelStreams, YouTubeError, youtubeGet, type ChannelStream } from './broadcasts';
+import { channelStreams, type ChannelStream } from './broadcasts';
+import { YouTubeError, youtubeGet } from './client';
 
 /** How long a channel's list of keys is trusted before it's read again. */
 const FRESH_MS = 10 * 60_000;
