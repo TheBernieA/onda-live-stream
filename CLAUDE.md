@@ -211,7 +211,9 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   `drawers/BackgroundPanel`; also Settings › Logo & background): `BackgroundOptions` shows what's on
   now, "Behind you" (the camera effect), then the pictures by tab (`BackgroundGrid`: Rooms, Scenery,
   Graphics, Yours; the cover's picker shares it). Picking a picture while no camera has an effect
-  sets Remove (`autoEffect.ts`, tested), with Undo; None turns Remove off. Each scene
+  sets Remove (`autoEffect.ts`, tested), with Undo; None turns Remove off (`useChooseBackground`,
+  shared with Media, whose picture/video cards have Preview, Live and Background on hover and a
+  Background tag on the one in use). Each scene
   has a background (`sceneBackground.ts`: none, a preset from `presets.ts` = SVGs in
   `assets/backgrounds/`, or a media-library picture/video), drawn by `SceneBackdrop`. Camera items
   carry an `effect` (`effects/effect.ts`: none, blur, remove, chroma). `effects/processor.ts` runs

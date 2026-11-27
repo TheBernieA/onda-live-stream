@@ -20,9 +20,9 @@ import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 import type { MediaItem } from '../contract';
 import { useMediaItems } from '../state/media';
-import { autoEffects } from './autoEffect';
 import { BackgroundGrid } from './BackgroundGrid';
 import { BackgroundView } from './BackgroundView';
+import { useChooseBackground } from './useChooseBackground';
 import { BACKGROUND_PRESETS } from './presets';
 import { NO_BACKGROUND, type SceneBackground } from './sceneBackground';
 import { percent } from '../lib/format';
@@ -159,42 +159,8 @@ function backgroundName(bg: SceneBackground, media: readonly MediaItem[]): strin
 
 function SceneBackgroundPicker({ sceneId }: { sceneId: string }) {
   const current = useStudioStore((s) => s.backgrounds[sceneId] ?? NO_BACKGROUND);
-  const setBackground = useStudioStore((s) => s.setBackground);
-  const updateItem = useStudioStore((s) => s.updateItem);
-  const notify = useUiStore((s) => s.notify);
-
-  const setModes = (modes: Record<string, EffectMode>): void => {
-    const items = useStudioStore.getState().items[sceneId] ?? NO_ITEMS;
-    for (const [id, mode] of Object.entries(modes)) {
-      const cam = items.find((i): i is CameraSceneItem => i.id === id && i.type === 'camera');
-      if (cam) updateItem(sceneId, id, { effect: { ...cam.effect, mode } });
-    }
-  };
-
-  const choose = (bg: SceneBackground): void => {
-    const cameras = (useStudioStore.getState().items[sceneId] ?? NO_ITEMS).filter(
-      (i): i is CameraSceneItem => i.type === 'camera',
-    );
-    const changes = autoEffects(
-      bg,
-      cameras.map((c) => ({ id: c.id, mode: c.effect.mode })),
-    );
-    const before = Object.fromEntries(
-      cameras.filter((c) => c.id in changes).map((c) => [c.id, c.effect.mode]),
-    );
-    setBackground([sceneId], bg);
-    setModes(changes);
-    if (bg.kind !== 'none' && Object.keys(changes).length > 0) {
-      notify({
-        tone: 'info',
-        title: 'Background removed behind you',
-        body: 'You’re now in front of the picture.',
-        action: { label: 'Undo', run: () => setModes(before) },
-      });
-    }
-  };
-
-  return <BackgroundGrid value={current} onChange={choose} />;
+  const choose = useChooseBackground();
+  return <BackgroundGrid value={current} onChange={(bg) => choose(sceneId, bg)} />;
 }
 
 // ——— Camera effects ——————————————————————————————————————————————————————————————
