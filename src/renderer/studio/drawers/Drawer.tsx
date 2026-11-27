@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { IconButton } from '../components/Button';
 import { useUiStore } from '../state/ui';
+import { BackgroundPanel } from './BackgroundPanel';
 import { CameraPanel } from './CameraPanel';
 import type { Drawer as DrawerId } from './drawers';
 import { MediaPanel } from './MediaPanel';
@@ -13,6 +14,7 @@ const PANELS: Record<DrawerId, ComponentType> = {
   media: MediaPanel,
   text: TextPanel,
   visualizer: VisualizerPanel,
+  background: BackgroundPanel,
 };
 
 /** The panel that opens beside the rail (Cameras, Media, Text), pushing the studio over. */

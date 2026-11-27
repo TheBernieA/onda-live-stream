@@ -207,7 +207,11 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   microphones and cameras. Scene items of type `camera`; `scenes/itemInfo.ts` holds each item
   kind's label, icon and aspect; `scenes/usePlaceItem.ts` + `PlaceButtons` add any item to Edit
   or Live; `sceneFor(s, 'edit' | 'live')` picks the scene. Side panels: `drawers/drawers.ts`.
-- **Backgrounds** (`backgrounds/`, Background button and Settings › Logo & background): each scene
+- **Backgrounds** (`backgrounds/`; the preview's Background button opens the `background` drawer,
+  `drawers/BackgroundPanel`; also Settings › Logo & background): `BackgroundOptions` shows what's on
+  now, "Behind you" (the camera effect), then the pictures by tab (`BackgroundGrid`: Rooms, Scenery,
+  Graphics, Yours; the cover's picker shares it). Picking a picture while no camera has an effect
+  sets Remove (`autoEffect.ts`, tested), with Undo; None turns Remove off. Each scene
   has a background (`sceneBackground.ts`: none, a preset from `presets.ts` = SVGs in
   `assets/backgrounds/`, or a media-library picture/video), drawn by `SceneBackdrop`. Camera items
   carry an `effect` (`effects/effect.ts`: none, blur, remove, chroma). `effects/processor.ts` runs
@@ -267,7 +271,7 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   memory, `lib/useAppMetrics.ts`, polled every 2 s while visible, that opens the Health panel).
 - **Logo and background** aren't docks: Settings › Logo & background, and the Logo / Background
   buttons in the preview header (`studio/QuickLooks.tsx`) open the same controls
-  (`overlay/LogoControls.tsx`, `overlay/BackgroundOptions.tsx`) over the picture.
+  (`overlay/LogoControls.tsx` in a popover, `backgrounds/BackgroundOptions.tsx` in its side panel).
 - **Where shared things live** (use these, don't redeclare): `studio/contract.ts` (every type and
   constant the page shares with main: IPC payloads, `mediaUrl`, `ACCOUNT_PLATFORMS`…; page code
   never imports src/electron directly), `lib/format.ts` (`percent`, `seconds`, `fileSize`, `streamMode`),
