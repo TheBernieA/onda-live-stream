@@ -1,7 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { ArrowRight, Ban, Copy, Webcam } from 'lucide-react';
+import { ArrowRight, Ban, Copy, Droplets, UserRound, Webcam, type LucideIcon } from 'lucide-react';
 import { Button } from '../components/Button';
-import { Segmented } from '../components/Segmented';
 import { Slider } from '../components/Slider';
 import {
   DEFAULT_EFFECT,
@@ -172,6 +171,14 @@ const MODE_LABEL: Record<EffectMode, string> = {
   chroma: 'Green',
 };
 
+/** Each option's picture; the green screen shows its key colour instead of an icon. */
+const MODE_ICON: Record<EffectMode, LucideIcon | null> = {
+  none: Ban,
+  blur: Droplets,
+  remove: UserRound,
+  chroma: null,
+};
+
 const RESET_LABEL: Record<EffectMode, string> = {
   none: '',
   blur: 'blur',
@@ -250,14 +257,37 @@ function EffectControls({ camera, sceneId }: { camera: CameraSceneItem; sceneId:
 
   return (
     <div className="flex flex-col gap-3">
-      <Segmented
-        fill
-        label="Behind you"
-        size="sm"
-        value={effect.mode}
-        onChange={(mode) => set({ mode })}
-        options={EFFECT_MODES.map((m) => ({ value: m, label: MODE_LABEL[m] }))}
-      />
+      <div role="radiogroup" aria-label="Behind you" className="grid grid-cols-4 gap-1.5">
+        {EFFECT_MODES.map((m) => {
+          const Icon = MODE_ICON[m];
+          const on = effect.mode === m;
+          return (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => set({ mode: m })}
+              className={cn(
+                'flex h-14 flex-col items-center justify-center gap-1 rounded-lg border text-[11px] font-medium transition',
+                on
+                  ? 'border-accent bg-accent/15 text-ink'
+                  : 'border-line bg-raised/40 text-ink-3 hover:border-line-strong hover:text-ink',
+              )}
+            >
+              {Icon ? (
+                <Icon size={17} />
+              ) : (
+                <span
+                  className="size-4 rounded-[4px] ring-1 ring-white/20"
+                  style={{ background: effect.key }}
+                />
+              )}
+              {MODE_LABEL[m]}
+            </button>
+          );
+        })}
+      </div>
       <p className="text-[11.5px] leading-relaxed text-ink-3">
         {model === 'loading'
           ? 'Getting ready to find you in the picture…'
