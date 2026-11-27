@@ -12,7 +12,9 @@ import { useDeskStore } from './desk';
 import { usePresetsStore } from './presets';
 import { useTextStylesStore } from './textStyles';
 import { useMixerStore } from './mixer';
-import { startingProcessing } from '../audio/mixerModel';
+import { useLayoutStore } from './layout';
+import { usePrefsStore } from './prefs';
+import { slotChannelId, startingProcessing } from '../audio/mixerModel';
 import type { AccountPlatform } from '../contract';
 
 /**
@@ -223,5 +225,46 @@ export function resetChannelDynamics(channelId: string): Promise<void> {
       const { comp, gate } = startingProcessing(now.kind);
       useMixerStore.getState().update(channelId, { comp, gate });
     },
+  );
+}
+
+/**
+ * Disable a Mic/Aux slot (Settings › Audio): its mixer channel goes, with its EQ, dynamics, name
+ * and routing. Asks first.
+ */
+export function disableInputSlot(slot: number): Promise<void> {
+  const ch = useMixerStore.getState().channels.find((c) => c.id === slotChannelId(slot));
+  if (!ch) return Promise.resolve();
+  return confirmThen(
+    {
+      title: `Disable ${ch.name}?`,
+      body: 'Its mixer channel goes, with its EQ, dynamics and routing. Picking a device again starts it fresh.',
+      action: 'Disable',
+    },
+    () => useMixerStore.getState().setSlot(slot, null),
+  );
+}
+
+/** Put the panels back where they started. Asks first. */
+export function resetLayout(): Promise<void> {
+  return confirmThen(
+    {
+      title: 'Reset the layout?',
+      body: 'Every panel goes back to where it started, at its first size.',
+      action: 'Reset layout',
+    },
+    () => useLayoutStore.getState().reset(),
+  );
+}
+
+/** Put every advanced encoder setting back to its default. Asks first. */
+export function resetEncoding(): Promise<void> {
+  return confirmThen(
+    {
+      title: 'Reset the encoder settings?',
+      body: 'Rate control, keyframes, preset, profile and the rest go back to their defaults.',
+      action: 'Reset',
+    },
+    () => usePrefsStore.getState().resetEncoding(),
   );
 }

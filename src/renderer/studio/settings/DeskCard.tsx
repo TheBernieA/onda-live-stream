@@ -100,25 +100,31 @@ export function DeskCard() {
             <TextInput
               aria-label="Desk address"
               placeholder="192.168.1.50"
+              // Remounts when the saved address changes elsewhere, so it always shows what's saved.
+              key={`host-${desk.host}`}
               defaultValue={desk.host}
               maxLength={253}
               onBlur={(e) => {
                 const host = e.currentTarget.value.trim();
                 if (/^[A-Za-z0-9.:\-[\]]*$/.test(host)) set({ host });
+                // Not an address: back to the one that's saved, rather than showing one that isn't.
+                else e.currentTarget.value = desk.host;
               }}
               className="w-[170px]"
             />
             <TextInput
               aria-label="Desk port"
               placeholder={String(profile?.port ?? '')}
+              key={`port-${desk.port}`}
               defaultValue={desk.port ? String(desk.port) : ''}
               maxLength={5}
               onBlur={(e) => {
                 const v = e.currentTarget.value.trim();
                 const n = Number(v);
-                set({
-                  port: v === '' ? 0 : Number.isInteger(n) && n > 0 && n < 65_536 ? n : desk.port,
-                });
+                const port =
+                  v === '' ? 0 : Number.isInteger(n) && n > 0 && n < 65_536 ? n : desk.port;
+                set({ port });
+                e.currentTarget.value = port ? String(port) : '';
               }}
               className="w-[80px]"
             />

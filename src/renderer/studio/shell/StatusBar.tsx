@@ -1,3 +1,4 @@
+import { sessionTally, TALLY_LABEL, TALLY_TONE } from '../lib/sessionTally';
 import type { ReactNode } from 'react';
 import {
   Activity,
@@ -180,13 +181,11 @@ function HealthMonitor({ metrics }: { metrics: MetricsHistory }) {
   );
 }
 
-const STATE_BADGE: Record<string, { label: string; tone: string }> = {
-  live: { label: 'LIVE', tone: 'border-live/40 text-live' },
-  rec: { label: 'REC', tone: 'border-live/40 text-live' },
-  reconnecting: { label: 'RECONNECTING', tone: 'border-warn/40 text-warn' },
-  starting: { label: 'STARTING', tone: 'border-warn/40 text-warn' },
-  off: { label: 'OFFLINE', tone: 'border-line text-ink-3' },
-};
+const BADGE_TONE = {
+  live: 'border-live/40 text-live',
+  warn: 'border-warn/40 text-warn',
+  muted: 'border-line text-ink-3',
+} as const;
 
 const ADVICE = {
   upload:
@@ -203,15 +202,7 @@ function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: S
   const mem = last(metrics.memoryMB);
   const running = status !== null && status.state !== 'idle';
   const live = status?.state === 'live' ? status : null;
-  const badge = !running
-    ? STATE_BADGE.off
-    : status.error === 'reconnecting'
-      ? STATE_BADGE.reconnecting
-      : status.state === 'starting'
-        ? STATE_BADGE.starting
-        : status.streaming
-          ? STATE_BADGE.live
-          : STATE_BADGE.rec;
+  const tally = sessionTally(status);
   const conn = connectionSummary(status);
   const youtube = youtubeProblem(useLiveStatsStore((s) => s.stats.youtube));
   const kbps = live && sentKbps(live) > 0 ? sentKbps(live) : undefined;
@@ -225,11 +216,17 @@ function HealthPanel({ metrics, history }: { metrics: MetricsHistory; history: S
         <span
           className={cn(
             'flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold tracking-wider',
-            badge?.tone,
+            BADGE_TONE[TALLY_TONE[tally]],
           )}
         >
-          <span className={cn('size-1.5 rounded-full bg-current', running && 'animate-pulse')} />
-          {badge?.label}
+          {/* Only the on-air dot moves (the look's one animation). */}
+          <span
+            className={cn(
+              'size-1.5 rounded-full bg-current',
+              (tally === 'live' || tally === 'rec') && 'animate-live',
+            )}
+          />
+          {TALLY_LABEL[tally]}
         </span>
       </div>
       {running && status.streaming && youtube && (
@@ -497,7 +494,12 @@ function Reading({
       data-tip-side="top"
     >
       <Icon size={13} />
-      <span className={cn('tabular-nums', warn ? 'text-warn' : 'text-ink-2')}>{value}</span>
+      {/* A minimum width, so values growing a digit don't shift what's beside them. */}
+      <span
+        className={cn('min-w-[4ch] text-right tabular-nums', warn ? 'text-warn' : 'text-ink-2')}
+      >
+        {value}
+      </span>
       <span className="text-[11px]">{unit}</span>
     </span>
   );

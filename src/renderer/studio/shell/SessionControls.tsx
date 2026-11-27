@@ -1,3 +1,4 @@
+import { inTransition, sessionTally, TALLY_LABEL, TALLY_TONE } from '../lib/sessionTally';
 import { useEffect, useState } from 'react';
 import { Circle, Square } from 'lucide-react';
 import { Button } from '../components/Button';
@@ -27,22 +28,14 @@ export function SessionState() {
   const status = useSessionStore((s) => s.status);
   const covered = useCoverStore((s) => s.on);
   const elapsed = useElapsed(status?.state === 'live' ? status.since : null);
-  const state = status?.state ?? 'idle';
-  const [label, tone] =
-    status?.error === 'reconnecting'
-      ? ['RECONNECTING…', 'warn']
-      : state === 'starting'
-        ? ['CONNECTING…', 'warn']
-        : state === 'stopping'
-          ? ['ENDING…', 'muted']
-          : state === 'live' && status?.streaming
-            ? [`LIVE ${elapsed}`, 'live']
-            : state === 'live'
-              ? [`REC ${elapsed}`, 'live']
-              : ['OFFLINE', 'muted'];
+  const tally = sessionTally(status);
+  const label =
+    tally === 'live' || tally === 'rec'
+      ? `${TALLY_LABEL[tally]} ${elapsed}`
+      : `${TALLY_LABEL[tally]}${inTransition(tally) ? '…' : ''}`;
   return (
     <div className="flex items-center gap-1.5">
-      <Pill label={label} tone={tone} pulse={state === 'live'} />
+      <Pill label={label} tone={TALLY_TONE[tally]} pulse={tally === 'live' || tally === 'rec'} />
       {covered && <Pill label="COVERED" tone="warn" />}
     </div>
   );
@@ -52,7 +45,7 @@ function Pill({ label, tone, pulse }: { label: string; tone: string; pulse?: boo
   return (
     <div
       className={cn(
-        'no-drag flex h-8 items-center gap-2 rounded-full border px-3 text-[11px] font-semibold tracking-wider tabular-nums',
+        'no-drag flex h-8 min-w-[7.5rem] items-center justify-center gap-2 rounded-full border px-3 text-[11px] font-semibold tracking-wider tabular-nums',
         tone === 'live' && 'border-live/50 bg-live/15 text-live',
         tone === 'warn' && 'border-warn/50 bg-warn/15 text-warn',
         tone === 'muted' && 'border-line bg-white/[0.02] text-ink-3',

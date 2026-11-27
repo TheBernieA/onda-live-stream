@@ -579,7 +579,7 @@ function FollowControls({ item, sceneId }: { item: CameraSceneItem; sceneId: str
           type="button"
           data-tip={`${SIZE_HINT[follow.size]}. Click for ${SIZE_LABEL[next]}`}
           onClick={() => update(sceneId, item.id, { follow: { ...follow, size: next } })}
-          className="h-6 rounded-md px-1.5 text-[11px] font-medium text-ink-2 hover:bg-white/10 hover:text-ink"
+          className="h-6 w-11 rounded-md text-center text-[11px] font-medium text-ink-2 hover:bg-white/10 hover:text-ink"
         >
           {SIZE_LABEL[follow.size]}
         </button>

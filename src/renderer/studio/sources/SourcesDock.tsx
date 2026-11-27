@@ -294,30 +294,34 @@ function SourceRow({
           selected ? 'bg-accent/20 text-ink' : 'hover:bg-white/[0.04]',
         )}
       >
-        <button
-          type="button"
-          onClick={pick}
-          onDoubleClick={() => edit(sceneId, it, stage)}
-          data-tip={itemDetail(it)}
-          className={cn(
-            'flex h-full min-w-0 flex-1 items-center gap-2 text-left',
-            !it.visible && 'opacity-45',
-          )}
-        >
-          {createElement(itemIcon(it), { size: 14, className: 'shrink-0 text-ink-3' })}
-          {renaming ? (
+        {renaming ? (
+          // The name field takes the row's place (an input can't sit inside a button).
+          <div className="flex h-full min-w-0 flex-1 items-center gap-2">
+            {createElement(itemIcon(it), { size: 14, className: 'shrink-0 text-ink-3' })}
             <RenameField item={it} sceneId={sceneId} done={() => setRenaming(false)} />
-          ) : (
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={pick}
+            onDoubleClick={() => edit(sceneId, it, stage)}
+            data-tip={itemDetail(it)}
+            className={cn(
+              'flex h-full min-w-0 flex-1 items-center gap-2 text-left',
+              !it.visible && 'opacity-45',
+            )}
+          >
+            {createElement(itemIcon(it), { size: 14, className: 'shrink-0 text-ink-3' })}
             <span className="min-w-0 truncate text-[12.5px]">{itemLabel(it)}</span>
-          )}
-          {onAir && (
-            <span
-              className="size-1.5 shrink-0 rounded-full bg-live"
-              data-tip="On Live: viewers see it"
-              aria-label="On Live"
-            />
-          )}
-        </button>
+            {onAir && (
+              <span
+                className="size-1.5 shrink-0 rounded-full bg-live"
+                data-tip="On Live: viewers see it"
+                aria-label="On Live"
+              />
+            )}
+          </button>
+        )}
         <IconButton
           icon={it.visible ? Eye : EyeOff}
           label={show.label}
@@ -394,8 +398,6 @@ function RenameField({
       onFocus={(e) => e.currentTarget.select()}
       onKeyDown={onKey}
       onBlur={(e) => commit(e.currentTarget.value)}
-      onClick={(e) => e.stopPropagation()}
-      onDoubleClick={(e) => e.stopPropagation()}
       className="h-6 min-w-0 flex-1 rounded-[4px] bg-black/40 px-1 text-[12.5px] text-ink ring-1 ring-accent outline-none"
     />
   );

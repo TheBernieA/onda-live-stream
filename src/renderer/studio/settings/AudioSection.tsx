@@ -1,3 +1,4 @@
+import { disableInputSlot } from '../state/deletions';
 import { useState } from 'react';
 import { Mic, Volume2 } from 'lucide-react';
 import { MIC_SLOTS, slotDevice, slotName } from '../audio/mixerModel';
@@ -90,7 +91,7 @@ function Inputs({ devices }: { devices: AudioDevices | null }) {
               label={label}
               value={device ?? DISABLED}
               options={options}
-              onChange={(v) => setSlot(slot, v === DISABLED ? null : v)}
+              onChange={(v) => (v === DISABLED ? void disableInputSlot(slot) : setSlot(slot, v))}
             />
           </Row>
         );
