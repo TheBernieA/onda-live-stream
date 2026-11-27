@@ -1,9 +1,9 @@
+import { InlineRename } from '../components/InlineRename';
 import {
   createElement,
   useRef,
   useState,
   type DragEvent,
-  type KeyboardEvent,
   type MouseEvent,
   type RefObject,
 } from 'react';
@@ -373,31 +373,15 @@ function RenameField({
 }) {
   const update = useStudioStore((s) => s.updateItem);
   const fallback = defaultLabel(item);
-  const cancelled = useRef(false);
-  const commit = (value: string): void => {
-    if (!cancelled.current) {
-      const label = value.trim().slice(0, 80);
-      update(sceneId, item.id, { label: label === fallback ? '' : label });
-    }
-    done();
-  };
-  const onKey = (e: KeyboardEvent<HTMLInputElement>): void => {
-    if (e.key === 'Enter') e.currentTarget.blur();
-    if (e.key === 'Escape') {
-      cancelled.current = true;
-      e.currentTarget.blur();
-    }
-  };
   return (
-    <input
-      autoFocus
-      defaultValue={itemLabel(item)}
+    <InlineRename
+      initial={itemLabel(item)}
       placeholder={fallback}
       maxLength={80}
-      aria-label="Name"
-      onFocus={(e) => e.currentTarget.select()}
-      onKeyDown={onKey}
-      onBlur={(e) => commit(e.currentTarget.value)}
+      label="Name"
+      // Empty, or the default name: back to following what it shows.
+      onCommit={(name) => update(sceneId, item.id, { label: name === fallback ? '' : name })}
+      onDone={done}
       className="h-6 min-w-0 flex-1 rounded-[4px] bg-black/40 px-1 text-[12.5px] text-ink ring-1 ring-accent outline-none"
     />
   );

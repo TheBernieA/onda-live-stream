@@ -1,3 +1,4 @@
+import { InlineRename } from '../components/InlineRename';
 import { useState } from 'react';
 import { Plus, Trash } from 'lucide-react';
 import { IconButton } from '../components/Button';
@@ -74,20 +75,13 @@ function SceneCard({ scene, index }: { scene: Scene; index: number }) {
         )}
       </button>
       {renaming && (
-        <input
-          autoFocus
-          defaultValue={scene.name}
+        <InlineRename
+          initial={scene.name}
           maxLength={40}
-          aria-label="Scene name"
+          label="Scene name"
           className="absolute inset-x-1.5 bottom-1 h-6 rounded-md border border-accent/60 bg-black/70 px-1.5 text-[11.5px] font-semibold text-white outline-none"
-          onBlur={(e) => {
-            rename(scene.id, e.target.value);
-            setRenaming(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur();
-            if (e.key === 'Escape') setRenaming(false);
-          }}
+          onCommit={(name) => rename(scene.id, name)}
+          onDone={() => setRenaming(false)}
         />
       )}
       {canRemove && !renaming && (
