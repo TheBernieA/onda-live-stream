@@ -62,6 +62,7 @@ export function itemDetail(it: SceneItem): string {
         'Camera',
         it.quality === '4k' ? '4K' : it.quality,
         EFFECT_NAME[it.effect.mode],
+        it.follow?.on ? 'Follows you' : '',
         it.mirror ? '' : 'Not mirrored',
       ]
         .filter(Boolean)

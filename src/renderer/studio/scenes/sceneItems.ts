@@ -5,6 +5,7 @@ import { ANCHORS } from '../overlay/logoPlacement';
 import { TEXT_MOTIONS } from '../text/motion';
 import { TEXT_ALIGNS, TEXT_LOOKS, TEXT_TEMPLATES, TEXT_WEIGHTS } from '../text/templates';
 import { VIS_STYLES } from '../visualizer/visualizer';
+import { SHOT_SIZES } from '../follow/framing';
 
 /**
  * What a scene shows: cameras, media (pictures and videos from the library) and text, each in a box on
@@ -85,6 +86,8 @@ export const CameraSceneItemSchema = z.object({
   aspect: z.number().positive().max(20),
   /** Background effect: blur, remove, green screen (effects/effect.ts). */
   effect: CameraEffectSchema.prefault(DEFAULT_EFFECT),
+  /** Follow me: keep the person framed (follow/), at this shot size. Absent: off. */
+  follow: z.object({ on: z.boolean(), size: z.enum(SHOT_SIZES) }).optional(),
 });
 
 export const VisualizerSceneItemSchema = z.object({

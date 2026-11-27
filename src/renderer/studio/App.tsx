@@ -18,6 +18,7 @@ import { Workspace } from './studio/Workspace';
 import { guardSelection } from './state/selectionGuard';
 import { showCameraOnOpen } from './scenes/showCameraOnOpen';
 import { followLiveStats, followYouTubeEvents } from './state/liveStats';
+import { startFollowRunner } from './follow/runner';
 import { useApplyLiveInfo } from './shell/useApplyLiveInfo';
 import { useSessionProblems, useYouTubeProblems } from './shell/useSessionProblems';
 import { followRelief } from './state/relief';
@@ -38,6 +39,8 @@ export function App() {
   useEffect(() => followRelief(), []);
   useEffect(() => followLiveStats(), []);
   useEffect(() => followYouTubeEvents(), []);
+  // Follow me: studio only (the stream window just shows the framing it sends).
+  useEffect(() => startFollowRunner(), []);
   useEffect(() => void showCameraOnOpen(), []);
   useSessionProblems();
   useYouTubeProblems();

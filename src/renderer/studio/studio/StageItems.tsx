@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import {
@@ -17,6 +18,7 @@ import {
   Pencil,
   Plus,
   Repeat,
+  ScanFace,
   Trash,
   Volume2,
   VolumeX,
@@ -48,6 +50,9 @@ import { useStudioStore } from '../state/studio';
 import { useUiStore, type StageKey } from '../state/ui';
 import { EXIT_MS, motionAnimation } from '../text/motion';
 import { TextGraphic } from '../text/TextGraphic';
+import { viewTransform } from '../follow/view';
+import { SHOT_SIZES } from '../follow/framing';
+import { useCameraViewsStore } from '../state/cameraViews';
 import { VisualizerView } from '../visualizer/VisualizerView';
 import { AnchorBadge, usePlacementDrag } from './usePlacementDrag';
 import { percent } from '../lib/format';
@@ -296,13 +301,53 @@ function CameraView({
   // Each stage draws its own effect: Live keeps its copy's until the next send.
   const processor = useEffectProcessor(stageKey, item.id, stream, item.effect);
   if (stream && processor) {
-    return <EffectCanvas processor={processor} mirror={item.mirror} onAspect={learnAspect} />;
+    return (
+      <FollowFrame deviceId={item.deviceId} mirror={item.mirror}>
+        <EffectCanvas processor={processor} mirror={item.mirror} onAspect={learnAspect} />
+      </FollowFrame>
+    );
   }
   if (stream) {
-    return <StreamVideo stream={stream} mirror={item.mirror} onAspect={learnAspect} />;
+    return (
+      <FollowFrame deviceId={item.deviceId} mirror={item.mirror}>
+        <StreamVideo stream={stream} mirror={item.mirror} onAspect={learnAspect} />
+      </FollowFrame>
+    );
   }
   if (!problem) return <div className="size-full bg-black/40" />;
   return <CameraProblemView problem={problem} name={item.name} onRetry={retry} />;
+}
+
+/**
+ * Follow me's framing of a camera: the picture moved and zoomed inside its box (which clips it),
+ * a CSS transform the GPU applies as it composites. It glides between framings (they arrive
+ * about 8 times a second), and back to the whole picture when Follow me stops.
+ */
+function FollowFrame({
+  deviceId,
+  mirror,
+  children,
+}: {
+  deviceId: string;
+  mirror: boolean;
+  children: ReactNode;
+}) {
+  const view = useCameraViewsStore((s) => s.views[deviceId]);
+  const transform = viewTransform(view, mirror);
+  return (
+    <div className="size-full overflow-hidden">
+      <div
+        className="size-full"
+        style={{
+          transform,
+          transition: 'transform 240ms ease-out',
+          willChange: view ? 'transform' : undefined,
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
 }
 
 /** Pictures and videos from the library, in their box. */
@@ -442,6 +487,7 @@ function ItemToolbar({
       )}
       {item.type === 'camera' && (
         <>
+          <FollowControls item={item} sceneId={sceneId} />
           <IconButton
             size="sm"
             icon={FlipHorizontal2}
@@ -492,5 +538,53 @@ function ItemToolbar({
         onClick={() => void removeSceneItem(sceneId, item.id)}
       />
     </div>
+  );
+}
+
+const SIZE_LABEL = { close: 'Close', waist: 'Waist', full: 'Full' } as const;
+const SIZE_HINT = {
+  close: 'Close-up: head and shoulders',
+  waist: 'Waist up: you and your hands',
+  full: 'Head to feet, with room to move',
+} as const;
+
+/**
+ * Follow me on a camera item's toolbar: on or off, and how close (a click steps through Close,
+ * Waist and Full). The framing is decided in the studio (follow/runner.ts).
+ */
+function FollowControls({ item, sceneId }: { item: CameraSceneItem; sceneId: string }) {
+  const update = useStudioStore((s) => s.updateItem);
+  const follow = item.follow ?? { on: false, size: 'waist' as const };
+  const status = useCameraViewsStore((s) => s.status[item.deviceId]);
+  const next = SHOT_SIZES[(SHOT_SIZES.indexOf(follow.size) + 1) % SHOT_SIZES.length] ?? 'waist';
+  return (
+    <>
+      <IconButton
+        size="sm"
+        icon={ScanFace}
+        label={
+          follow.on
+            ? status === 'failed'
+              ? 'Follow me couldn’t start (the camera or its model): click to stop, then try again'
+              : status === 'lost'
+                ? 'Follow me: looking for you (click to stop)'
+                : 'Stop following'
+            : 'Follow me: keep you framed as you move'
+        }
+        active={follow.on}
+        onClick={() => update(sceneId, item.id, { follow: { ...follow, on: !follow.on } })}
+      />
+      {follow.on && (
+        <button
+          type="button"
+          data-tip={`${SIZE_HINT[follow.size]}. Click for ${SIZE_LABEL[next]}`}
+          onClick={() => update(sceneId, item.id, { follow: { ...follow, size: next } })}
+          className="h-6 rounded-md px-1.5 text-[11px] font-medium text-ink-2 hover:bg-white/10 hover:text-ink"
+        >
+          {SIZE_LABEL[follow.size]}
+        </button>
+      )}
+      <Divider className="mx-0.5" />
+    </>
   );
 }

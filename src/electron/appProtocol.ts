@@ -42,6 +42,8 @@ const TYPES: Record<string, string> = {
   '.map': 'application/json',
   '.wasm': 'application/wasm',
   '.tflite': 'application/octet-stream',
+  // MediaPipe task bundles (Follow me's pose model).
+  '.task': 'application/octet-stream',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',

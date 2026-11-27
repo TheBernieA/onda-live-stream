@@ -189,6 +189,15 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   taken at each send (`scenes/liveView.ts`, store `live`), so edits stay in Edit even when Edit
   and Live are the same scene; "Go live" from a panel adds to the copy at once; the arrow and
   the Background panel's Send live light up when `editIsAhead`.
+- **Follow me** (`follow/`): a camera item's toolbar switches `follow` on (`{ on, size }`, size
+  Close/Waist/Full). `follow/runner.ts` (studio window only, started by App) keeps one Follower
+  per followed camera (`targets.ts` `followTargets`: shown, in Edit or on Live): the stages'
+  pooled stream (`acquireCamera`), MediaPipe's pose model (`detector.ts`, lite, loaded on first
+  use; `.task` is served by appProtocol), `PersonLock` + `DigitalFollow` (`framing.ts`, ported
+  from Lampstand's core without PTZ: keep the two in step) about 8×/s (4×/s under relief).
+  Framing goes to `state/cameraViews` (by device id), to the stream window as program part
+  'views' (only on a visible change), and on every stage as a CSS transform (`view.ts`
+  `viewTransform`, mirror-aware) in `StageItems` `FollowFrame`: the stream window does no work.
 - **Cameras** (rail › Cameras, `drawers/CameraPanel.tsx`): pick a camera, quality (720p/1080p/4K)
   and mirror (saved in prefs), then Preview or Go live. On opening, `scenes/showCameraOnOpen.ts` puts the saved camera on Live if Live has none (prefs `camera.onOpen`; `scenes/cameraItem.ts` makes camera items). `lib/cameraPool.ts` opens each camera
   once per quality for every view and closes it 1.5 s after the last; `lib/devices.ts` lists

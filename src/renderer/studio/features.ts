@@ -26,6 +26,7 @@ import {
   Tv,
   Type,
   type LucideIcon,
+  ScanFace,
 } from 'lucide-react';
 
 /**
@@ -168,6 +169,13 @@ export const FEATURES = {
     description:
       'Text (rail): your own custom text (any font, colour, weight, alignment and look: shadow, outline, box or pill), plus news lower thirds, name and role, a news ticker and scrolling text with adjustable speed, title cards and a Be right back card. Each comes on and goes off with a motion (fade, rise, slide, wipe, pop). Use fonts installed on your computer, and save a look as a style to reuse. Edit as you go; move and resize on the picture.',
     icon: Type,
+    status: 'available',
+  },
+  followMe: {
+    title: 'Follow me',
+    description:
+      'Select a camera on the picture and switch Follow me on: it keeps you framed as you move (Close, Waist or Full), gliding like a camera operator. It looks for you in the studio only; the stream just shows the framing, so it costs the stream nothing.',
+    icon: ScanFace,
     status: 'available',
   },
   visualizer: {

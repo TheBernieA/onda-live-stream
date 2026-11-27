@@ -3,6 +3,7 @@ import { useCoverStore } from '../state/cover';
 import { useMixerStore } from '../state/mixer';
 import { usePlayerStore } from '../state/player';
 import { useStudioStore } from '../state/studio';
+import { useCameraViewsStore } from '../state/cameraViews';
 import type { ProgramPart } from './programState';
 
 /**
@@ -82,6 +83,12 @@ export function startProgramFeed(send: (part: ProgramPart) => void): () => void 
         return { part: 'mixer', mixer: { channels, master } };
       },
       subscribe: useMixerStore.subscribe,
+    },
+    {
+      // Follow me's framing: a few numbers, at most about 8 times a second, only on change.
+      read: () => [useCameraViewsStore.getState().views],
+      make: () => ({ part: 'views', views: useCameraViewsStore.getState().views }),
+      subscribe: useCameraViewsStore.subscribe,
     },
   ];
 
