@@ -292,7 +292,9 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   disconnectAccount), which asks with `askConfirm` (`state/confirm.ts`, one `ConfirmDialog` in
   App) and says what goes with it. A new delete belongs there, not inline in a button.
 - **Reusable UI** in `components/` (Button, IconButton, Badge/StatusBadge/FeatureBadge, Switch,
-  Slider, Segmented, Row/TextInput/Select, Popover/MenuItem, EmptyState, PlatformMark,
+  Slider, Segmented, Row/TextInput/TextArea/StackedField (label above a control, count or note at
+  its right, hint or error below), InlineRename (names edited in place), AnchorGrid (the 3×3
+  position picker), Swatches, Popover/MenuItem, EmptyState, PlatformMark,
   SoonPanel). Popovers and the stage items' toolbar open in the top layer (`lib/useTopLayer.ts`:
   `popover` attribute, placed by `lib/placePopover.ts`), so no dock or stage edge covers or clips them. Tooltips: put `data-tip` (and `data-tip-side`: top, right) on an element;
   `components/TooltipLayer.tsx` draws one tooltip in the top layer (never clipped by a panel,
@@ -398,7 +400,7 @@ key's `streamId` it also reads YouTube's own view, `ingestView` (stream active/i
 good/ok/bad/noData, the bound broadcast's state, privacy, auto-start), logs `youtube sees` on
 each change, and the page turns it into `youtubeProblem`: Health banner, channel chip, a notice.
 Onda's "On air" only means ffmpeg is sending; this is whether viewers get it). **YouTube events**
-(`youtube/autoBroadcast.ts`, `AutoBroadcast`; YouTube failures in words: `youtubeFailure`, quota: `isQuota`, both in `youtube/broadcasts.ts`): going live (`sessionStart` with `broadcast`: title,
+(`youtube/autoBroadcast.ts`, `AutoBroadcast`; every YouTube call goes through `youtube/client.ts`: the API addresses, `youtubeGet`/`youtubeSend`/`youtubeUpload`, `YouTubeError`, `reasonOf`, `isQuota`, `youtubeFailure`): going live (`sessionStart` with `broadcast`: title,
 description, each YouTube destination's own privacy and latency (normal / low, the default / ultraLow; set in its destination dialog), set in the stream info dialog) gives each YouTube key
 an event if none is bound to it (liveBroadcasts.insert: auto-start, no monitor stream, auto-stop
 off; bind; started with a transition if auto-start doesn't take); an event already on the key is

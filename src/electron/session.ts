@@ -444,27 +444,19 @@ export class Session {
     });
   }
 
+  /**
+   * Start (or restart) ffmpeg for what's wanted now, in steps: end the last run, ask ffmpeg what
+   * it can do, choose the mode, pipeline and bitrate, resolve where it goes and the recording
+   * file, then launch it and feed it. A sequence number guards every await: a newer start
+   * overtakes an older one, which then stops where it is.
+   */
   private async spawnEncoder(): Promise<void> {
     const seq = ++this.seq;
     this.clearRestart();
     const req = this.request;
     if (!req) return;
-    this.endDip('restart');
-    // A run whose backlog is being dropped and that records nothing needn't finish its output.
-    const quick = this.dropBacklog && !this.status.recording;
-    this.dropBacklog = false;
-    if (this.child) await new Promise<void>((r) => this.endEncoder(r, quick));
+    await this.endPreviousRun(seq);
     if (seq !== this.seq) return;
-    this.set(
-      {
-        state: 'starting',
-        // Restarting to reconnect: still reconnecting until it's on air again.
-        error: this.outageSince !== null ? 'reconnecting' : null,
-        streaming: this.want.stream,
-        recording: this.want.record,
-      },
-      true,
-    );
 
     const ffmpeg = findFfmpeg();
     if (!ffmpeg) return this.fail('noFfmpeg');
@@ -482,129 +474,19 @@ export class Session {
       encoders.filter((e) => !this.brokenEncoders.has(e)),
       s.quality.encoder,
     );
-    const profile =
-      this.lighter ??
-      resolvePerformance(s, {
-        cores: cpus().length,
-        memoryGB: totalmem() / 1024 ** 3,
-        hardwareEncoder: encoder !== 'libx264',
-      });
-    this.profile = profile;
+    const profile = this.chooseProfile(s, encoder);
     const { width, height } = streamSize(profile.height);
     const fps = profile.fps;
+    const gpu = await this.choosePipeline(seq, s, profile, width, height, fps);
+    if (gpu === null) return;
+    const videoKbps = this.startingBitrate(gpu, profile);
 
-    // GPU pipeline when it can be (docs/engine.md): the picture stays on the GPU and the stream
-    // page's hardware encoder encodes it; ffmpeg only packages and sends. The page is asked
-    // first whether its encoder can do this size; otherwise the CPU pipeline (ffmpeg encodes).
-    let gpu = this.gpuAllowed(s.quality.encoder, width, height, fps);
-    if (gpu) {
-      this.d.program.start({ width, height, fps, gpu: true });
-      this.d.program.probe({ width, height, fps, kbps: profile.videoKbps });
-      gpu = await this.gpuCapsFor(width, height, fps);
-      if (seq !== this.seq) return;
-      if (!gpu) this.d.log.info('hardware encoder cannot do this size; encoding with ffmpeg');
-    }
-    this.pipeline = gpu ? 'gpu' : 'cpu';
-
-    // Keeping within the upload: on the GPU the encoder's bitrate changes on the fly (ABR);
-    // on the CPU ffmpeg restarts lower (the upload guard). Never both.
-    let videoKbps = profile.videoKbps;
-    if (gpu) {
-      this.guard = null;
-      if (this.abrTarget !== profile.videoKbps) {
-        this.abr.reset(profile.videoKbps, this.abrCarry ?? profile.videoKbps);
-        this.abrTarget = profile.videoKbps;
-        this.abrCarry = null;
-      }
-      if (this.want.stream) videoKbps = this.abr.current;
-    } else {
-      if (this.want.stream)
-        this.guard ??= new UploadGuard(
-          profile.videoKbps,
-          floorFor(profile.videoKbps, profile.height),
-        );
-      if (this.want.stream && this.guard) videoKbps = this.guard.current;
-    }
-
-    // Where it goes: each channel's full address (keys from the keychain), or why it can't.
-    let streams: string[] = [];
-    if (this.want.stream) {
-      const destinations = req.destinations.map(toEngineDestination);
-      // An ffmpeg that can't stream securely (a Mac build on SecureTransport stalls on RTMPS):
-      // services with a standard (RTMP) address use it, so the stream still goes out.
-      let alt: ReadonlySet<string> = this.altIngest;
-      if (!hasGoodTls(ffmpeg)) {
-        const plain = destinations.filter((x) => x.enabled && hasFallbackIngest(x.kind));
-        if (plain.some((x) => !this.altIngest.has(x.id)))
-          this.d.log.warn('this ffmpeg cannot stream securely; using standard RTMP addresses', {
-            kinds: plain.map((x) => x.kind),
-          });
-        alt = new Set([...this.altIngest, ...plain.map((x) => x.id)]);
-      }
-      const resolved = await resolveDestinations({
-        destinations,
-        getKey: this.d.getKey,
-        protocols,
-        alt,
-      });
-      if (seq !== this.seq) return;
-      streams = resolved.urls;
-      this.endpoints = streams.map(endpointOf).filter((e): e is Endpoint => e !== null);
-      this.status.destinations = resolved.status;
-      this.status.srt = protocols.includes('srt');
-      if (streams.length === 0 && !this.want.record) return this.fail('noDestinations');
-    } else {
-      this.status.destinations = [];
-    }
-    this.outputs = this.status.destinations
-      .filter((x) => x.state === 'connecting')
-      .map((x) => x.id);
-    // This run's servers only (a disabled or deleted channel's mustn't decide a reconnect).
-    this.endpointById = new Map();
-    this.outputs.forEach((id, i) => {
-      const e = streams[i] ? endpointOf(streams[i]) : null;
-      if (e) this.endpointById.set(id, e);
-    });
-    this.answered = new Set();
-    this.connections = 0;
-    this.addressesById = new Map();
-    for (const id of this.outputs) {
-      const e = this.endpointById.get(id);
-      if (!e) continue;
-      const known = new Set([e.host]);
-      this.addressesById.set(id, known);
-      // Best effort, alongside ffmpeg's own lookup (same resolver): to tell which channel's
-      // server answered when there are several. Without it, the count still decides.
-      lookup(e.host, { all: true })
-        .then((list) => list.forEach((a) => known.add(a.address)))
-        .catch(() => undefined);
-    }
-
-    let record: string | null = null;
-    if (this.want.record) {
-      try {
-        const dir = recordingFolder(s.recording.folder, this.d.videosDir, join);
-        mkdirSync(dir, { recursive: true });
-        record = freeName(join(dir, recordingName(new Date(), this.part)));
-      } catch (err) {
-        this.d.log.warn('recording folder unusable', {
-          reason: err instanceof Error ? err.message : 'unknown',
-        });
-        if (streams.length === 0) return this.fail('recordFolder');
-      }
-    }
-
-    if (!gpu) {
-      // The stream window at the stream's size (reopened if it was painting for the GPU); wait
-      // for its first picture.
-      this.d.program.start({ width, height, fps, gpu: false });
-      const t0 = Date.now();
-      while (!this.d.program.frame && Date.now() - t0 < FIRST_FRAME_MS) {
-        this.d.program.repaint();
-        await new Promise((r) => setTimeout(r, 100));
-        if (seq !== this.seq) return;
-      }
-    }
+    const streams = await this.resolveOutputs(seq, req, ffmpeg, protocols);
+    if (streams === null) return;
+    this.trackConnections(streams);
+    const record = this.recordingFile(s, streams.length);
+    if (record === false) return;
+    if (!gpu && !(await this.firstPicture(seq, width, height, fps))) return;
 
     const args = buildArgs({
       input: gpu ? 'flv' : 'raw',
@@ -637,6 +519,215 @@ export class Session {
       recording: record !== null,
     });
 
+    const child = this.launch(ffmpeg, args);
+    this.feed(child, gpu, width, height, fps, videoKbps);
+    this.startHealthLog(fps);
+    const started = this.postStarted(profile, videoKbps, record, gpu, height, fps);
+    this.watchChild(child, seq, started, encoder);
+    this.watchStart();
+  }
+
+  /** End the run before this one (if any) and say a start is under way. */
+  private async endPreviousRun(seq: number): Promise<void> {
+    this.endDip('restart');
+    // A run whose backlog is being dropped and that records nothing needn't finish its output.
+    const quick = this.dropBacklog && !this.status.recording;
+    this.dropBacklog = false;
+    if (this.child) await new Promise<void>((r) => this.endEncoder(r, quick));
+    if (seq !== this.seq) return;
+    this.set(
+      {
+        state: 'starting',
+        // Restarting to reconnect: still reconnecting until it's on air again.
+        error: this.outageSince !== null ? 'reconnecting' : null,
+        streaming: this.want.stream,
+        recording: this.want.record,
+      },
+      true,
+    );
+  }
+
+  /** The performance mode for this run: the lighter one Onda stepped down to, or the settings'. */
+  private chooseProfile(
+    s: SessionRequest['settings'],
+    encoder: string,
+  ): ReturnType<typeof resolvePerformance> {
+    const profile =
+      this.lighter ??
+      resolvePerformance(s, {
+        cores: cpus().length,
+        memoryGB: totalmem() / 1024 ** 3,
+        hardwareEncoder: encoder !== 'libx264',
+      });
+    this.profile = profile;
+    return profile;
+  }
+
+  /**
+   * GPU or CPU pipeline for this run (null: overtaken while asking the page).
+   */
+  private async choosePipeline(
+    seq: number,
+    s: SessionRequest['settings'],
+    profile: ReturnType<typeof resolvePerformance>,
+    width: number,
+    height: number,
+    fps: number,
+  ): Promise<boolean | null> {
+    // GPU pipeline when it can be (docs/engine.md): the picture stays on the GPU and the stream
+    // page's hardware encoder encodes it; ffmpeg only packages and sends. The page is asked
+    // first whether its encoder can do this size; otherwise the CPU pipeline (ffmpeg encodes).
+    let gpu = this.gpuAllowed(s.quality.encoder, width, height, fps);
+    if (gpu) {
+      this.d.program.start({ width, height, fps, gpu: true });
+      this.d.program.probe({ width, height, fps, kbps: profile.videoKbps });
+      gpu = await this.gpuCapsFor(width, height, fps);
+      if (seq !== this.seq) return null;
+      if (!gpu) this.d.log.info('hardware encoder cannot do this size; encoding with ffmpeg');
+    }
+    this.pipeline = gpu ? 'gpu' : 'cpu';
+
+    return gpu;
+  }
+
+  /** The video bitrate to start at: the ABR's (GPU) or the upload guard's (CPU) for a stream. */
+  private startingBitrate(gpu: boolean, profile: ReturnType<typeof resolvePerformance>): number {
+    // Keeping within the upload: on the GPU the encoder's bitrate changes on the fly (ABR);
+    // on the CPU ffmpeg restarts lower (the upload guard). Never both.
+    let videoKbps = profile.videoKbps;
+    if (gpu) {
+      this.guard = null;
+      if (this.abrTarget !== profile.videoKbps) {
+        this.abr.reset(profile.videoKbps, this.abrCarry ?? profile.videoKbps);
+        this.abrTarget = profile.videoKbps;
+        this.abrCarry = null;
+      }
+      if (this.want.stream) videoKbps = this.abr.current;
+    } else {
+      if (this.want.stream)
+        this.guard ??= new UploadGuard(
+          profile.videoKbps,
+          floorFor(profile.videoKbps, profile.height),
+        );
+      if (this.want.stream && this.guard) videoKbps = this.guard.current;
+    }
+
+    return videoKbps;
+  }
+
+  /** Each channel's full address for this run (null: overtaken, or nothing to do). */
+  private async resolveOutputs(
+    seq: number,
+    req: NonNullable<Session['request']>,
+    ffmpeg: string,
+    protocols: string[],
+  ): Promise<string[] | null> {
+    // Where it goes: each channel's full address (keys from the keychain), or why it can't.
+    let streams: string[] = [];
+    if (this.want.stream) {
+      const destinations = req.destinations.map(toEngineDestination);
+      // An ffmpeg that can't stream securely (a Mac build on SecureTransport stalls on RTMPS):
+      // services with a standard (RTMP) address use it, so the stream still goes out.
+      let alt: ReadonlySet<string> = this.altIngest;
+      if (!hasGoodTls(ffmpeg)) {
+        const plain = destinations.filter((x) => x.enabled && hasFallbackIngest(x.kind));
+        if (plain.some((x) => !this.altIngest.has(x.id)))
+          this.d.log.warn('this ffmpeg cannot stream securely; using standard RTMP addresses', {
+            kinds: plain.map((x) => x.kind),
+          });
+        alt = new Set([...this.altIngest, ...plain.map((x) => x.id)]);
+      }
+      const resolved = await resolveDestinations({
+        destinations,
+        getKey: this.d.getKey,
+        protocols,
+        alt,
+      });
+      if (seq !== this.seq) return null;
+      streams = resolved.urls;
+      this.endpoints = streams.map(endpointOf).filter((e): e is Endpoint => e !== null);
+      this.status.destinations = resolved.status;
+      this.status.srt = protocols.includes('srt');
+      if (streams.length === 0 && !this.want.record) {
+        this.fail('noDestinations');
+        return null;
+      }
+    } else {
+      this.status.destinations = [];
+    }
+    return streams;
+  }
+
+  /** Which channel is which server, to tell which one answered (and which to check on a drop). */
+  private trackConnections(streams: string[]): void {
+    this.outputs = this.status.destinations
+      .filter((x) => x.state === 'connecting')
+      .map((x) => x.id);
+    // This run's servers only (a disabled or deleted channel's mustn't decide a reconnect).
+    this.endpointById = new Map();
+    this.outputs.forEach((id, i) => {
+      const e = streams[i] ? endpointOf(streams[i]) : null;
+      if (e) this.endpointById.set(id, e);
+    });
+    this.answered = new Set();
+    this.connections = 0;
+    this.addressesById = new Map();
+    for (const id of this.outputs) {
+      const e = this.endpointById.get(id);
+      if (!e) continue;
+      const known = new Set([e.host]);
+      this.addressesById.set(id, known);
+      // Best effort, alongside ffmpeg's own lookup (same resolver): to tell which channel's
+      // server answered when there are several. Without it, the count still decides.
+      lookup(e.host, { all: true })
+        .then((list) => list.forEach((a) => known.add(a.address)))
+        .catch(() => undefined);
+    }
+  }
+
+  /** This run's recording file (null: not recording; false: it can't, and nothing else runs). */
+  private recordingFile(s: SessionRequest['settings'], streams: number): string | null | false {
+    let record: string | null = null;
+    if (this.want.record) {
+      try {
+        const dir = recordingFolder(s.recording.folder, this.d.videosDir, join);
+        mkdirSync(dir, { recursive: true });
+        record = freeName(join(dir, recordingName(new Date(), this.part)));
+      } catch (err) {
+        this.d.log.warn('recording folder unusable', {
+          reason: err instanceof Error ? err.message : 'unknown',
+        });
+        if (streams === 0) {
+          this.fail('recordFolder');
+          return false;
+        }
+      }
+    }
+
+    return record;
+  }
+
+  /** CPU pipeline: the stream window at the stream's size, and its first picture (false: overtaken). */
+  private async firstPicture(
+    seq: number,
+    width: number,
+    height: number,
+    fps: number,
+  ): Promise<boolean> {
+    // The stream window at the stream's size (reopened if it was painting for the GPU); wait
+    // for its first picture.
+    this.d.program.start({ width, height, fps, gpu: false });
+    const t0 = Date.now();
+    while (!this.d.program.frame && Date.now() - t0 < FIRST_FRAME_MS) {
+      this.d.program.repaint();
+      await new Promise((r) => setTimeout(r, 100));
+      if (seq !== this.seq) return false;
+    }
+    return true;
+  }
+
+  /** Spawn ffmpeg, above normal priority where the system allows it. */
+  private launch(ffmpeg: string, args: string[]): ChildProcess {
     noteActivity('spawn ffmpeg');
     this.progressAt = 0;
     const child = spawn(ffmpeg, args, {
@@ -652,6 +743,18 @@ export class Session {
     } catch {
       // not allowed here: it runs at normal priority
     }
+    return child;
+  }
+
+  /** Feed ffmpeg: the page's encoded frames (GPU) or raw paints on the clock (CPU), and the sound. */
+  private feed(
+    child: ChildProcess,
+    gpu: boolean,
+    width: number,
+    height: number,
+    fps: number,
+    videoKbps: number,
+  ): void {
     const video = child.stdin;
     const sound = child.stdio[3] as Writable | null;
     video?.on('error', () => undefined); // EPIPE when ffmpeg goes: its exit is handled below
@@ -696,8 +799,17 @@ export class Session {
       audio.begin();
       pump.begin();
     }
-    this.startHealthLog(fps);
+  }
 
+  /** The run is under way: reset its counters and post its status. Returns when it started. */
+  private postStarted(
+    profile: ReturnType<typeof resolvePerformance>,
+    videoKbps: number,
+    record: string | null,
+    gpu: boolean,
+    height: number,
+    fps: number,
+  ): number {
     const started = Date.now();
     this.encoderStarted = started;
     this.droppedUpload = 0;
@@ -728,6 +840,11 @@ export class Session {
       true,
     );
 
+    return started;
+  }
+
+  /** ffmpeg's log lines, and its end (or never starting at all). */
+  private watchChild(child: ChildProcess, seq: number, started: number, encoder: string): void {
     if (child.stderr) {
       createInterface({ input: child.stderr }).on('line', (raw) => this.onLine(raw, seq));
     }
@@ -738,7 +855,6 @@ export class Session {
       this.d.log.error('encoder could not run', { error: String(err) });
       if (child.pid === undefined) this.onExit(seq, started, null, null, encoder);
     });
-    this.watchStart();
   }
 
   /** Can this stream use the GPU pipeline? (engine/pipeline.ts) */
