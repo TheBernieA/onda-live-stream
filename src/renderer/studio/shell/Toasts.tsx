@@ -12,7 +12,8 @@ const ICON: Record<Toast['tone'], typeof Info> = {
 /**
  * Notices, in the browser's top layer: shown again whenever they change, so a notice raised from
  * inside an open dialog (a modal is in the top layer too, and makes the page beneath inert)
- * appears over it and can be clicked.
+ * appears over it and can be clicked. `text-ink` on the stack: a popover takes the browser's own
+ * text colour (black) otherwise. An action sits beside the words, not under them.
  */
 export function Toasts() {
   const toasts = useUiStore((s) => s.toasts);
@@ -30,40 +31,44 @@ export function Toasts() {
       popover="manual"
       aria-live="polite"
       style={{ inset: 'auto', left: '50%', bottom: 20, transform: 'translateX(-50%)' }}
-      className="pointer-events-none fixed m-0 flex w-[380px] flex-col gap-2 overflow-visible border-0 bg-transparent p-0"
+      className="pointer-events-none fixed m-0 flex w-[380px] flex-col gap-2 overflow-visible border-0 bg-transparent p-0 text-ink"
     >
       {toasts.map((t) => {
         const Icon = ICON[t.tone];
         return (
           <div
             key={t.id}
-            className="animate-pop pointer-events-auto flex items-start gap-3 rounded-2xl border border-line-strong bg-overlay p-3.5 shadow-(--shadow-float)"
+            className="animate-pop pointer-events-auto flex items-center gap-3 rounded-xl border border-line-strong bg-overlay py-3 pr-3 pl-3.5 shadow-(--shadow-float)"
           >
             <Icon
-              size={17}
-              className={t.tone === 'error' ? 'shrink-0 text-live' : 'shrink-0 text-accent'}
+              size={16}
+              className={
+                t.tone === 'error'
+                  ? 'shrink-0 self-start text-live'
+                  : 'shrink-0 self-start text-accent'
+              }
             />
             <div className="min-w-0 flex-1">
-              <div className="text-[13px] font-semibold">{t.title}</div>
-              {t.body && <div className="mt-0.5 text-xs leading-relaxed text-ink-3">{t.body}</div>}
-              {t.action && (
-                <Button
-                  size="sm"
-                  className="mt-2"
-                  onClick={() => {
-                    t.action?.run();
-                    dismiss(t.id);
-                  }}
-                >
-                  {t.action.label}
-                </Button>
-              )}
+              <div className="text-[13px] leading-4 font-semibold">{t.title}</div>
+              {t.body && <div className="mt-1 text-xs leading-snug text-ink-2">{t.body}</div>}
             </div>
+            {t.action && (
+              <Button
+                size="sm"
+                className="shrink-0"
+                onClick={() => {
+                  t.action?.run();
+                  dismiss(t.id);
+                }}
+              >
+                {t.action.label}
+              </Button>
+            )}
             <button
               type="button"
               aria-label="Dismiss"
               onClick={() => dismiss(t.id)}
-              className="text-ink-3 hover:text-ink"
+              className="shrink-0 self-start text-ink-3 hover:text-ink"
             >
               <X size={14} />
             </button>

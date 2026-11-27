@@ -188,7 +188,7 @@ function SceneBackgroundPicker({ sceneId }: { sceneId: string }) {
       notify({
         tone: 'info',
         title: 'Background removed behind you',
-        body: 'So the scene shows around you. Blur or green screen work too.',
+        body: 'You’re now in front of the picture.',
         action: { label: 'Undo', run: () => setModes(before) },
       });
     }
