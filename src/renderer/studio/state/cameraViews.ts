@@ -34,7 +34,7 @@ export function setCameraView(deviceId: string, view: CameraView | null): void {
 
 export function setFollowStatus(deviceId: string, status: FollowStatus | null): void {
   useCameraViewsStore.setState((s) => {
-    if (status === null) return { status: without(s.status, deviceId) };
+    if (status === null) return deviceId in s.status ? { status: without(s.status, deviceId) } : s;
     return s.status[deviceId] === status ? s : { status: { ...s.status, [deviceId]: status } };
   });
 }

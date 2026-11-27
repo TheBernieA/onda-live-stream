@@ -33,6 +33,9 @@ export function useMediaItems(): MediaItem[] {
   return items;
 }
 
+/** Bumped by every change to the library, so a list read while one happened is read again. */
+let version = 0;
+
 export const useMediaStore = create<MediaState>()((set, get) => {
   const took = (added: MediaItem[] | null, offered: number): void => {
     if (added) set((s) => ({ items: merge(s.items, added) }));
@@ -50,17 +53,26 @@ export const useMediaStore = create<MediaState>()((set, get) => {
     loaded: false,
     load: async () => {
       if (get().loaded) return;
-      const items = await window.onda.media.list();
+      const at = version;
+      let items = await window.onda.media.list();
+      // Added to or removed from meanwhile: this list may be out of date.
+      if (at !== version) items = await window.onda.media.list();
       set({ items: items ?? [], loaded: true });
     },
     pick: async () => {
       const added = (await window.onda.media.pick()) ?? [];
+      version++;
       set((s) => ({ items: merge(s.items, added) }));
       return added;
     },
-    addFiles: async (files) => took(await window.onda.media.add(files), files.length),
+    addFiles: async (files) => {
+      const added = await window.onda.media.add(files);
+      version++;
+      took(added, files.length);
+    },
     remove: async (id) => {
       await window.onda.media.remove(id);
+      version++;
       set((s) => ({ items: s.items.filter((i) => i.id !== id) }));
       useStudioStore.getState().removeMedia(id);
       useCoverStore.getState().forgetMedia(id);

@@ -218,6 +218,10 @@ export class EffectRenderer {
   }
 
   dispose(): void {
+    // Losing the context on purpose isn't a failure: without this, its 'webglcontextlost' event
+    // reported one, and the camera's effect stayed off for the rest of the session.
+    this.onLost = null;
+    this.lost = true;
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }

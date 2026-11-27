@@ -18,10 +18,13 @@ export function startProgramFeed(send: (part: ProgramPart) => void): () => void 
     subscribe: (fn: () => void) => () => void;
   }[] = [
     {
-      // Live's content: its copy in studio mode, else the active scene as it is.
+      // Live's content: its copy in studio mode (Edit's changes don't touch it, so they send
+      // nothing), else the active scene as it is.
       read: () => {
         const s = useStudioStore.getState();
-        return [s.live, s.activeSceneId, s.items, s.backgrounds, s.logo, s.transition];
+        return s.live
+          ? [s.live, s.logo, s.transition]
+          : [null, s.activeSceneId, s.items, s.backgrounds, s.logo, s.transition];
       },
       make: () => {
         const s = useStudioStore.getState();
