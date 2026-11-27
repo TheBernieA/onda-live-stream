@@ -8,7 +8,7 @@ import { MEDIA_SCHEME } from './mediaTypes';
  * a real origin for 'self' in the CSP, and fetch() works (the segmentation model and its
  * WebAssembly are fetched; file:// pages can't fetch). Only files inside the bundle are served.
  */
-export const APP_SCHEME = 'onda';
+const APP_SCHEME = 'onda';
 export const APP_ORIGIN = `${APP_SCHEME}://app`;
 
 /** Both custom schemes, registered once, before `app.ready`. */

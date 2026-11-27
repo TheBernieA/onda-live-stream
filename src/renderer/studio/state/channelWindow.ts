@@ -11,7 +11,7 @@ import { useMixerStore } from './mixer';
  * its own. It floats over the studio (moved and resized freely) or docks as the Channel dock;
  * where it was, its size and the tab last used are saved on this computer.
  */
-export const CHANNEL_TABS = ['eq', 'dynamics', 'input', 'presets', 'desk'] as const;
+const CHANNEL_TABS = ['eq', 'dynamics', 'input', 'presets', 'desk'] as const;
 export type ChannelTab = (typeof CHANNEL_TABS)[number];
 
 export interface WindowRect {

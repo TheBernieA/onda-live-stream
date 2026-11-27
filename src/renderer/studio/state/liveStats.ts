@@ -97,7 +97,7 @@ if (import.meta.hot) import.meta.hot.accept(() => location.reload());
 const PRIVACY_WORD = { public: 'public', unlisted: 'unlisted', private: 'private' } as const;
 
 /** What to tell the creator about the YouTube event on going live (null: nothing to say). */
-export function youtubeEventNotice(
+function youtubeEventNotice(
   r: YouTubeEventResult,
 ): { tone: 'info' | 'error'; title: string; body: string } | null {
   switch (r.state) {

@@ -5,10 +5,10 @@ import { persisted } from '../lib/persisted';
 import { TEXT_MOTIONS } from '../text/motion';
 import { TEXT_LOOKS, TEXT_WEIGHTS } from '../text/templates';
 
-export const MAX_TEXT_STYLES = 40;
+const MAX_TEXT_STYLES = 40;
 
 /** A saved look for text: font, colours, weight, look and motion (not the words or the place). */
-export const TextStyleSchema = z.object({
+const TextStyleSchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().min(1).max(40),
   font: z.string().max(120),

@@ -98,7 +98,7 @@ function GateBar({ ch }: { ch: Channel }) {
 }
 
 /** Output for an input level (dB) through the compressor: a 6 dB soft knee. */
-export function compOut(x: number, threshold: number, ratio: number, knee = 6): number {
+function compOut(x: number, threshold: number, ratio: number, knee = 6): number {
   const over = x - threshold;
   if (2 * over < -knee) return x;
   if (2 * Math.abs(over) <= knee)
@@ -140,7 +140,7 @@ function TransferCurve({ ch }: { ch: Channel }) {
 }
 
 /** Gain reduction, growing down from the top (to −20 dB), with its reading. */
-export function GrMeter({ id, height = 150 }: { id: string; height?: number }) {
+function GrMeter({ id, height = 150 }: { id: string; height?: number }) {
   const bar = useRef<HTMLSpanElement>(null);
   const text = useRef<HTMLSpanElement>(null);
   useFrame(() => {

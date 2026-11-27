@@ -20,9 +20,9 @@ import { sameView } from './view';
  */
 
 /** Between looks at the picture (about 8 a second): enough for a person walking. */
-export const FOLLOW_EVERY_MS = 125;
+const FOLLOW_EVERY_MS = 125;
 /** While the computer is struggling with the stream: half as often. */
-export const EASED_EVERY_MS = 250;
+const EASED_EVERY_MS = 250;
 
 class Follower {
   private stopped = false;

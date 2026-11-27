@@ -16,7 +16,7 @@ export const MIN_POLL_MS = 5_000;
 /** Between looks for a live broadcast while nothing is live (cheap calls, but all day). */
 export const OFFLINE_CHECK_MS = 60_000;
 /** After the allowance runs out: it resets daily, so look again much later. */
-export const QUOTA_WAIT_MS = 30 * 60_000;
+const QUOTA_WAIT_MS = 30 * 60_000;
 
 const ItemSchema = z.object({
   id: z.string(),

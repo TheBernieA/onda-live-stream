@@ -183,7 +183,7 @@ function canvas(): Measure | null {
  * A line's width in ems, in its own font and weight: measured where a page can (capitals in a
  * wide face take far more room than an average), estimated elsewhere.
  */
-export function lineEm(line: string, font: string, weight: number): number {
+function lineEm(line: string, font: string, weight: number): number {
   const c = canvas();
   if (!c) return titleLength(line) * GLYPH_EM;
   const key = `${weight}|${font}|${line}`;

@@ -25,7 +25,7 @@ export const MOTION_HINT: Record<TextMotion, string> = {
 };
 
 /** How long coming on and going off take. */
-export const ENTER_MS = 560;
+const ENTER_MS = 560;
 export const EXIT_MS = 380;
 
 /** The CSS animation for entering or leaving (undefined: none). */

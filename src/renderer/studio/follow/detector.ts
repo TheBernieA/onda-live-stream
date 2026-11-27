@@ -62,7 +62,7 @@ export async function detectPeople(video: HTMLVideoElement): Promise<Person[]> {
 }
 
 /** The same person found twice (at low confidence it happens): keep the first. */
-export function distinct(people: readonly Person[]): Person[] {
+function distinct(people: readonly Person[]): Person[] {
   const kept: Person[] = [];
   for (const p of people)
     if (!kept.some((k) => Math.hypot(k.eye.x - p.eye.x, k.eye.y - p.eye.y) < 0.03)) kept.push(p);

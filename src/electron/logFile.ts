@@ -2,7 +2,7 @@ import { closeSync, mkdirSync, openSync, renameSync, statSync, writeSync } from 
 import { join } from 'node:path';
 
 /** A log file this big starts afresh (the previous one is kept as onda.1.log). */
-export const LOG_MAX_BYTES = 5 * 1024 * 1024;
+const LOG_MAX_BYTES = 5 * 1024 * 1024;
 /** Lines kept while the file isn't open yet (before the app is ready). */
 const EARLY_LINES = 500;
 

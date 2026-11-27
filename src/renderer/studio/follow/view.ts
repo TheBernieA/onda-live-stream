@@ -17,7 +17,7 @@ export function viewTransform(view: CameraView | undefined, mirror: boolean): st
 }
 
 /** The whole picture (or so close it shows no difference). */
-export const isWhole = (v: CameraView): boolean =>
+const isWhole = (v: CameraView): boolean =>
   v.zoom <= 1.001 && Math.abs(v.x - WHOLE.x) < 0.001 && Math.abs(v.y - WHOLE.y) < 0.001;
 
 /** Two views close enough that sending the second changes nothing anyone could see. */

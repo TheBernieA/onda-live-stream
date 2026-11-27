@@ -17,7 +17,7 @@ export const FILTER_KINDS = [
 ] as const;
 export type FilterKind = (typeof FILTER_KINDS)[number];
 
-export const FilterSchema = z.object({
+const FilterSchema = z.object({
   kind: z.enum(FILTER_KINDS),
   on: z.boolean().default(true),
   hz: z.number().min(10).max(24_000),
@@ -30,11 +30,11 @@ export const FilterSchema = z.object({
 });
 export type Filter = z.infer<typeof FilterSchema>;
 
-export const GateSettingsSchema = z.object({
+const GateSettingsSchema = z.object({
   on: z.boolean(),
   thresholdDb: z.number().min(-100).max(0),
 });
-export const CompSettingsSchema = z.object({
+const CompSettingsSchema = z.object({
   on: z.boolean(),
   thresholdDb: z.number().min(-80).max(20),
   ratio: z.number().min(1).max(100),

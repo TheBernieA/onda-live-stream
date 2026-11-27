@@ -8,7 +8,7 @@ import { BROADCAST_LATENCY, BROADCAST_PRIVACY } from './ipcContract';
  */
 
 /** Onda's channel kinds (the studio's PlatformId). */
-export const SessionDestinationSchema = z.object({
+const SessionDestinationSchema = z.object({
   id: z.string().min(1).max(64),
   platform: z.enum(['youtube', 'twitch', 'facebook', 'kick', 'custom', 'srt']),
   name: z.string().min(1).max(60),

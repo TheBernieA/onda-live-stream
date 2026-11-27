@@ -12,7 +12,7 @@ interface LiveInfoState {
 }
 
 /** The turned-on destinations set to take the stream info through a sign-in Onda has. */
-export function liveInfoDestinations(): string[] {
+function liveInfoDestinations(): string[] {
   return useStudioStore
     .getState()
     .destinations.filter(

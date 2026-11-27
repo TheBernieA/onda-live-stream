@@ -42,7 +42,7 @@ const BoundSchema = z.object({
 });
 
 /** The open broadcast this key (its stream id) feeds, or null. */
-export async function boundBroadcast(
+async function boundBroadcast(
   get: YouTubeGet,
   streamId: string,
 ): Promise<{ id: string; state: string } | null> {
@@ -90,7 +90,7 @@ const IdSchema = z.object({ id: z.string() });
  * Create a broadcast for now and bind the key's stream to it; its id. It starts by itself when
  * the video arrives (no monitor stream, so it can go straight to live) and Onda ends it.
  */
-export async function createBroadcast(
+async function createBroadcast(
   send: Send,
   streamId: string,
   info: BroadcastInfo,
@@ -121,7 +121,7 @@ export async function createBroadcast(
 }
 
 /** Move a broadcast on (to 'live', or 'complete' to end it). */
-export function transition(send: Send, id: string, to: 'live' | 'complete'): Promise<unknown> {
+function transition(send: Send, id: string, to: 'live' | 'complete'): Promise<unknown> {
   return send(
     `${YOUTUBE_API}/liveBroadcasts/transition?broadcastStatus=${to}&id=${encodeURIComponent(id)}&part=status`,
     'POST',
@@ -135,7 +135,7 @@ const StreamStatusSchema = z.object({
 });
 
 /** Why YouTube said no, in words for the creator. */
-export function eventFailure(err: unknown): string {
+function eventFailure(err: unknown): string {
   if (!(err instanceof YouTubeError)) return 'YouTube couldn’t be reached.';
   if (isQuota(err.reason)) return 'YouTube’s daily allowance for Onda is used up.';
   if (err.reason === 'liveStreamingNotEnabled' || err.reason === 'livePermissionBlocked')

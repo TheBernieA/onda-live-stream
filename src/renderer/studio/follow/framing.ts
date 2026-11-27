@@ -148,7 +148,7 @@ const contains = (r: FrameRect, p: FramePoint, pad = 0.02): boolean =>
   p.x >= r.x - pad && p.x <= r.x + r.w + pad && p.y >= r.y - pad && p.y <= r.y + r.h + pad;
 
 /** Gone this long: "lost them, looking". */
-export const LOST_MS = 500;
+const LOST_MS = 500;
 
 /**
  * Keeps to one person from frame to frame: whoever is nearest where they were (scaled by their

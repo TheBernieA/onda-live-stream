@@ -1,7 +1,7 @@
 /** The spectrum the EQ window draws: this many bands, evenly spaced in octaves over 20 Hz–20 kHz. */
 export const SPECTRUM_BINS = 96;
-export const SPECTRUM_LO_HZ = 20;
-export const SPECTRUM_HI_HZ = 20_000;
+const SPECTRUM_LO_HZ = 20;
+const SPECTRUM_HI_HZ = 20_000;
 /** Quieter than this is drawn as nothing. */
 export const SPECTRUM_FLOOR_DB = -110;
 

@@ -294,7 +294,7 @@ export function videoCodecArgs(
  * The queue blocks when full rather than dropping packets, so a lasting shortfall still shows
  * as delay (the upload guard's cue), and `rw_timeout` still fails a dead connection.
  */
-export const STREAM_QUEUE_PACKETS = 300;
+const STREAM_QUEUE_PACKETS = 300;
 const FIFO = `use_fifo=1:fifo_options=queue_size=${STREAM_QUEUE_PACKETS}`;
 const STREAM_OPTIONS = {
   flv: `f=flv:onfail=ignore:${FIFO}:flvflags=no_duration_filesize:flush_packets=1:tcp_nodelay=1`,
@@ -324,7 +324,7 @@ const teeOptionValue = (s: string): string => s.replace(/[\\:'=\]]/g, (c) => `\\
  * (its send buffer), so a dead connection fills it quickly. A second is plenty for any upload
  * that can carry the stream at all (round trips of up to a second).
  */
-export const STALLED_WRITE_US = 5_000_000;
+const STALLED_WRITE_US = 5_000_000;
 export const sendBufferBytes = (kbps: number): number =>
   Math.max(128 * 1024, Math.round((kbps * 1000) / 8));
 

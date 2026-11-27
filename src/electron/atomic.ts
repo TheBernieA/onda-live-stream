@@ -35,7 +35,7 @@ async function writeNow(file: string, data: string | Uint8Array): Promise<void> 
  * Atomic write (§6.2): write a temp file, fsync, rename over the original. A crash never leaves
  * half-written JSON, and writes to the same file happen one after another, last one wins.
  */
-export function writeFileAtomic(file: string, data: string | Uint8Array): Promise<void> {
+function writeFileAtomic(file: string, data: string | Uint8Array): Promise<void> {
   const next = (writing.get(file) ?? Promise.resolve())
     .catch(() => undefined)
     .then(() => writeNow(file, data));
@@ -78,7 +78,7 @@ export async function readJson<T>(
 }
 
 /** Entries of a folder, or an empty list if it doesn't exist (yet) or can't be read. */
-export async function listDir(dir: string): Promise<Dirent[]> {
+async function listDir(dir: string): Promise<Dirent[]> {
   try {
     return await readdir(dir, { withFileTypes: true });
   } catch {

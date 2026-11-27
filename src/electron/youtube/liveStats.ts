@@ -11,7 +11,7 @@ import {
 } from './broadcasts';
 
 /** Between readings while live (each is one or two cheap API calls). */
-export const STATS_POLL_MS = 30_000;
+const STATS_POLL_MS = 30_000;
 /** The first reading, a moment after going live (YouTube needs a few seconds to open it). */
 const FIRST_MS = 8_000;
 
