@@ -157,6 +157,26 @@ export async function channelStreams(get: YouTubeGet): Promise<ChannelStream[]> 
 export const isQuota = (reason: string): boolean =>
   reason === 'quotaExceeded' || reason === 'dailyLimitExceeded';
 
+/**
+ * Why a YouTube call failed, in words for the creator. `part`: what was being done, for the
+ * refusals that mean something specific there (a thumbnail before verification; an event on a
+ * channel without live streaming).
+ */
+export function youtubeFailure(err: unknown, part: 'details' | 'thumbnail' | 'event'): string {
+  if (!(err instanceof YouTubeError)) return 'YouTube couldn’t be reached. Try again.';
+  if (isQuota(err.reason)) return 'YouTube’s daily allowance for Onda is used up.';
+  if (part === 'thumbnail' && err.status === 403)
+    return 'YouTube takes custom thumbnails once the channel is verified (youtube.com/verify).';
+  if (
+    part === 'event' &&
+    (err.reason === 'liveStreamingNotEnabled' || err.reason === 'livePermissionBlocked')
+  )
+    return 'Live streaming isn’t enabled on this channel yet (YouTube Studio › Go live enables it; it can take a day).';
+  if (err.status === 401 || err.status === 403)
+    return 'YouTube refused. Disconnect and connect your account again.';
+  return `YouTube didn’t take it (${err.reason || err.status}).`;
+}
+
 /** A refused YouTube call: its HTTP status and Google's reason ("quotaExceeded", …). */
 export class YouTubeError extends Error {
   constructor(

@@ -2,8 +2,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Logger } from '../../engine/logger';
 import type { Fetch } from '../accounts/google';
 import type { KeyChannel, LiveInfo, LiveInfoResult } from '../ipcContract';
-import { isQuota } from '../youtube/broadcasts';
-import { findBroadcast, setThumbnail, updateVideo, YouTubeError } from './youtubeInfo';
+import { youtubeFailure } from '../youtube/broadcasts';
+import { findBroadcast, setThumbnail, updateVideo } from './youtubeInfo';
 
 /** Waits between looks for the broadcast YouTube opens once the stream arrives. */
 const BROADCAST_WAITS_MS = [5000, 10_000, 15_000, 30_000];
@@ -19,17 +19,6 @@ export interface LiveInfoDeps {
   ) => Promise<{ bytes: Buffer; mime: 'image/jpeg' | 'image/png' } | null>;
   log: Logger;
   wait?: (ms: number) => Promise<void>;
-}
-
-/** Why YouTube said no, in words. */
-function youTubeReason(err: unknown, part: 'details' | 'thumbnail'): string {
-  if (!(err instanceof YouTubeError)) return 'YouTube couldn’t be reached. Try again.';
-  if (isQuota(err.reason)) return 'YouTube’s daily allowance for Onda is used up.';
-  if (part === 'thumbnail' && err.status === 403)
-    return 'YouTube takes custom thumbnails once the channel is verified (youtube.com/verify).';
-  if (err.status === 401 || err.status === 403)
-    return 'YouTube refused. Disconnect and connect your account again.';
-  return `YouTube didn’t take it (${err.reason || err.status}).`;
 }
 
 /**
@@ -94,7 +83,7 @@ export class LiveInfoService {
         videoId = await findBroadcast(this.d.fetch, token);
       }
     } catch (err) {
-      return { platform, state: 'failed', applied: [], reason: youTubeReason(err, 'details') };
+      return { platform, state: 'failed', applied: [], reason: youtubeFailure(err, 'details') };
     }
     if (!videoId) {
       return {
@@ -113,7 +102,7 @@ export class LiveInfoService {
       if (info.title.trim()) applied.push('title');
       applied.push('description');
     } catch (err) {
-      problems.push(youTubeReason(err, 'details'));
+      problems.push(youtubeFailure(err, 'details'));
     }
     if (info.thumbnailId) {
       try {
@@ -124,7 +113,7 @@ export class LiveInfoService {
           applied.push('thumbnail');
         }
       } catch (err) {
-        problems.push(youTubeReason(err, 'thumbnail'));
+        problems.push(youtubeFailure(err, 'thumbnail'));
       }
     }
     if (problems.length) this.d.log.warn('stream info partly applied', { platform, problems });

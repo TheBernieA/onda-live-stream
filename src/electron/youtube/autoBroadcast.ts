@@ -11,7 +11,7 @@ import {
 } from '../ipcContract';
 import { forYouTube, YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TITLE_MAX } from '../liveInfo/youtubeInfo';
 import {
-  isQuota,
+  youtubeFailure,
   reasonOf,
   YOUTUBE_API,
   YouTubeError,
@@ -134,17 +134,6 @@ const StreamStatusSchema = z.object({
     .optional(),
 });
 
-/** Why YouTube said no, in words for the creator. */
-function eventFailure(err: unknown): string {
-  if (!(err instanceof YouTubeError)) return 'YouTube couldn’t be reached.';
-  if (isQuota(err.reason)) return 'YouTube’s daily allowance for Onda is used up.';
-  if (err.reason === 'liveStreamingNotEnabled' || err.reason === 'livePermissionBlocked')
-    return 'Live streaming isn’t enabled on this channel yet (YouTube Studio › Go live enables it; it can take a day).';
-  if (err.status === 401 || err.status === 403)
-    return 'YouTube refused. Disconnect and connect your account again.';
-  return `YouTube didn’t take it (${err.reason || err.status}).`;
-}
-
 /** Between looks at a new event, to start it if YouTube's auto-start doesn't. */
 const START_WAITS_MS = [8000, 10_000, 15_000];
 /** Mid-stream, an event that went away is made again at most this often per key. */
@@ -239,7 +228,7 @@ export class AutoBroadcast {
         await transition(youtubeSend(this.d.fetch, token), m.id, 'complete').then(
           () => this.d.log.info('youtube event ended', { videoId: m.id }),
           (err: unknown) =>
-            this.d.log.warn('youtube event not ended', { reason: eventFailure(err) }),
+            this.d.log.warn('youtube event not ended', { reason: youtubeFailure(err, 'event') }),
         );
       }
     });
@@ -278,7 +267,7 @@ export class AutoBroadcast {
       this.d.post({ state: 'created', channel: channelName, privacy: info.privacy, videoId: id });
       void this.startWhenFlowing(get, send, id, streamId);
     } catch (err) {
-      const reason = eventFailure(err);
+      const reason = youtubeFailure(err, 'event');
       this.d.log.warn('youtube event not created', { reason });
       this.d.post({ state: 'failed', channel: channelName, reason });
     }
@@ -311,7 +300,9 @@ export class AutoBroadcast {
           return;
         }
       } catch (err) {
-        this.d.log.warn('youtube event start check failed', { reason: eventFailure(err) });
+        this.d.log.warn('youtube event start check failed', {
+          reason: youtubeFailure(err, 'event'),
+        });
       }
     }
   }
