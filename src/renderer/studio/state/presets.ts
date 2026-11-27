@@ -1,3 +1,4 @@
+import type { PresetScope } from '../../../engine/audio/processingSchema';
 import { z } from 'zod';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -15,6 +16,9 @@ interface PresetsState {
   presets: ProcessingPreset[];
   setPresets: (presets: ProcessingPreset[]) => void;
 }
+
+/** What a preset holds, in words. */
+export const SCOPE_NAME: Record<PresetScope, string> = { all: 'Whole channel', eq: 'EQ only' };
 
 export const usePresetsStore = create<PresetsState>()(
   persist(

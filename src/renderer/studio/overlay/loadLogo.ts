@@ -1,3 +1,4 @@
+import { clampAspect } from '../scenes/sceneItems';
 import { LOGO_MAX_BYTES } from '../state/studio';
 
 const TYPES = ['image/png', 'image/svg+xml', 'image/webp', 'image/jpeg', 'image/gif'];
@@ -30,5 +31,5 @@ export async function loadLogo(file: File): Promise<LoadedLogo> {
     img.onerror = () => reject(new Error('That image couldn’t be opened.'));
     img.src = src;
   });
-  return { src, name: file.name, aspect: Math.min(Math.max(aspect, 0.05), 20) };
+  return { src, name: file.name, aspect: clampAspect(aspect) };
 }

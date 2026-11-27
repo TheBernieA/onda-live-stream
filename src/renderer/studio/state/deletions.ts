@@ -8,7 +8,7 @@ import { useMediaStore } from './media';
 import { useStreamKeysStore } from './streamKeys';
 import { useStudioStore } from './studio';
 import { useUiStore } from './ui';
-import { useDeskStore } from './desk';
+import { DEFAULT_DESK_PROFILE, useDeskStore } from './desk';
 import { usePresetsStore } from './presets';
 import { useTextStylesStore } from './textStyles';
 import { useMixerStore } from './mixer';
@@ -181,7 +181,7 @@ export function removeDeskProfile(id: string): Promise<void> {
       const now = useDeskStore.getState();
       now.set({
         custom: now.custom.filter((p) => p.id !== id),
-        ...(now.profile === id ? { profile: 'behringer-xair' } : {}),
+        ...(now.profile === id ? { profile: DEFAULT_DESK_PROFILE } : {}),
       });
     },
   );

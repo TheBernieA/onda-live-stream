@@ -45,7 +45,7 @@ import {
 } from '../engine/pipeline';
 import { Recovery, RESTORE_SAMPLES } from '../engine/recovery';
 import { anyReachable, endpointOf, type Endpoint } from '../engine/reachability';
-import { floorFor, UploadGuard } from '../engine/uploadGuard';
+import { floorFor, UploadGuard, BEHIND_MS } from '../engine/uploadGuard';
 import type { Logger } from '../engine/logger';
 import {
   lighterProfile,
@@ -1233,7 +1233,8 @@ export class Session {
       if (this.samples.length > RESTORE_SAMPLES) this.samples.shift();
       sent = pump.sent;
       dropped = pump.dropped;
-      const uploadBound = this.status.adaptedKbps !== null || (this.status.delayMs ?? 0) > 1500;
+      const uploadBound =
+        this.status.adaptedKbps !== null || (this.status.delayMs ?? 0) > BEHIND_MS;
       const action = this.recovery.next(this.samples, {
         now: Date.now(),
         uploadBound,

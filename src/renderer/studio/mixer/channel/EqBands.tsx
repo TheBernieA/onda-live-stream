@@ -1,3 +1,4 @@
+import { clamp } from '../../lib/math';
 import {
   CUT_SLOPES,
   EQ_BAND_TYPES,
@@ -10,7 +11,6 @@ import { Switch } from '../../components/Switch';
 import { cn } from '../../lib/cn';
 import {
   BAND_RANGE,
-  clamp,
   formatGain,
   formatHz,
   GRAPH_DB,

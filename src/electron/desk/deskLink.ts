@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { createSocket, type Socket } from 'node:dgram';
 import {
   deskAddress,
@@ -27,8 +28,6 @@ const ANSWER_MS = 1500;
 /** Writes go in small bursts with a pause between, so a desk's input buffer never overflows. */
 const BURST = 16;
 const BURST_GAP_MS = 6;
-
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /**
  * The link to a sound desk over its network control protocol (OSC over UDP), driven entirely by

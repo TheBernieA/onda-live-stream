@@ -7,12 +7,15 @@ export function Swatches({
   options,
   fallback,
   emptyLabel,
+  emptyFill = 'white',
   onChange,
 }: {
   value: string;
   options: string[];
   fallback: string;
   emptyLabel: string;
+  /** What the empty choice ('') looks like: the studio's accent, or white. */
+  emptyFill?: 'accent' | 'white';
   onChange: (c: string) => void;
 }) {
   const custom = value !== '' && !options.includes(value);
@@ -29,8 +32,7 @@ export function Swatches({
           className={cn(
             'size-6 rounded-full ring-offset-2 ring-offset-panel transition',
             value === c ? 'ring-2 ring-ink' : 'ring-1 ring-white/15 hover:ring-white/40',
-            !c && emptyLabel === 'Studio accent' && 'bg-accent',
-            !c && emptyLabel === 'White' && 'bg-white',
+            !c && (emptyFill === 'accent' ? 'bg-accent' : 'bg-white'),
           )}
           style={c ? { background: c } : undefined}
         />

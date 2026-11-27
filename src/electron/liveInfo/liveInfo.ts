@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { Logger } from '../../engine/logger';
 import type { Fetch } from '../accounts/google';
 import type { KeyChannel, LiveInfo, LiveInfoResult } from '../ipcContract';
@@ -135,5 +136,3 @@ export class LiveInfoService {
     };
   }
 }
-
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));

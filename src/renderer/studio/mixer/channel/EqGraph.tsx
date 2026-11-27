@@ -1,3 +1,4 @@
+import { clamp } from '../../lib/math';
 import {
   useEffect,
   useLayoutEffect,
@@ -14,7 +15,6 @@ import { SPECTRUM_BINS, SPECTRUM_FLOOR_DB, spectrumHz } from '../../audio/spectr
 import { studioStrip } from '../../lib/studioMix';
 import {
   BAND_RANGE,
-  clamp,
   curve,
   dbToY,
   formatGain,

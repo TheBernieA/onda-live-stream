@@ -1,3 +1,4 @@
+import { SCOPE_NAME } from '../../state/presets';
 import { useState } from 'react';
 import { Download, Pencil, Plus, Send, Trash2, Upload } from 'lucide-react';
 import type { FitNote } from '../../../../engine/audio/processing';
@@ -24,7 +25,6 @@ import { useDeskStore } from '../../state/desk';
 import { usePresetsStore } from '../../state/presets';
 import { ProcessingCurve } from './ProcessingCurve';
 
-export const SCOPE_NAME: Record<PresetScope, string> = { all: 'Whole channel', eq: 'EQ only' };
 const SCOPE_HELP: Record<PresetScope, string> = {
   all: 'EQ, low and high cut, gate and compressor.',
   eq: 'The EQ with the low and high cut; the gate and compressor stay as they are wherever it’s applied.',

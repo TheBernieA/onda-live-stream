@@ -23,7 +23,7 @@ import { removeSceneItem } from '../state/deletions';
 import { useMixerStore } from '../state/mixer';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
-import { VisualizerView, type VisualizerLook } from '../visualizer/VisualizerView';
+import { VisualizerView } from '../visualizer/VisualizerView';
 import {
   MASTER,
   VIS_ASPECT,
@@ -31,6 +31,7 @@ import {
   VIS_LABEL,
   VIS_STYLES,
   type VisStyle,
+  type VisualizerLook,
 } from '../visualizer/visualizer';
 import { DrawerFrame } from './Drawer';
 

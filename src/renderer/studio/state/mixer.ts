@@ -9,7 +9,7 @@ import {
   type Channel,
   type Master,
 } from '../audio/mixerModel';
-import type { DesktopAudioProblem } from '../audio/useChannelStrip';
+import type { DesktopAudioProblem } from '../audio/mixerModel';
 import { persisted } from '../lib/persisted';
 
 export const MixerSchema = z.object({

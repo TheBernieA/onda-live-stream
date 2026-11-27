@@ -105,5 +105,3 @@ export const HPF_RANGE = [20, 400] as const;
 export const LPF_RANGE = [1000, 20_000] as const;
 export const BAND_RANGE = [LO_HZ, HI_HZ] as const;
 export const Q_RANGE = [0.1, 18] as const;
-
-export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));

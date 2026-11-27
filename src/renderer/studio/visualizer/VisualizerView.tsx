@@ -1,14 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { inStreamWindow, streamMix } from '../lib/streamMix';
 import { studioMix } from '../lib/studioMix';
-import type { VisualizerSceneItem } from '../scenes/sceneItems';
-import { bandLevels, smoothLevels, wavePoints, type VisStyle } from './visualizer';
-
-/** The visualizer's look (what VisualizerView draws). */
-export type VisualizerLook = Pick<
-  VisualizerSceneItem,
-  'source' | 'style' | 'color' | 'bars' | 'sensitivity'
->;
+import {
+  bandLevels,
+  smoothLevels,
+  wavePoints,
+  type VisStyle,
+  type VisualizerLook,
+} from './visualizer';
 
 /**
  * What a visualizer reads: the stream window's own mix there (what viewers hear), the studio's

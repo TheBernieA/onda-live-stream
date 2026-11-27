@@ -455,6 +455,7 @@ function Editor({
               options={SWATCHES}
               fallback="#7c6cff"
               emptyLabel="Studio accent"
+              emptyFill="accent"
               onChange={(accent) => set({ accent })}
             />
           </Labelled>

@@ -6,6 +6,9 @@ import { DeskProfileSchema, type DeskProfile } from '../../../engine/audio/deskS
 import type { DeskTargetArg } from '../contract';
 import { persisted } from '../lib/persisted';
 
+/** The desk profile a new studio (and a forgotten profile) starts with. */
+export const DEFAULT_DESK_PROFILE = 'behringer-xair';
+
 const DeskSchema = z.object({
   enabled: z.boolean(),
   profile: z.string().max(60),
@@ -27,7 +30,7 @@ export const useDeskStore = create<DeskState>()(
   persist(
     (set) => ({
       enabled: false,
-      profile: 'behringer-xair',
+      profile: DEFAULT_DESK_PROFILE,
       host: '',
       port: 0,
       custom: [],

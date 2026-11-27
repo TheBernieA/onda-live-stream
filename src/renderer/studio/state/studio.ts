@@ -1,3 +1,4 @@
+import type { Scene } from '../scenes/sceneModel';
 import { z } from 'zod';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -28,8 +29,12 @@ const DestinationSchema = z.object({
 });
 export type Destination = z.infer<typeof DestinationSchema>;
 
-const SceneSchema = z.object({ id: z.string().min(1).max(64), name: z.string().min(1).max(40) });
-export type Scene = z.infer<typeof SceneSchema>;
+const SceneSchema: z.ZodType<Scene> = z.object({
+  id: z.string().min(1).max(64),
+  name: z.string().min(1).max(40),
+});
+// One Scene type (scenes/sceneModel.ts); the schema checks a saved one has that shape.
+export type { Scene };
 
 /** Logo files are kept small: they're saved with the studio and drawn on every frame. */
 export const LOGO_MAX_BYTES = 1_500_000;
@@ -55,7 +60,7 @@ const StudioSchema = z.object({
   /** The stream's description and thumbnail (a library picture), set once for every channel. */
   description: z.string().max(5000).prefault(''),
   thumbnailId: z.string().max(64).nullable().prefault(null),
-  /** Who can watch the YouTube event Onda makes when a key has none. */
+  /** Where the stream goes (each with its own privacy and delay on YouTube). */
   destinations: z.array(DestinationSchema).max(8),
   scenes: z.array(SceneSchema).min(1).max(scenes.MAX_SCENES),
   activeSceneId: z.string(),

@@ -4,7 +4,7 @@ import type { Channel } from '../../audio/mixerModel';
 import { Switch } from '../../components/Switch';
 import { cn } from '../../lib/cn';
 import { studioMeter, studioStrip } from '../../lib/studioMix';
-import { clamp } from './eqGeometry';
+import { clamp } from '../../lib/math';
 import { setChannel } from './eqEdit';
 import { Knob } from './Knob';
 

@@ -4,6 +4,14 @@
  * (quick up, slow down) rather than flicker.
  */
 
+import type { VisualizerSceneItem } from '../scenes/sceneItems';
+
+/** The visualizer's look (what VisualizerView draws). */
+export type VisualizerLook = Pick<
+  VisualizerSceneItem,
+  'source' | 'style' | 'color' | 'bars' | 'sensitivity'
+>;
+
 export const VIS_STYLES = ['bars', 'mirror', 'wave', 'circle'] as const;
 export type VisStyle = (typeof VIS_STYLES)[number];
 

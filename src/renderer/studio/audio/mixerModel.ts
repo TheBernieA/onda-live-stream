@@ -103,6 +103,9 @@ function fromThreeBand(v: unknown): unknown {
 }
 const EqSchema = z.preprocess(fromThreeBand, EqObject);
 
+/** Why desktop audio is silent: no permission (macOS: System Audio Recording), or no support. */
+export type DesktopAudioProblem = 'permission' | 'unsupported';
+
 export const ChannelSchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().min(1).max(40),

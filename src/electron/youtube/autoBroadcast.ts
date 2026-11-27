@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import type { Logger } from '../../engine/logger';
 import type { Fetch } from '../accounts/google';
@@ -315,5 +316,3 @@ export class AutoBroadcast {
     }
   }
 }
-
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
