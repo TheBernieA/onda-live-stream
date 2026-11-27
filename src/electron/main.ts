@@ -1,3 +1,4 @@
+import { showSplash } from './splash';
 import { cleanupTempFiles } from './atomic';
 import { DeskLink } from './desk/deskLink';
 import { app, BrowserWindow, powerSaveBlocker, shell } from 'electron';
@@ -98,6 +99,8 @@ registerSchemes();
 // on Windows, lower its process priority (backgroundThrottling covers its timers, not that).
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 void app.whenReady().then(() => {
+  // First thing on screen: the splash, until the studio shows.
+  const splash = showSplash();
   // Half-written settings files from a crash mid-write.
   void cleanupTempFiles(app.getPath('userData'));
   log.info('Onda started', {
@@ -273,6 +276,7 @@ void app.whenReady().then(() => {
     });
   };
   openStudio();
+  if (studioWin) splash.closeWhenShown(studioWin);
   app.on('activate', () => {
     if (!studioWin) openStudio();
   });
