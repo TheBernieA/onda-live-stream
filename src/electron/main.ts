@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { showSplash } from './splash';
 import { cleanupTempFiles } from './atomic';
 import { DeskLink } from './desk/deskLink';
@@ -99,6 +100,11 @@ registerSchemes();
 // on Windows, lower its process priority (backgroundThrottling covers its timers, not that).
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 void app.whenReady().then(() => {
+  // Running from the source (pnpm dev): the Dock would show Electron's icon, since ours is only
+  // built into the installed app. Show Onda's.
+  const devIcon = join(app.getAppPath(), 'build', 'icon.png');
+  if (!app.isPackaged && process.platform === 'darwin' && existsSync(devIcon))
+    app.dock?.setIcon(devIcon);
   // First thing on screen: the splash, until the studio shows.
   const splash = showSplash();
   // Half-written settings files from a crash mid-write.
