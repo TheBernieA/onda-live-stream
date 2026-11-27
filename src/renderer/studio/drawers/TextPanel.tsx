@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button, IconButton } from '../components/Button';
-import { TextInput } from '../components/Field';
+import { StackedField, TextArea, TextInput } from '../components/Field';
 import { Popover } from '../components/Popover';
 import { SectionLabel } from '../components/SectionLabel';
 import { Segmented } from '../components/Segmented';
@@ -362,37 +362,36 @@ function Editor({
 
       <Group title="Words">
         {custom ? (
-          <Labelled label="Text" hint={`Up to ${MAX_LINES} lines`}>
-            <textarea
+          <StackedField label="Text" aside={`Up to ${MAX_LINES} lines`}>
+            <TextArea
               value={fields.title}
               maxLength={300}
               rows={Math.min(MAX_LINES, Math.max(2, fields.title.split('\n').length))}
               onChange={(e) =>
                 set({ title: e.target.value.split('\n').slice(0, MAX_LINES).join('\n') })
               }
-              className="no-drag w-full resize-none rounded-[10px] border border-line bg-bg/70 px-3 py-2 text-[13px] leading-snug text-ink transition outline-none placeholder:text-ink-3 hover:border-line-strong focus:border-accent/60 focus:ring-3 focus:ring-accent/15"
               placeholder="Type your text"
             />
-          </Labelled>
+          </StackedField>
         ) : (
-          <Labelled label={t.marquee ? 'Scrolling text' : 'Title'}>
+          <StackedField label={t.marquee ? 'Scrolling text' : 'Title'}>
             <TextInput
               value={fields.title}
               maxLength={300}
               onChange={(e) => set({ title: e.target.value })}
               className="w-full"
             />
-          </Labelled>
+          </StackedField>
         )}
         {t.subtitle && (
-          <Labelled label={fields.template === 'ticker' ? 'Label' : 'Second line'}>
+          <StackedField label={fields.template === 'ticker' ? 'Label' : 'Second line'}>
             <TextInput
               value={fields.subtitle}
               maxLength={120}
               onChange={(e) => set({ subtitle: e.target.value })}
               className="w-full"
             />
-          </Labelled>
+          </StackedField>
         )}
         {t.marquee && (
           <Slider
@@ -408,12 +407,12 @@ function Editor({
       </Group>
 
       <Group title="Style">
-        <Labelled label="Font">
+        <StackedField label="Font">
           <FontPicker value={fields.font} onChange={(font) => set({ font })} />
-        </Labelled>
+        </StackedField>
         {custom && (
           <>
-            <Labelled label="Look">
+            <StackedField label="Look">
               <Segmented
                 label="Look"
                 size="sm"
@@ -421,7 +420,7 @@ function Editor({
                 onChange={(look) => set({ look })}
                 options={TEXT_LOOKS.map((l) => ({ value: l, label: LOOK_LABEL[l] }))}
               />
-            </Labelled>
+            </StackedField>
             <div className="flex items-center gap-2">
               <Segmented<TextWeight>
                 label="Weight"
@@ -437,7 +436,7 @@ function Editor({
               <span className="flex-1" />
               <AlignPicker value={fields.align} onChange={(align) => set({ align })} />
             </div>
-            <Labelled label="Text colour">
+            <StackedField label="Text colour">
               <Swatches
                 value={fields.color}
                 options={INK_SWATCHES}
@@ -445,11 +444,11 @@ function Editor({
                 emptyLabel="White"
                 onChange={(color) => set({ color })}
               />
-            </Labelled>
+            </StackedField>
           </>
         )}
         {(!custom || boxed) && (
-          <Labelled label={custom ? 'Box colour' : 'Colour'}>
+          <StackedField label={custom ? 'Box colour' : 'Colour'}>
             <Swatches
               value={fields.accent}
               options={SWATCHES}
@@ -458,7 +457,7 @@ function Editor({
               emptyFill="accent"
               onChange={(accent) => set({ accent })}
             />
-          </Labelled>
+          </StackedField>
         )}
       </Group>
 
@@ -505,26 +504,6 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       </div>
       {children}
     </section>
-  );
-}
-
-function Labelled({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between">
-        <span className="text-xs font-medium text-ink-2">{label}</span>
-        {hint && <span className="text-[10.5px] text-ink-3">{hint}</span>}
-      </div>
-      {children}
-    </div>
   );
 }
 

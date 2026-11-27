@@ -1,4 +1,10 @@
-import { forwardRef, type InputHTMLAttributes, type ReactNode } from 'react';
+import {
+  forwardRef,
+  useId,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+} from 'react';
 import { cn } from '../lib/cn';
 import { Switch } from './Switch';
 
@@ -66,3 +72,71 @@ export const TextInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLIn
     return <input ref={ref} className={cn(control, className)} {...rest} />;
   },
 );
+
+export const TextArea = forwardRef<
+  HTMLTextAreaElement,
+  TextareaHTMLAttributes<HTMLTextAreaElement>
+>(function TextArea({ className, ...rest }, ref) {
+  return (
+    <textarea
+      ref={ref}
+      className={cn(control, 'h-auto w-full resize-none py-2 leading-snug', className)}
+      {...rest}
+    />
+  );
+});
+
+/**
+ * A field in a dialog or panel: its label above the control, an optional note at the label's
+ * right (a character count, a short hint; `asideWarn` colours it), and a hint or an error under
+ * it. `children` may take the id to give the control, so the label points at it.
+ */
+export function StackedField({
+  label,
+  aside,
+  asideWarn = false,
+  hint,
+  error,
+  children,
+}: {
+  label: string;
+  aside?: string | undefined;
+  asideWarn?: boolean;
+  hint?: ReactNode;
+  error?: string | undefined;
+  children: ReactNode | ((id: string) => ReactNode);
+}) {
+  const id = useId();
+  const pointed = typeof children === 'function';
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-2">
+        {pointed ? (
+          <label htmlFor={id} className="text-xs font-medium text-ink-2">
+            {label}
+          </label>
+        ) : (
+          <span className="text-xs font-medium text-ink-2">{label}</span>
+        )}
+        {aside && (
+          <span
+            className={cn(
+              'font-mono text-[10.5px] tabular-nums',
+              asideWarn ? 'text-warn' : 'text-ink-3',
+            )}
+          >
+            {aside}
+          </span>
+        )}
+      </div>
+      <div className={cn(error && '[&_input]:border-live/70')}>
+        {pointed ? children(id) : children}
+      </div>
+      {error ? (
+        <div className="text-xs text-live">{error}</div>
+      ) : (
+        hint && <div className="text-xs text-ink-3">{hint}</div>
+      )}
+    </div>
+  );
+}

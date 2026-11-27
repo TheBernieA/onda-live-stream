@@ -1,11 +1,10 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Eye, EyeOff, KeyRound, Lock } from 'lucide-react';
 import { Button } from '../components/Button';
-import { SwitchRow, TextInput } from '../components/Field';
+import { StackedField, SwitchRow, TextInput } from '../components/Field';
 import { Segmented } from '../components/Segmented';
 import { Modal } from '../components/Modal';
 import { PlatformMark } from '../components/PlatformMark';
-import { cn } from '../lib/cn';
 import { forgetStreamKey } from '../state/deletions';
 import { useStreamKeysStore } from '../state/streamKeys';
 import { useStudioStore, type Destination } from '../state/studio';
@@ -219,7 +218,7 @@ function DestinationFormView({
       >
         {isAccountPlatform(platform) && <AccountConnect platform={platform} />}
 
-        <Field label="Name" error={problems.name}>
+        <StackedField label="Name" error={problems.name}>
           {(id) => (
             <TextInput
               id={id}
@@ -229,7 +228,7 @@ function DestinationFormView({
               className="w-full"
             />
           )}
-        </Field>
+        </StackedField>
 
         {info.server === 'fixed' ? (
           <div className="flex items-center gap-2.5 rounded-xl border border-line bg-bg/50 px-3 py-2.5 text-xs text-ink-3">
@@ -237,7 +236,7 @@ function DestinationFormView({
             Onda connects to {info.name}’s secure server (RTMPS) for you.
           </div>
         ) : (
-          <Field
+          <StackedField
             label={info.server === 'address' ? 'Receiver address' : 'Server'}
             hint={
               info.server === 'address'
@@ -258,7 +257,7 @@ function DestinationFormView({
                 className="w-full font-mono text-[12px]"
               />
             )}
-          </Field>
+          </StackedField>
         )}
 
         {usesKey && channels.length > 0 && (
@@ -279,7 +278,7 @@ function DestinationFormView({
         )}
 
         {usesKey && (
-          <Field
+          <StackedField
             label={channels.length > 0 ? 'Or paste a stream key' : 'Stream key'}
             hint={
               picked
@@ -315,7 +314,7 @@ function DestinationFormView({
                 </button>
               </div>
             )}
-          </Field>
+          </StackedField>
         )}
 
         {usesKey && editing && hasKey && !picked && !key && isAccountPlatform(platform) && (
@@ -427,30 +426,3 @@ const LATENCY_HINT: Record<BroadcastLatency, string> = {
 
 const isAccountPlatform = (p: PlatformId): p is AccountPlatform & PlatformId =>
   (ACCOUNT_PLATFORMS as readonly string[]).includes(p);
-
-function Field({
-  label,
-  hint,
-  error,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  error?: string | undefined;
-  children: (id: string) => ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-xs font-medium text-ink-2">
-        {label}
-      </label>
-      <div className={cn(error && '[&_input]:border-live/70')}>{children(id)}</div>
-      {error ? (
-        <div className="text-xs text-live">{error}</div>
-      ) : (
-        hint && <div className="text-xs text-ink-3">{hint}</div>
-      )}
-    </div>
-  );
-}
