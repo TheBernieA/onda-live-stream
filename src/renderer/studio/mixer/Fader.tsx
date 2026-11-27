@@ -88,7 +88,7 @@ export function Fader({ label, db, onChange, meter, disabled = false }: FaderPro
       <span
         data-cap="true"
         className={cn(
-          'absolute top-1/2 h-5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[4px] border border-white/30 bg-linear-to-b from-[#f1f1f5] to-[#b9b9c4] shadow-[0_2px_6px_rgb(0_0_0_/_0.6)]',
+          'absolute top-1/2 h-5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[4px] border border-white/30 bg-ink shadow-[0_1px_3px_rgb(0_0_0_/_0.6)]',
           disabled && 'opacity-40',
         )}
         style={{ left: `${pos * 100}%` }}

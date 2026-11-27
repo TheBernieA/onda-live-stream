@@ -9,7 +9,7 @@ import {
   type Channel,
   type Master,
 } from '../audio/mixerModel';
-import type { DesktopAudioProblem } from '../audio/useChannelStrip';
+import type { DesktopAudioProblem } from '../audio/mixerModel';
 import { persisted } from '../lib/persisted';
 
 export const MixerSchema = z.object({
@@ -73,3 +73,8 @@ export const useMixerStore = create<MixerState>()(
     })),
   ),
 );
+
+// Development: a hot update would leave a second copy of this store that only part of the page
+// uses (the rest, the stream feed and the session status among them, keeps the old one), so
+// reload the page instead. The session and the stream window carry on.
+if (import.meta.hot) import.meta.hot.accept(() => location.reload());

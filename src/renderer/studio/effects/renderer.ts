@@ -30,6 +30,35 @@ uniform vec2 texel;        // 1 / frame size
 uniform vec2 keyCbCr;
 uniform vec2 keyRange;
 uniform float spill;
+uniform vec2 maskTexel;    // 1 / mask size
+
+// How different a colour may be and still count as the same side of the edge (RGB distance).
+const float SIGMA_C = 0.12;
+
+/*
+ * The person's mask at this pixel, its edge snapped to the picture's own edges. The model's mask
+ * is small (256 × 144), so stretched to the camera's size its edge is soft and blocky. Near the
+ * edge, the mask is averaged over its neighbours, each weighted by how alike its colour in the
+ * picture is to this pixel's (a joint bilateral upsample): a shoulder against a wall gets a clean
+ * line where the colours change. Clearly person or clearly background (most of the picture) is
+ * left as it is, so the cost is only along the edge.
+ */
+float personMask(vec2 at, vec3 c) {
+  float coarse = textureLod(mask, at, 0.0).r;
+  if (coarse < 0.03 || coarse > 0.97) return coarse;
+  float sum = 0.0;
+  float wsum = 0.0;
+  for (int x = -2; x <= 2; x++)
+    for (int y = -2; y <= 2; y++) {
+      vec2 o = vec2(float(x), float(y));
+      vec2 p = at + o * maskTexel;
+      vec3 d = textureLod(frame, p, 0.0).rgb - c;
+      float w = exp(-dot(d, d) / (2.0 * SIGMA_C * SIGMA_C) - dot(o, o) / 4.5);
+      sum += textureLod(mask, p, 0.0).r * w;
+      wsum += w;
+    }
+  return sum / max(wsum, 1e-5);
+}
 
 vec2 toCbCr(vec3 c) {
   return vec2(-0.168736 * c.r - 0.331264 * c.g + 0.5 * c.b,
@@ -59,7 +88,7 @@ void main() {
     return;
   }
   if (mode == 0) { color = vec4(c.rgb, 1.0); return; }
-  float m = smoothstep(edge.x, edge.y, texture(mask, uv).r);
+  float m = smoothstep(edge.x, edge.y, personMask(uv, c.rgb));
   if (mode == 2) { color = vec4(c.rgb * m, m); return; }
   color = vec4(mix(blurred(uv), c.rgb, m), 1.0);
 }`;
@@ -110,9 +139,18 @@ export class EffectRenderer {
     gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
 
     this.u = Object.fromEntries(
-      ['frame', 'mask', 'mode', 'edge', 'blurLod', 'texel', 'keyCbCr', 'keyRange', 'spill'].map(
-        (n) => [n, gl.getUniformLocation(program, n)],
-      ),
+      [
+        'frame',
+        'mask',
+        'mode',
+        'edge',
+        'blurLod',
+        'texel',
+        'keyCbCr',
+        'keyRange',
+        'spill',
+        'maskTexel',
+      ].map((n) => [n, gl.getUniformLocation(program, n)]),
     );
     this.frameTex = texture(gl, gl.LINEAR_MIPMAP_LINEAR);
     this.maskTex = texture(gl, gl.LINEAR);
@@ -160,6 +198,7 @@ export class EffectRenderer {
         gl.UNSIGNED_BYTE,
         mask.data,
       );
+      gl.uniform2f(u.maskTexel ?? null, 1 / mask.width, 1 / mask.height);
     }
 
     const softness = 0.05 + effect.edge * 0.4;
@@ -179,6 +218,10 @@ export class EffectRenderer {
   }
 
   dispose(): void {
+    // Losing the context on purpose isn't a failure: without this, its 'webglcontextlost' event
+    // reported one, and the camera's effect stayed off for the rest of the session.
+    this.onLost = null;
+    this.lost = true;
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }

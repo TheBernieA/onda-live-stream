@@ -6,11 +6,13 @@ import { CameraPanel } from './CameraPanel';
 import type { Drawer as DrawerId } from './drawers';
 import { MediaPanel } from './MediaPanel';
 import { TextPanel } from './TextPanel';
+import { VisualizerPanel } from './VisualizerPanel';
 
 const PANELS: Record<DrawerId, ComponentType> = {
   cameras: CameraPanel,
   media: MediaPanel,
   text: TextPanel,
+  visualizer: VisualizerPanel,
 };
 
 /** The panel that opens beside the rail (Cameras, Media, Text), pushing the studio over. */

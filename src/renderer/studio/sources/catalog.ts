@@ -279,8 +279,12 @@ export const SOURCE_GROUPS: readonly SourceGroup[] = [
         name: 'Audio visualizer',
         icon: AudioWaveform,
         summary: 'Bars or waves that move with your sound.',
-        details: ['Follows any mixer input or the master'],
+        details: [
+          'Follows the master or any mixer input',
+          'Bars, mirrored bars, a wave or a ring, in any colour',
+        ],
         systems: 'both',
+        opens: 'visualizer',
       },
       {
         id: 'background-template',

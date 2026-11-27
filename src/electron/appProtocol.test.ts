@@ -11,6 +11,7 @@ describe('appFileFor', () => {
       type: 'text/html; charset=utf-8',
     });
     expect(appFileFor(root, 'onda://app/assets/vision.wasm')?.type).toBe('application/wasm');
+    expect(appFileFor(root, 'onda://app/assets/pose.task')?.type).toBe('application/octet-stream');
   });
 
   it('never resolves outside the bundle', () => {

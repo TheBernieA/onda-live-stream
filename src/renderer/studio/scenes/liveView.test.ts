@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { TextSceneItem } from './sceneItems';
+import { TEXT_STYLE_DEFAULTS, type TextSceneItem } from './sceneItems';
 import {
   addToLive,
+  putOnLive,
+  isOnAir,
+  livePut,
   captureLive,
   followFact,
   hasUnsentChanges,
@@ -17,6 +20,7 @@ const text = (id: string, title = 'Hi'): TextSceneItem => ({
   subtitle: '',
   accent: '',
   speed: 1,
+  ...TEXT_STYLE_DEFAULTS,
   visible: true,
   placement: { anchor: 'center', x: 0, y: 0, size: 0.5, margin: 0 },
 });
@@ -72,5 +76,40 @@ describe('live view', () => {
     const next = liveWithoutMedia(live, 'm');
     expect(next?.items.map((i) => i.id)).toEqual(['2']);
     expect(next?.background).toBeNull();
+  });
+});
+
+describe('one item to Live', () => {
+  it('replaces it where it is, or adds it in front; lock and names follow at once', () => {
+    const live = captureLive('a', { a: [text('1'), text('2')] }, {}, 1);
+    const changed = { ...text('1'), title: 'new' };
+    expect(putOnLive(live, 'a', changed)?.items.map((i) => (i as TextSceneItem).title)).toEqual([
+      'new',
+      text('2').title,
+    ]);
+    expect(putOnLive(live, 'a', text('3'))?.items.map((i) => i.id)).toEqual(['1', '2', '3']);
+    expect(putOnLive(live, 'b', text('3'))).toBe(live);
+    expect(followFact(live, 'a', '1', { locked: true })?.items[0]?.locked).toBe(true);
+    expect(followFact(live, 'a', '1', { label: 'Intro', title: 'x' })).toBe(live);
+  });
+});
+
+describe('an item on Live', () => {
+  it('tallies what viewers see and says what putting it on Live would do', () => {
+    const items = { a: [text('1'), { ...text('2'), visible: false }, text('3')] };
+    const live = captureLive('a', { a: [text('1'), { ...text('2'), visible: false }] }, {}, 1);
+    const s = { studioMode: true, activeSceneId: 'a', live, items };
+    expect(isOnAir(s, 'a', '1')).toBe(true);
+    expect(isOnAir(s, 'a', '2')).toBe(false);
+    expect(isOnAir(s, 'a', '3')).toBe(false);
+    expect(livePut(s, 'a', '1')).toBeNull();
+    expect(livePut(s, 'a', '3')).toBe('add');
+    const edited = { ...s, items: { a: [{ ...text('1'), title: 'x' }] } };
+    expect(livePut(edited, 'a', '1')).toBe('update');
+    expect(livePut(s, 'b', '1')).toBeNull();
+    // Outside studio mode the scene on air is what viewers see.
+    const single = { studioMode: false, activeSceneId: 'a', live: null, items };
+    expect(isOnAir(single, 'a', '3')).toBe(true);
+    expect(livePut(single, 'a', '3')).toBeNull();
   });
 });

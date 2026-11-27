@@ -8,8 +8,13 @@ import { useMediaStore } from './media';
 import { useStreamKeysStore } from './streamKeys';
 import { useStudioStore } from './studio';
 import { useUiStore } from './ui';
-import { useDeskStore } from './desk';
+import { DEFAULT_DESK_PROFILE, useDeskStore } from './desk';
 import { usePresetsStore } from './presets';
+import { useTextStylesStore } from './textStyles';
+import { useMixerStore } from './mixer';
+import { useLayoutStore } from './layout';
+import { usePrefsStore } from './prefs';
+import { slotChannelId, startingProcessing } from '../audio/mixerModel';
 import type { AccountPlatform } from '../contract';
 
 /**
@@ -147,6 +152,20 @@ export function deletePreset(id: string): Promise<void> {
   );
 }
 
+/** Delete a saved text style (text already on the picture keeps its look). */
+export function deleteTextStyle(id: string): Promise<void> {
+  const style = useTextStylesStore.getState().styles.find((x) => x.id === id);
+  if (!style) return Promise.resolve();
+  return confirmThen(
+    {
+      title: `Delete the style “${style.name}”?`,
+      body: 'Text that uses it keeps its look; only the saved style goes.',
+      action: 'Delete style',
+    },
+    () => useTextStylesStore.getState().remove(id),
+  );
+}
+
 /** Remove an imported sound desk profile (the built-in ones stay). */
 export function removeDeskProfile(id: string): Promise<void> {
   const s = useDeskStore.getState();
@@ -162,8 +181,90 @@ export function removeDeskProfile(id: string): Promise<void> {
       const now = useDeskStore.getState();
       now.set({
         custom: now.custom.filter((p) => p.id !== id),
-        ...(now.profile === id ? { profile: 'behringer-xair' } : {}),
+        ...(now.profile === id ? { profile: DEFAULT_DESK_PROFILE } : {}),
       });
     },
+  );
+}
+
+/**
+ * Put a channel's EQ back as a new channel of its kind starts (a voice: flat bands, a little air
+ * on top, rumble cut; anything else: flat, no cuts). The EQ switch keeps its place.
+ */
+export function resetChannelEq(channelId: string): Promise<void> {
+  const ch = useMixerStore.getState().channels.find((c) => c.id === channelId);
+  if (!ch || ch.locked) return Promise.resolve();
+  return confirmThen(
+    {
+      title: `Reset ${ch.name}’s EQ?`,
+      body: 'Every band, the low cut and the high cut go back to how a new channel starts. Save it as a preset first to keep it.',
+      action: 'Reset EQ',
+    },
+    () => {
+      const now = useMixerStore.getState().channels.find((c) => c.id === channelId);
+      if (!now || now.locked) return;
+      const { eq } = startingProcessing(now.kind);
+      useMixerStore.getState().update(channelId, { eq: { ...eq, on: now.eq.on } });
+    },
+  );
+}
+
+/** Put a channel's gate and compressor back as a new channel of its kind starts. */
+export function resetChannelDynamics(channelId: string): Promise<void> {
+  const ch = useMixerStore.getState().channels.find((c) => c.id === channelId);
+  if (!ch || ch.locked) return Promise.resolve();
+  return confirmThen(
+    {
+      title: `Reset ${ch.name}’s dynamics?`,
+      body: 'The gate and compressor go back to how a new channel starts. Save it as a preset first to keep it.',
+      action: 'Reset dynamics',
+    },
+    () => {
+      const now = useMixerStore.getState().channels.find((c) => c.id === channelId);
+      if (!now || now.locked) return;
+      const { comp, gate } = startingProcessing(now.kind);
+      useMixerStore.getState().update(channelId, { comp, gate });
+    },
+  );
+}
+
+/**
+ * Disable a Mic/Aux slot (Settings › Audio): its mixer channel goes, with its EQ, dynamics, name
+ * and routing. Asks first.
+ */
+export function disableInputSlot(slot: number): Promise<void> {
+  const ch = useMixerStore.getState().channels.find((c) => c.id === slotChannelId(slot));
+  if (!ch) return Promise.resolve();
+  return confirmThen(
+    {
+      title: `Disable ${ch.name}?`,
+      body: 'Its mixer channel goes, with its EQ, dynamics and routing. Picking a device again starts it fresh.',
+      action: 'Disable',
+    },
+    () => useMixerStore.getState().setSlot(slot, null),
+  );
+}
+
+/** Put the panels back where they started. Asks first. */
+export function resetLayout(): Promise<void> {
+  return confirmThen(
+    {
+      title: 'Reset the layout?',
+      body: 'Every panel goes back to where it started, at its first size.',
+      action: 'Reset layout',
+    },
+    () => useLayoutStore.getState().reset(),
+  );
+}
+
+/** Put every advanced encoder setting back to its default. Asks first. */
+export function resetEncoding(): Promise<void> {
+  return confirmThen(
+    {
+      title: 'Reset the encoder settings?',
+      body: 'Rate control, keyframes, preset, profile and the rest go back to their defaults.',
+      action: 'Reset',
+    },
+    () => usePrefsStore.getState().resetEncoding(),
   );
 }

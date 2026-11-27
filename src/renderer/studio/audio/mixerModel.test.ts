@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ChannelSchema, MasterSchema, newChannel, setSlotDevice, slotDevice } from './mixerModel';
+import {
+  ChannelSchema,
+  MasterSchema,
+  newChannel,
+  setSlotDevice,
+  slotDevice,
+  startingProcessing,
+} from './mixerModel';
 
 const start = [
   newChannel('mic', 'Microphone', 'mic'),
@@ -74,5 +81,18 @@ describe('the EQ', () => {
     expect(eq).toMatchObject({ on: true, lowCut: true, lowCutHz: 80 });
     expect(eq.bands[5]?.db).toBe(2);
     expect(newChannel('desktop', 'Desktop audio', 'desktop').eq.lowCut).toBe(false);
+  });
+});
+
+describe('reset', () => {
+  it('goes back to how a new channel of its kind starts', () => {
+    const voice = startingProcessing('mic');
+    expect(voice.eq.lowCut).toBe(true);
+    expect(voice.eq.bands.map((b) => b.db)).toEqual([0, 0, 0, 0, 0, 2]);
+    expect(voice.comp.on).toBe(true);
+    const media = startingProcessing('media');
+    expect(media.eq.lowCut).toBe(false);
+    expect(media.eq.bands.every((b) => b.db === 0)).toBe(true);
+    expect(media.comp.on).toBe(false);
   });
 });

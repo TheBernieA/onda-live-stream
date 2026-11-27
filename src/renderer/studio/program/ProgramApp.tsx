@@ -3,6 +3,7 @@ import { useCoverStore } from '../state/cover';
 import { useMixerStore } from '../state/mixer';
 import { usePlayerStore } from '../state/player';
 import { useStudioStore } from '../state/studio';
+import { useCameraViewsStore } from '../state/cameraViews';
 import { Picture } from '../studio/Picture';
 import { ProgramPartSchema, type ProgramPart } from './programState';
 import { ProgramSound } from './ProgramSound';
@@ -33,6 +34,9 @@ function apply(p: ProgramPart): void {
       return;
     case 'mixer':
       useMixerStore.setState(p.mixer);
+      return;
+    case 'views':
+      useCameraViewsStore.setState({ views: p.views });
       return;
   }
 }

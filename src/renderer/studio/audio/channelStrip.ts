@@ -144,8 +144,11 @@ export class ChannelStrip {
   watch(on: boolean): void {
     if (on === !!this.scope) return;
     if (!on) {
-      this.scope?.pre.disconnect();
-      this.scope?.post.disconnect();
+      // Disconnect what feeds them (an analyser has no outputs of its own to cut).
+      if (this.scope) {
+        this.eqIn.disconnect(this.scope.pre);
+        this.eqOut.disconnect(this.scope.post);
+      }
       this.scope = null;
       return;
     }

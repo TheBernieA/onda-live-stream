@@ -5,7 +5,7 @@
 export const MEDIA_KINDS = ['video', 'audio', 'image'] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 
-export const MEDIA_TYPES: Record<string, { kind: MediaKind; mime: string }> = {
+const MEDIA_TYPES: Record<string, { kind: MediaKind; mime: string }> = {
   '.mp4': { kind: 'video', mime: 'video/mp4' },
   '.m4v': { kind: 'video', mime: 'video/mp4' },
   '.mov': { kind: 'video', mime: 'video/quicktime' },

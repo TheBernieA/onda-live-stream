@@ -24,7 +24,7 @@ const notify = (title: string, body?: string, tone: 'info' | 'error' = 'info'): 
 const presetsNow = (): ProcessingPreset[] => usePresetsStore.getState().presets;
 
 /** A name not already taken ("Pulpit", "Pulpit 2"…). */
-export function freeName(name: string, taken: readonly string[]): string {
+function freeName(name: string, taken: readonly string[]): string {
   const base = name.trim().slice(0, 55) || 'Preset';
   const used = new Set(taken.map((n) => n.toLowerCase()));
   if (!used.has(base.toLowerCase())) return base;

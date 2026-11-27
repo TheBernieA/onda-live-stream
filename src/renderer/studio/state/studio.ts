@@ -1,3 +1,4 @@
+import type { Scene } from '../scenes/sceneModel';
 import { z } from 'zod';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -11,6 +12,7 @@ import * as liveView from '../scenes/liveView';
 import type { LiveView } from '../scenes/liveView';
 import { ANCHORS, type LogoPlacement } from '../overlay/logoPlacement';
 import { PLATFORM_IDS } from '../platforms/platforms';
+import { BROADCAST_LATENCY, BROADCAST_PRIVACY } from '../contract';
 
 const DestinationSchema = z.object({
   id: z.string().min(1).max(64),
@@ -21,11 +23,18 @@ const DestinationSchema = z.object({
   enabled: z.boolean(),
   /** Use the studio's live title on this platform. */
   syncTitle: z.boolean(),
+  /** YouTube: who can watch the events Onda makes on this channel, and how far behind live. */
+  privacy: z.enum(BROADCAST_PRIVACY).prefault('public'),
+  latency: z.enum(BROADCAST_LATENCY).prefault('low'),
 });
 export type Destination = z.infer<typeof DestinationSchema>;
 
-const SceneSchema = z.object({ id: z.string().min(1).max(64), name: z.string().min(1).max(40) });
-export type Scene = z.infer<typeof SceneSchema>;
+const SceneSchema: z.ZodType<Scene> = z.object({
+  id: z.string().min(1).max(64),
+  name: z.string().min(1).max(40),
+});
+// One Scene type (scenes/sceneModel.ts); the schema checks a saved one has that shape.
+export type { Scene };
 
 /** Logo files are kept small: they're saved with the studio and drawn on every frame. */
 export const LOGO_MAX_BYTES = 1_500_000;
@@ -51,6 +60,7 @@ const StudioSchema = z.object({
   /** The stream's description and thumbnail (a library picture), set once for every channel. */
   description: z.string().max(5000).prefault(''),
   thumbnailId: z.string().max(64).nullable().prefault(null),
+  /** Where the stream goes (each with its own privacy and delay on YouTube). */
   destinations: z.array(DestinationSchema).max(8),
   scenes: z.array(SceneSchema).min(1).max(scenes.MAX_SCENES),
   activeSceneId: z.string(),
@@ -81,12 +91,22 @@ interface StudioState extends Studio {
   updateItem: (sceneId: string, id: string, patch: Partial<SceneItem>) => void;
   removeItem: (sceneId: string, id: string) => void;
   raiseItem: (sceneId: string, id: string) => void;
+  lowerItem: (sceneId: string, id: string) => void;
+  /** Move an item to `index` in its scene's back-to-front order. */
+  moveItem: (sceneId: string, id: string, index: number) => void;
+  /** Put one item, as it is in Edit, on Live now (when Live shows its scene). */
+  putOnLive: (sceneId: string, id: string) => void;
+  /** Copy an item just in front of it; the copy's id. */
+  duplicateItem: (sceneId: string, id: string) => string;
   /** A file left the media library. */
   removeMedia: (mediaId: string) => void;
   /** Set the background of these scenes. */
   setBackground: (sceneIds: readonly string[], bg: SceneBackground) => void;
   /** Add a destination (on); its id, for saving its stream key. */
-  addDestination: (d: Omit<Destination, 'id' | 'enabled'>) => string;
+  addDestination: (
+    d: Omit<Destination, 'id' | 'enabled' | 'privacy' | 'latency'> &
+      Partial<Pick<Destination, 'privacy' | 'latency'>>,
+  ) => string;
   updateDestination: (id: string, patch: Partial<Omit<Destination, 'id'>>) => void;
   removeDestination: (id: string) => void;
   addScene: () => void;
@@ -142,7 +162,12 @@ export const useStudioStore = create<StudioState>()(
       setThumbnail: (thumbnailId) => set({ thumbnailId }),
       addDestination: (d) => {
         const id = newId();
-        set((s) => ({ destinations: [...s.destinations, { ...d, id, enabled: true }] }));
+        set((s) => ({
+          destinations: [
+            ...s.destinations,
+            { privacy: 'public', latency: 'low', ...d, id, enabled: true },
+          ],
+        }));
         return id;
       },
       updateDestination: (id, patch) =>
@@ -194,6 +219,19 @@ export const useStudioStore = create<StudioState>()(
         })),
       removeItem: (sceneId, id) => set((s) => ({ items: items.removeItem(s.items, sceneId, id) })),
       raiseItem: (sceneId, id) => set((s) => ({ items: items.raiseItem(s.items, sceneId, id) })),
+      lowerItem: (sceneId, id) => set((s) => ({ items: items.lowerItem(s.items, sceneId, id) })),
+      moveItem: (sceneId, id, index) =>
+        set((s) => ({ items: items.moveItem(s.items, sceneId, id, index) })),
+      putOnLive: (sceneId, id) =>
+        set((s) => {
+          const item = s.items[sceneId]?.find((it) => it.id === id);
+          return item ? { live: liveView.putOnLive(s.live, sceneId, item) } : s;
+        }),
+      duplicateItem: (sceneId, id) => {
+        const copy = newId();
+        set((s) => ({ items: items.duplicateItem(s.items, sceneId, id, copy) }));
+        return copy;
+      },
       removeMedia: (mediaId) =>
         set((s) => ({
           items: items.removeMedia(s.items, mediaId),
@@ -269,3 +307,8 @@ export const useStudioStore = create<StudioState>()(
     ),
   ),
 );
+
+// Development: a hot update would leave a second copy of this store that only part of the page
+// uses (the rest, the stream feed and the session status among them, keeps the old one), so
+// reload the page instead. The session and the stream window carry on.
+if (import.meta.hot) import.meta.hot.accept(() => location.reload());

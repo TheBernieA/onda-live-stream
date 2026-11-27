@@ -1,0 +1,49 @@
+# Installers (docs/packaging.md), from Lampstand's packaging. Signing identities and certificates
+# come from the environment or CI secrets, never from this file.
+appId: app.onda.studio
+productName: Onda
+directories:
+  output: release/${version}
+  buildResources: build
+files:
+  - out/**
+  - package.json
+extraResources:
+  # The encoder for streaming and recording (resources/ffmpeg/README.md): `pnpm dist:*` puts the
+  # platform's ffmpeg here first; main finds it at <resources>/resources/ffmpeg.
+  - from: resources/ffmpeg/${os}-${arch}
+    to: resources/ffmpeg
+    filter: ['ffmpeg', 'ffmpeg.exe', 'LICENSE*', 'SOURCES*']
+asar: true
+# koffi (NDI) loads a native module, which can't run from inside the asar.
+asarUnpack:
+  - node_modules/koffi/**
+  - node_modules/@koromix/**
+# Electron fuses: no RunAsNode, no NODE_OPTIONS / --inspect, the app only from its asar, with
+# integrity checks.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+mac:
+  category: public.app-category.video
+  target: [dmg, zip]
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSMicrophoneUsageDescription: Onda uses your microphones for the stream's sound and the mixer's meters. Sound stays on this computer except what you stream or record.
+    NSCameraUsageDescription: Onda shows your cameras in your scenes, and finds you in the picture for background effects and Follow me, on this computer only.
+    NSAudioCaptureUsageDescription: Onda adds your computer's sound (music, videos, apps) to the stream when you turn on Desktop audio.
+  notarize: true
+win:
+  target: [nsis]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+publish: null

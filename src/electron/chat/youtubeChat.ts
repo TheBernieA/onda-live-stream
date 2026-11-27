@@ -1,3 +1,4 @@
+import { isQuota, reasonFrom, YOUTUBE_API } from '../youtube/client';
 import { z } from 'zod';
 import type { ChatMessage } from '../ipcContract';
 import { findLiveBroadcast } from '../youtube/broadcasts';
@@ -9,13 +10,12 @@ import { PollingProvider, RETRY_MS } from './provider';
  * daily API allowance, which is why chat is only followed while the Chat panel is showing.
  */
 
-const API = 'https://www.googleapis.com/youtube/v3';
 /** Never poll faster than this, whatever YouTube suggests: each poll costs allowance. */
 export const MIN_POLL_MS = 5_000;
 /** Between looks for a live broadcast while nothing is live (cheap calls, but all day). */
 export const OFFLINE_CHECK_MS = 60_000;
 /** After the allowance runs out: it resets daily, so look again much later. */
-export const QUOTA_WAIT_MS = 30 * 60_000;
+const QUOTA_WAIT_MS = 30 * 60_000;
 
 const ItemSchema = z.object({
   id: z.string(),
@@ -130,7 +130,7 @@ export class YouTubeChat extends PollingProvider {
       maxResults: '200',
       ...(this.pageToken ? { pageToken: this.pageToken } : {}),
     });
-    const r = await this.api(`${API}/liveChat/messages?${q.toString()}`);
+    const r = await this.api(`${YOUTUBE_API}/liveChat/messages?${q.toString()}`);
     if (!this.current(run)) return;
     if (!r.ok) return this.failed(run, r);
 
@@ -146,7 +146,7 @@ export class YouTubeChat extends PollingProvider {
 
   async send(text: string): Promise<boolean> {
     if (!this.chatId) return false;
-    const r = await this.api(`${API}/liveChat/messages?part=snippet`, {
+    const r = await this.api(`${YOUTUBE_API}/liveChat/messages?part=snippet`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -171,7 +171,7 @@ export class YouTubeChat extends PollingProvider {
     if (r.reason === 'signedOut') return this.stop();
     if (['liveChatEnded', 'liveChatNotFound', 'liveChatDisabled'].includes(r.reason))
       return this.ended(run);
-    if (r.reason === 'quotaExceeded' || r.reason === 'dailyLimitExceeded') {
+    if (isQuota(r.reason)) {
       this.setStatus('quota');
       this.later(run, QUOTA_WAIT_MS, () => this.begin(run));
       return;
@@ -198,14 +198,8 @@ export class YouTubeChat extends PollingProvider {
       return this.api(url, init, true);
     }
     const body: unknown = await res.json().catch(() => ({}));
-    return res.ok ? { ok: true, body } : { ok: false, status: res.status, reason: reasonOf(body) };
+    return res.ok
+      ? { ok: true, body }
+      : { ok: false, status: res.status, reason: reasonFrom(body) };
   }
-}
-
-/** Google's error reason ("quotaExceeded", "liveChatEnded", …) from an error body. */
-function reasonOf(body: unknown): string {
-  const parsed = z
-    .object({ error: z.object({ errors: z.array(z.object({ reason: z.string() })).optional() }) })
-    .safeParse(body);
-  return parsed.success ? (parsed.data.error.errors?.[0]?.reason ?? '') : '';
 }

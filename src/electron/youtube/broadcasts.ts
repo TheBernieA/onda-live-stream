@@ -1,14 +1,10 @@
 import { z } from 'zod';
 import type { IngestView } from '../ipcContract';
+import { YOUTUBE_API, type YouTubeGet } from './client';
 
-/**
- * Finding the account's live broadcast and reading it (YouTube Data API). Shared by chat, stream
- * info and live stats. Each takes `get`: one authorised GET that returns the JSON body or throws.
- */
-
-export const YOUTUBE_API = 'https://www.googleapis.com/youtube/v3';
-
-export type YouTubeGet = (url: string) => Promise<unknown>;
+/** A broadcast that's finished: never reused, never "the key's event". */
+export const isFinished = (lifeCycleStatus: string | undefined): boolean =>
+  lifeCycleStatus === 'complete' || lifeCycleStatus === 'revoked';
 
 /** A broadcast YouTube counts as on air. */
 const ON_AIR = new Set(['live', 'liveStarting']);
@@ -29,6 +25,7 @@ const ListSchema = z.object({
     )
     .optional(),
 });
+
 type Item = NonNullable<z.infer<typeof ListSchema>['items']>[number];
 
 export interface Broadcast {
@@ -153,38 +150,6 @@ export async function channelStreams(get: YouTubeGet): Promise<ChannelStream[]> 
   });
 }
 
-/** A refused YouTube call: its HTTP status and Google's reason ("quotaExceeded", …). */
-export class YouTubeError extends Error {
-  constructor(
-    readonly status: number,
-    readonly reason: string,
-  ) {
-    super(`YouTube ${status} ${reason}`);
-  }
-}
-
-/** Google's error reason from a refused response. */
-export async function reasonOf(res: Response): Promise<string> {
-  try {
-    const body = (await res.json()) as { error?: { errors?: { reason?: string }[] } };
-    return body.error?.errors?.[0]?.reason ?? '';
-  } catch {
-    return '';
-  }
-}
-
-/** An authorised GET with this token: the JSON body, or a YouTubeError. */
-export function youtubeGet(
-  fetchFn: (url: string, init?: RequestInit) => Promise<Response>,
-  token: string,
-): YouTubeGet {
-  return async (url) => {
-    const res = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) throw new YouTubeError(res.status, await reasonOf(res));
-    return (await res.json()) as unknown;
-  };
-}
-
 const IngestSchema = z.object({
   items: z
     .array(
@@ -248,7 +213,7 @@ export async function ingestView(get: YouTubeGet, streamId: string): Promise<Ing
   ]);
   const s = IngestSchema.parse(streams).items?.[0]?.status;
   const open = (BoundSchema.parse(broadcasts).items ?? []).filter(
-    (x) => x.status?.lifeCycleStatus !== 'complete' && x.status?.lifeCycleStatus !== 'revoked',
+    (x) => !isFinished(x.status?.lifeCycleStatus),
   );
   const b = open.find((x) => x.contentDetails?.boundStreamId === streamId);
   return {

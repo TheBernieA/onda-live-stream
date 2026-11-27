@@ -1,5 +1,6 @@
 import {
   AudioLines,
+  AudioWaveform,
   Captions,
   Clapperboard,
   EyeOff,
@@ -25,6 +26,7 @@ import {
   Tv,
   Type,
   type LucideIcon,
+  ScanFace,
 } from 'lucide-react';
 
 /**
@@ -165,14 +167,28 @@ export const FEATURES = {
   text: {
     title: 'Text and lower thirds',
     description:
-      'Text (rail): news lower thirds, name and role, a news ticker and scrolling text with adjustable speed, and title cards. Edit the words and colour as you go; move and resize them on the picture.',
+      'Text (rail): your own custom text (any font, colour, weight, alignment and look: shadow, outline, box or pill), plus news lower thirds, name and role, a news ticker and scrolling text with adjustable speed, title cards and a Be right back card. Each comes on and goes off with a motion (fade, rise, slide, wipe, pop). Use fonts installed on your computer, and save a look as a style to reuse. Edit as you go; move and resize on the picture.',
     icon: Type,
+    status: 'available',
+  },
+  followMe: {
+    title: 'Follow me',
+    description:
+      'Select a camera on the picture and switch Follow me on: it keeps you framed as you move (Close, Waist or Full), gliding like a camera operator. It looks for you in the studio only; the stream just shows the framing, so it costs the stream nothing.',
+    icon: ScanFace,
+    status: 'available',
+  },
+  visualizer: {
+    title: 'Audio visualizer',
+    description:
+      'Sources › Add source › Audio visualizer: bars, mirrored bars, a wave or a ring that move with the master or any mixer input, in any colour, with its own bar count and sensitivity. Move and resize it on the picture like any source.',
+    icon: AudioWaveform,
     status: 'available',
   },
   widgets: {
     title: 'Overlays and widgets',
     description:
-      'Chat overlay, stickers and GIFs, music playlist, audio visualizer, background templates, clock and countdown, viewer count and goals, and your phone as a camera.',
+      'Chat overlay, stickers and GIFs, music playlist, background templates, clock and countdown, viewer count and goals, and your phone as a camera.',
     icon: Sticker,
     status: 'soon',
   },

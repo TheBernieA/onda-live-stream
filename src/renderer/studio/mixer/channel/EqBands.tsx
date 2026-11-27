@@ -1,3 +1,4 @@
+import { clamp } from '../../lib/math';
 import {
   CUT_SLOPES,
   EQ_BAND_TYPES,
@@ -10,7 +11,6 @@ import { Switch } from '../../components/Switch';
 import { cn } from '../../lib/cn';
 import {
   BAND_RANGE,
-  clamp,
   formatGain,
   formatHz,
   GRAPH_DB,
@@ -73,7 +73,7 @@ function NodeChips({
             role="tab"
             aria-selected={selected}
             aria-label={name}
-            title={`${name} · ${formatHz(p.hz)}`}
+            data-tip={`${name} · ${formatHz(p.hz)}`}
             onClick={() => onSelect(id)}
             className={`flex h-[30px] ${compact ? 'w-[36px] justify-center' : 'w-[74px]'} items-center gap-1.5 rounded-md px-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${selected ? 'bg-press' : 'bg-raised hover:bg-hover'}`}
             style={selected ? { boxShadow: `inset 0 0 0 1px ${colour}` } : undefined}
@@ -163,9 +163,7 @@ function NodeControls({
           size={knob}
         />
         <div className="flex flex-col items-center gap-1">
-          <span className="text-[10px] font-semibold tracking-wide text-ink-3 uppercase">
-            Slope
-          </span>
+          <span className="text-[10.5px] font-medium text-ink-3">Slope</span>
           <Segmented<CutSlope>
             label={`${name} slope (dB per octave)`}
             value={slope}

@@ -3,6 +3,7 @@ import { useCoverStore } from '../state/cover';
 import { useMixerStore } from '../state/mixer';
 import { usePlayerStore } from '../state/player';
 import { useStudioStore } from '../state/studio';
+import { useCameraViewsStore } from '../state/cameraViews';
 import type { ProgramPart } from './programState';
 
 /**
@@ -17,10 +18,13 @@ export function startProgramFeed(send: (part: ProgramPart) => void): () => void 
     subscribe: (fn: () => void) => () => void;
   }[] = [
     {
-      // Live's content: its copy in studio mode, else the active scene as it is.
+      // Live's content: its copy in studio mode (Edit's changes don't touch it, so they send
+      // nothing), else the active scene as it is.
       read: () => {
         const s = useStudioStore.getState();
-        return [s.live, s.activeSceneId, s.items, s.backgrounds, s.logo, s.transition];
+        return s.live
+          ? [s.live, s.logo, s.transition]
+          : [null, s.activeSceneId, s.items, s.backgrounds, s.logo, s.transition];
       },
       make: () => {
         const s = useStudioStore.getState();
@@ -82,6 +86,12 @@ export function startProgramFeed(send: (part: ProgramPart) => void): () => void 
         return { part: 'mixer', mixer: { channels, master } };
       },
       subscribe: useMixerStore.subscribe,
+    },
+    {
+      // Follow me's framing: a few numbers, at most about 8 times a second, only on change.
+      read: () => [useCameraViewsStore.getState().views],
+      make: () => ({ part: 'views', views: useCameraViewsStore.getState().views }),
+      subscribe: useCameraViewsStore.subscribe,
     },
   ];
 

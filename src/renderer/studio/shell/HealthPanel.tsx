@@ -1,0 +1,328 @@
+import { sessionTally, TALLY_LABEL, TALLY_TONE } from '../lib/sessionTally';
+import type { ReactNode } from 'react';
+import {
+  Activity,
+  Clock,
+  Cpu,
+  Gauge,
+  MemoryStick,
+  SkipForward,
+  Wifi,
+  type LucideIcon,
+} from 'lucide-react';
+import { Button } from '../components/Button';
+import { Sparkline } from '../components/Sparkline';
+import { BEHIND_MS } from '../../../engine/uploadGuard';
+import { cn } from '../lib/cn';
+import { streamMode } from '../lib/format';
+import { type MetricsHistory } from '../lib/useAppMetrics';
+import {
+  connectionSummary,
+  sentKbps,
+  STREAM_HISTORY,
+  type StreamHistory,
+} from '../lib/streamHistory';
+import { SectionLabel } from '../components/SectionLabel';
+import { useSessionStore } from '../state/session';
+import { useLiveStatsStore, youtubeProblem } from '../state/liveStats';
+
+export const last = (list: number[]): number | undefined => list[list.length - 1];
+
+const BADGE_TONE = {
+  live: 'border-live/40 text-live',
+  warn: 'border-warn/40 text-warn',
+  muted: 'border-line text-ink-3',
+} as const;
+
+const ADVICE = {
+  upload:
+    'Your upload can’t carry this picture size even at the lowest bitrate. A smaller picture looks better at the bitrate it carries: lighten the stream, or use a wired connection.',
+  computer:
+    'This computer can’t encode fast enough: frames reach the encoder late. Onda eased off the studio’s own work; lighten the stream (a 2–3 second pause for viewers) or close other busy apps.',
+} as const;
+
+export function HealthPanel({
+  metrics,
+  history,
+}: {
+  metrics: MetricsHistory;
+  history: StreamHistory;
+}) {
+  const status = useSessionStore((s) => s.status);
+  const lighten = useSessionStore((s) => s.lighten);
+  const restore = useSessionStore((s) => s.restore);
+  const cpu = last(metrics.cpu);
+  const mem = last(metrics.memoryMB);
+  const running = status !== null && status.state !== 'idle';
+  const live = status?.state === 'live' ? status : null;
+  const tally = sessionTally(status);
+  const conn = connectionSummary(status);
+  const youtube = youtubeProblem(useLiveStatsStore((s) => s.stats.youtube));
+  const kbps = live && sentKbps(live) > 0 ? sentKbps(live) : undefined;
+  const targetOnly = live?.kbpsSource === 'target' && !live.adaptedKbps;
+  const target = Math.max(1000, ...history.kbps) * 1.15;
+
+  return (
+    <div className="p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-[14px] font-semibold">Health</h2>
+        <span
+          className={cn(
+            'flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold tracking-wider',
+            BADGE_TONE[TALLY_TONE[tally]],
+          )}
+        >
+          {/* Only the on-air dot moves (the look's one animation). */}
+          <span
+            className={cn(
+              'size-1.5 rounded-full bg-current',
+              (tally === 'live' || tally === 'rec') && 'animate-live',
+            )}
+          />
+          {TALLY_LABEL[tally]}
+        </span>
+      </div>
+      {running && status.streaming && youtube && (
+        <div className="mb-3 rounded-lg bg-warn/10 px-3 py-2 text-[12px] text-warn">
+          <strong className="font-semibold">{youtube.title}.</strong> {youtube.body}
+        </div>
+      )}
+      {live?.advice && (
+        <div className="mb-3 rounded-lg bg-warn/10 px-3 py-2 text-[12px] text-warn">
+          {ADVICE[live.advice]}
+          {live.canLighten && (
+            <Button size="sm" className="mt-2" onClick={() => void lighten()}>
+              Lighten stream
+            </Button>
+          )}
+        </div>
+      )}
+      {live?.lightened && live.height && (
+        <div className="mb-3 text-[11.5px] text-ink-3">
+          Lightened to {streamMode(live.height, live.frameRate)} for now
+          {live.lightened === 'auto' ? ' (by Onda)' : ''}. Your settings are unchanged.
+          {live.canRestore && live.restoreTo && (
+            <Button size="sm" className="mt-2" onClick={() => void restore()}>
+              Back to {streamMode(live.restoreTo.height, live.restoreTo.fps)}
+            </Button>
+          )}
+        </div>
+      )}
+      <Group
+        title={status?.streaming === false && running ? 'Recording' : 'Stream'}
+        note={
+          running
+            ? 'Every 2 seconds, for the last 2 minutes.'
+            : history.fps.length
+              ? 'The last stream’s final 2 minutes.'
+              : 'Live readings appear when you go live.'
+        }
+      >
+        <div className="grid grid-cols-3 gap-2">
+          <Tile
+            icon={Gauge}
+            label="Bitrate"
+            value={kbps === undefined ? '—' : kbps.toLocaleString()}
+            unit={targetOnly ? 'kb/s target' : 'kb/s'}
+            warn={Boolean(live?.adaptedKbps)}
+            tip={
+              live?.adaptedKbps
+                ? 'Lowered so your upload keeps up; it climbs back when it can.'
+                : targetOnly
+                  ? 'The rate the stream is set to. ffmpeg doesn’t report what it sends to several outputs; Delay shows whether the upload keeps up.'
+                  : 'What the stream sends.'
+            }
+          >
+            <Sparkline
+              values={history.kbps}
+              slots={STREAM_HISTORY}
+              max={target}
+              className="h-6 w-full"
+            />
+          </Tile>
+          <Tile
+            icon={Activity}
+            label="Frame rate"
+            value={live ? String(Math.round(live.fps)) : '—'}
+            unit="fps"
+            tip="Frames the encoder turns out each second."
+          >
+            <Sparkline
+              values={history.fps}
+              slots={STREAM_HISTORY}
+              max={Math.max(30, ...history.fps) * 1.1}
+              className="h-6 w-full"
+            />
+          </Tile>
+          <Tile
+            icon={SkipForward}
+            label="Late frames"
+            value={live ? String(live.dropped) : '—'}
+            unit="in all"
+            // Late while the upload stalls is the delay's story (its tile warns), not this one's.
+            warn={(last(history.late) ?? 0) > 2 && (live?.delayMs ?? 0) < 1000}
+            tip="Frames the encoder couldn’t take on time, sent as a repeat of the picture. A few now and then are fine. While the upload stalls, ffmpeg can’t take frames either: the note counts those (“upload”), not the computer’s."
+            extra={
+              live?.droppedUpload ? `${live.droppedUpload.toLocaleString()} upload` : undefined
+            }
+          >
+            <Sparkline
+              values={history.late}
+              slots={STREAM_HISTORY}
+              max={Math.max(4, ...history.late)}
+              className="h-6 w-full"
+            />
+          </Tile>
+          <Tile
+            icon={Clock}
+            label="Delay"
+            value={live?.delayMs != null ? (live.delayMs / 1000).toFixed(1) : '—'}
+            unit="s behind"
+            warn={(live?.delayMs ?? 0) > BEHIND_MS}
+            tip="How far behind live the stream leaves this computer. It grows when the upload can’t keep up."
+          >
+            <Sparkline
+              values={history.delay}
+              slots={STREAM_HISTORY}
+              max={Math.max(2, ...history.delay)}
+              className="h-6 w-full"
+            />
+          </Tile>
+          <Tile
+            icon={Cpu}
+            label="Encoder speed"
+            value={live ? live.speed.toFixed(2) : '—'}
+            unit="×"
+            warn={live !== null && live.speed > 0 && live.speed < 0.95}
+            tip="1.00× keeps up with real time; below 0.95× the computer is falling behind."
+          >
+            <Sparkline
+              values={history.speed}
+              slots={STREAM_HISTORY}
+              max={1.2}
+              className="h-6 w-full"
+            />
+          </Tile>
+          <Tile
+            icon={Wifi}
+            label="Connection"
+            value={conn.text}
+            unit=""
+            warn={conn.tone === 'warn' || conn.tone === 'bad'}
+            small
+          >
+            <ul className="flex h-6 flex-col justify-end text-[10.5px] text-ink-3">
+              {(status?.streaming ? status.destinations : []).slice(0, 2).map((d) => (
+                <li key={d.id} className="flex items-center gap-1.5 truncate">
+                  <span
+                    className={cn(
+                      'size-1.5 shrink-0 rounded-full',
+                      d.state === 'ok' ? 'bg-ok' : d.state === 'failed' ? 'bg-live' : 'bg-warn',
+                    )}
+                  />
+                  <span className="truncate">{d.name}</span>
+                </li>
+              ))}
+            </ul>
+          </Tile>
+        </div>
+      </Group>
+      <Group title="This computer" note="Onda’s own use, every 2 seconds, for the last 2 minutes.">
+        <div className="grid grid-cols-2 gap-2">
+          <Tile
+            icon={Cpu}
+            label="CPU"
+            value={cpu === undefined ? '—' : cpu.toFixed(1)}
+            unit="%"
+            extra={metrics.encoder ? `encoder ${metrics.encoder.cpu.toFixed(1)}%` : undefined}
+            tip="Share of the whole computer, the encoder (ffmpeg) included."
+          >
+            <Sparkline
+              values={metrics.cpu}
+              slots={STREAM_HISTORY}
+              max={Math.max(10, ...metrics.cpu)}
+              className="h-10 w-full"
+            />
+          </Tile>
+          <Tile
+            icon={MemoryStick}
+            label="Memory"
+            value={mem === undefined ? '—' : mem.toLocaleString()}
+            unit="MB"
+            extra={metrics.encoder ? `encoder ${metrics.encoder.memoryMB} MB` : undefined}
+            tip="Every Onda process, the encoder (ffmpeg) included."
+          >
+            <Sparkline
+              values={metrics.memoryMB}
+              slots={STREAM_HISTORY}
+              max={Math.max(256, ...metrics.memoryMB) * 1.15}
+              className="h-10 w-full"
+            />
+          </Tile>
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function Group({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+  return (
+    <section className="mt-3 first-of-type:mt-0">
+      <div className="mb-2 flex items-baseline justify-between">
+        <SectionLabel>{title}</SectionLabel>
+        <span className="text-[11px] text-ink-3">{note}</span>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Tile({
+  icon: Icon,
+  label,
+  value,
+  unit,
+  warn = false,
+  tip,
+  extra,
+  small = false,
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  unit: string;
+  warn?: boolean;
+  tip?: string;
+  /** A note after the unit (e.g. the encoder's part). */
+  extra?: string | undefined;
+  /** A word rather than a number. */
+  small?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="surface-raised rounded-xl px-3 pt-2.5 pb-2" data-tip={tip}>
+      <div className="flex items-center gap-1.5 text-[11px] text-ink-3">
+        <Icon size={12} />
+        {label}
+      </div>
+      <div className="mt-0.5 flex min-w-0 items-baseline gap-1">
+        <span
+          className={cn(
+            // The reading never gives way to its note: the note truncates instead.
+            'shrink-0 font-semibold tabular-nums',
+            small ? 'text-[14px] leading-[27px]' : 'text-[18px]',
+            value === '—' ? 'text-ink-3' : warn ? 'text-warn' : 'text-ink',
+          )}
+        >
+          {value}
+        </span>
+        <span className="shrink-0 text-[11px] whitespace-nowrap text-ink-3">{unit}</span>
+        {extra && (
+          <span className="ml-auto min-w-0 truncate text-[10.5px] text-ink-3">{extra}</span>
+        )}
+      </div>
+      <div className="mt-1">{children}</div>
+    </div>
+  );
+}

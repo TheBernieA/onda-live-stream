@@ -78,6 +78,8 @@ export class ProgramWindow {
   private gpu = false;
   /** The page has loaded and listens (commands sent before then wait). */
   private ready = false;
+  /** This window's page has been ready before: a new "ready" means it reloaded. */
+  private everReady = false;
   private pendingEncode: EncodeConfig | null = null;
   private pendingProbe: EncodeConfig | null = null;
   private videoListener: ((f: EncodedFrame) => void) | null = null;
@@ -110,12 +112,20 @@ export class ProgramWindow {
     });
     ipcMain.on(Channels.programReady, (e) => {
       if (!this.fromWindow(e)) return;
+      const reloaded = this.everReady;
+      this.everReady = true;
       this.ready = true;
       for (const part of this.parts.values())
         this.win?.webContents.send(Channels.programPart, part);
       // Asked for before the page had loaded.
       if (this.pendingProbe) this.probe(this.pendingProbe);
       if (this.pendingEncode) this.encode(this.pendingEncode);
+      // The page reloaded (a development hot reload, or anything else that navigates it): an
+      // encoder that was running on it is gone, so it must start again, as after a crash.
+      if (reloaded) {
+        this.d.log.warn('stream window reloaded');
+        this.reopenListener?.();
+      }
     });
     ipcMain.on(
       Channels.programVideo,
@@ -246,6 +256,7 @@ export class ProgramWindow {
     this.resized = false;
     this.gpu = gpu;
     this.ready = false;
+    this.everReady = false;
     const win = new BrowserWindow({
       width: o.width,
       height: o.height,
@@ -318,6 +329,10 @@ export class ProgramWindow {
       c.width = got.width;
       c.height = got.height;
       this.paintListener?.();
+    });
+    // Reloading: nothing goes to the page until it says it's ready again.
+    win.webContents.on('did-start-loading', () => {
+      if (this.win === win) this.ready = false;
     });
     win.webContents.on('render-process-gone', (_e, details) => {
       this.d.log.warn('stream window crashed; reopening', { reason: details.reason });

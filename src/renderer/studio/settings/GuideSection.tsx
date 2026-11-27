@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  ArrowUpRight,
   AudioLines,
   Bookmark,
   Captions,
@@ -95,13 +96,25 @@ const LEGEND: Record<FeatureStatus, string> = {
   soon: 'On the way.',
 };
 
+/** Setting up an EQ for a voice, for someone who never has. */
+const EQ_STEPS: string[] = [
+  'Get the level right first: Input › Trim until your normal voice sits around the middle of the meter, peaking well below the top. EQ is for tone, not loudness.',
+  'Low cut: switch it on at about 80 Hz (up to 100–120 Hz for speech). Raise it until your voice starts to sound thin, then back off a little. It takes out rumble, desk bumps, handling noise and air conditioning.',
+  'Muddy or boxy? Find it first: drag a point up about 8 dB, make it narrow, and sweep it slowly between 200 and 500 Hz. Where it sounds worst, stop, and pull that point down 2–4 dB instead.',
+  'Hard to understand? A wide, gentle boost of 1–3 dB between 2 and 5 kHz brings words forward. Go easy: too much sounds harsh.',
+  'Harsh, or sharp esses? A small cut between 5 and 8 kHz, found the same way as in step 3.',
+  'Compare with Bypass at the same loudness, listening on headphones (the mixer’s Listen). Cut narrow, boost wide, move a few dB at a time. When it sounds right, stop.',
+  'Save it as a preset (Presets tab) so you can start from it next time, or on another mic.',
+];
+
+const EQ_LEARN_MORE = 'https://audient.com/tutorial/how-to-eq-vocals/';
+
 export function GuideSection() {
   const openSettings = useUiStore((s) => s.openSettings);
   const openStudio = useUiStore((s) => s.openStudio);
   return (
     <>
       <div className="relative mb-8 overflow-hidden rounded-3xl border border-line-strong bg-panel p-8">
-        <div className="bg-accent absolute -top-24 -right-16 size-72 rounded-full opacity-25 blur-3xl" />
         <div className="relative">
           <div className="text-xs font-medium text-ink-3">Welcome to Onda</div>
           <h1 className="mt-2 max-w-lg text-3xl font-semibold tracking-tight">
@@ -142,6 +155,32 @@ export function GuideSection() {
           </li>
         ))}
       </ol>
+      <PageHeader title="Set up an EQ for your voice" />
+      <section className="mb-10 rounded-2xl surface p-5">
+        <p className="text-[12.5px] leading-relaxed text-ink-2">
+          Never used an EQ? Open a mic’s channel window (the sliders button on its mixer row) and go
+          through these in order. Every voice, mic and room is different: the numbers are starting
+          points, and your ears decide.
+        </p>
+        <ol className="mt-4 flex flex-col gap-2.5">
+          {EQ_STEPS.map((step, i) => (
+            <li key={step} className="flex gap-3">
+              <span className="mt-px font-mono text-xs text-ink-3">
+                {String(i + 1).padStart(2, '0')}
+              </span>
+              <span className="text-[12.5px] leading-relaxed text-ink-3">{step}</span>
+            </li>
+          ))}
+        </ol>
+        <a
+          href={EQ_LEARN_MORE}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-4 inline-flex items-center gap-1 text-[12.5px] font-medium text-ink hover:underline"
+        >
+          Learn more: How to EQ vocals (Audient) <ArrowUpRight size={13} />
+        </a>
+      </section>
       <PageHeader title="What the badges mean" />
       <ul className="flex flex-col gap-2">
         {(Object.keys(LEGEND) as FeatureStatus[]).map((st) => (

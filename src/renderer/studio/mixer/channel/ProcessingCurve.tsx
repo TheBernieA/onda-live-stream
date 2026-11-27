@@ -36,7 +36,7 @@ export function ProcessingCurve({
       height={height}
       viewBox={`0 0 ${width} ${height}`}
       aria-hidden
-      className="shrink-0 rounded bg-[#0e0e10] ring-1 ring-line ring-inset"
+      className="shrink-0 rounded bg-scope ring-1 ring-line ring-inset"
     >
       <line x1={0} x2={width} y1={height / 2} y2={height / 2} stroke="rgba(255,255,255,0.12)" />
       <path

@@ -49,7 +49,8 @@ function Picker({ initial, onClose }: { initial: string | undefined; onClose: ()
       footer={
         <>
           <span className="text-xs text-ink-3">
-            Cameras, media, text, microphones and desktop audio work now; the rest are on their way.
+            Cameras, media, text, visualizers, microphones and desktop audio work now; the rest are
+            on their way.
           </span>
           <span className="flex-1" />
           <Button variant="ghost" onClick={onClose}>

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { marqueeSeconds, TEMPLATES, TEXT_TEMPLATES } from './templates';
+import {
+  MAX_LINES,
+  marqueeSeconds,
+  TEMPLATES,
+  TEXT_TEMPLATES,
+  textAspect,
+  textLines,
+} from './templates';
+import { motionAnimation, TEXT_MOTIONS } from './motion';
 
 describe('text templates', () => {
   it('each template has a box and words to start with', () => {
@@ -21,5 +29,31 @@ describe('text templates', () => {
   it('keeps speed within sane limits', () => {
     expect(marqueeSeconds('Hi', 100)).toBe(marqueeSeconds('Hi', 4));
     expect(marqueeSeconds('Hi', 0)).toBe(marqueeSeconds('Hi', 0.25));
+  });
+
+  it('gives custom text a box that hugs its words', () => {
+    const one = textAspect({ template: 'custom', title: 'Hello' });
+    const longer = textAspect({ template: 'custom', title: 'Hello and welcome, everyone' });
+    const two = textAspect({ template: 'custom', title: 'Hello\nthere' });
+    // Longer words: wider (flatter) box; a second line: taller.
+    expect(longer).toBeLessThan(one);
+    expect(two).toBeGreaterThan(one);
+    // Templates keep their own shape.
+    expect(textAspect({ template: 'ticker', title: 'x'.repeat(200) })).toBe(
+      TEMPLATES.ticker.aspect,
+    );
+  });
+
+  it('keeps custom text to a few lines', () => {
+    expect(textLines('a\nb\nc\nd\ne\nf\ng\nh')).toHaveLength(MAX_LINES);
+    expect(textLines('')).toEqual(['']);
+  });
+
+  it('plays each motion forwards to enter and backwards to leave', () => {
+    expect(motionAnimation('none', 'in')).toBeUndefined();
+    for (const m of TEXT_MOTIONS.filter((x) => x !== 'none')) {
+      expect(motionAnimation(m, 'in')).toContain(`tx-${m} `);
+      expect(motionAnimation(m, 'out')).toContain('reverse');
+    }
   });
 });

@@ -1,3 +1,4 @@
+import { resetEncoding } from '../../state/deletions';
 import { CircleExclamationPoint, Info, RotateCcw } from 'lucide-react';
 import { streamSize } from '../../../../engine/performance';
 import {
@@ -154,7 +155,6 @@ function AutoEncoderNote() {
 function EncoderSettings({ encoder }: { encoder: StreamEncoderId }) {
   const e = usePrefsStore((s) => s.encoding);
   const set = usePrefsStore((s) => s.setEncoding);
-  const reset = usePrefsStore((s) => s.resetEncoding);
   const caps = ENCODER_CAPS[encoder];
   const advice = encodingAdvice(e, encoder);
   const rc = caps.rateControls.includes(e.rateControl) ? e.rateControl : 'cbr';
@@ -163,7 +163,7 @@ function EncoderSettings({ encoder }: { encoder: StreamEncoderId }) {
     <Card
       title={`Encoder settings · ${ENCODER_NAMES[encoder]}`}
       aside={
-        <Button size="sm" variant="ghost" icon={RotateCcw} onClick={reset}>
+        <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => void resetEncoding()}>
           Defaults
         </Button>
       }

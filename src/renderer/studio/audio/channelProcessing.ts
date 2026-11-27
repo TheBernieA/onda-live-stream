@@ -22,7 +22,7 @@ import {
  */
 
 /** What an Onda channel can do (the mixer schema's limits). */
-export const ONDA_CAPS: ProcessingCaps = {
+const ONDA_CAPS: ProcessingCaps = {
   bands: EQ_BAND_COUNT,
   bandKinds: ['bell', 'lowShelf', 'highShelf', 'notch'],
   hz: { min: 20, max: 20_000 },

@@ -125,8 +125,8 @@ function MediaCard({ m }: { m: MediaItem }) {
     <li className="group surface-raised overflow-hidden rounded-xl">
       <div className="relative aspect-video bg-black/40">
         <MediaThumb m={m} />
-        <span className="absolute top-1 left-1 rounded-[5px] bg-black/60 px-1 py-px text-[9.5px] font-semibold tracking-wide text-ink-2 uppercase">
-          {m.kind === 'image' ? 'picture' : m.kind}
+        <span className="absolute top-1 left-1 rounded-[5px] bg-black/60 px-1 py-px text-[9.5px] font-semibold text-ink-2">
+          {KIND_BADGE[m.kind]}
         </span>
         <div className="absolute inset-0 flex items-center justify-center gap-1.5 bg-black/55 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
           {m.kind === 'audio' ? (
@@ -162,7 +162,7 @@ function MediaCard({ m }: { m: MediaItem }) {
         {playing && <span className="absolute right-1 bottom-1 size-2 rounded-full bg-ok" />}
       </div>
       <div className="px-2 py-1.5">
-        <div className="truncate text-[11.5px] font-medium" title={m.name}>
+        <div className="truncate text-[11.5px] font-medium" data-tip={m.name}>
           {m.name}
         </div>
         <div className="text-[10.5px] text-ink-3">{fileSize(m.size)}</div>
@@ -247,3 +247,10 @@ function NowPlaying() {
     </div>
   );
 }
+
+/** A file's kind, on its thumbnail. */
+const KIND_BADGE: Record<MediaKind, string> = {
+  video: 'Video',
+  audio: 'Audio',
+  image: 'Picture',
+};

@@ -1,3 +1,4 @@
+import { resetLayout } from '../state/deletions';
 import { Check, PanelsTopLeft, RotateCcw } from 'lucide-react';
 import { MenuItem, MenuLabel, Popover } from '../components/Popover';
 import { DOCKS } from '../docks/registry';
@@ -10,7 +11,6 @@ export function DocksMenu() {
   const hidden = useLayoutStore((s) => s.layout.hidden);
   const show = useLayoutStore((s) => s.show);
   const hide = useLayoutStore((s) => s.hide);
-  const reset = useLayoutStore((s) => s.reset);
   return (
     <Popover
       side="top"
@@ -40,8 +40,8 @@ export function DocksMenu() {
             label="Reset layout"
             hint="Drag a panel’s header to move it"
             onSelect={() => {
-              reset();
               close();
+              void resetLayout();
             }}
           />
         </>

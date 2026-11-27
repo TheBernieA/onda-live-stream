@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   addItem,
   dropScene,
+  duplicateItem,
+  lowerItem,
+  moveItem,
   freeCorner,
   raiseItem,
   removeItem,
@@ -10,6 +13,7 @@ import {
   updateItem,
   type MediaSceneItem,
   type TextSceneItem,
+  TEXT_STYLE_DEFAULTS,
 } from './sceneItems';
 
 const place = { anchor: 'top-right' as const, x: 0, y: 0, size: 0.3, margin: 0.025 };
@@ -33,6 +37,7 @@ const txt: TextSceneItem = {
   subtitle: 'LIVE',
   accent: '',
   speed: 1,
+  ...TEXT_STYLE_DEFAULTS,
   placement: place,
   visible: true,
 };
@@ -79,5 +84,57 @@ describe('where new media goes', () => {
 
   it('ignores hidden media and text', () => {
     expect(freeCorner([{ ...pic, visible: false }, txt])).toBe('top-right');
+  });
+
+  describe('text items from an older save', () => {
+    it('load with the new style fields at their defaults', () => {
+      const old = {
+        id: 't1',
+        type: 'text',
+        template: 'title',
+        title: 'Starting soon',
+        subtitle: '',
+        accent: '',
+        speed: 1,
+        visible: true,
+        placement: place,
+      };
+      const parsed = SceneItemSchema.parse(old);
+      expect(parsed).toMatchObject(TEXT_STYLE_DEFAULTS);
+    });
+  });
+});
+
+describe('ordering and copies', () => {
+  const a = { ...pic, id: 'a' };
+  const b = { ...pic, id: 'b' };
+  const c = { ...txt, id: 'c' };
+  const all = { s: [a, b, c] };
+  const ids = (x: Record<string, { id: string }[]>): string[] => (x.s ?? []).map((i) => i.id);
+
+  it('moves an item to a place in the back-to-front order', () => {
+    expect(ids(moveItem(all, 's', 'c', 0))).toEqual(['c', 'a', 'b']);
+    expect(ids(moveItem(all, 's', 'a', 9))).toEqual(['b', 'c', 'a']);
+    expect(moveItem(all, 's', 'b', 1)).toBe(all);
+    expect(moveItem(all, 's', 'nope', 0)).toBe(all);
+  });
+
+  it('sends an item to the back', () => {
+    expect(ids(lowerItem(all, 's', 'c'))).toEqual(['c', 'a', 'b']);
+  });
+
+  it('copies an item just in front of it, nudged when placed freely', () => {
+    const free = { ...pic, id: 'f', placement: { ...place, anchor: null, x: 0.2, y: 0.99 } };
+    const next = duplicateItem({ s: [free, b] }, 's', 'f', 'f2');
+    expect(ids(next)).toEqual(['f', 'f2', 'b']);
+    expect(next.s?.[1]?.placement).toMatchObject({ x: 0.23, y: 1 });
+    // Pinned: the same spot.
+    expect(duplicateItem(all, 's', 'a', 'a2').s?.[1]?.placement).toEqual(place);
+  });
+
+  it('loads items saved before lock and names', () => {
+    const r = SceneItemSchema.safeParse(pic);
+    expect(r.success && r.data.locked).toBeFalsy();
+    expect(SceneItemSchema.safeParse({ ...pic, locked: true, label: 'Intro' }).success).toBe(true);
   });
 });

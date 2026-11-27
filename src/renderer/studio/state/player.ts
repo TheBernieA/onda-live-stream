@@ -26,3 +26,8 @@ export const usePlayerStore = create<PlayerState>()((set) => ({
   setLoop: (loop) => set({ loop }),
   setVolume: (volume) => set({ volume: Math.min(1, Math.max(0, volume)) }),
 }));
+
+// Development: a hot update would leave a second copy of this store that only part of the page
+// uses (the rest, the stream feed and the session status among them, keeps the old one), so
+// reload the page instead. The session and the stream window carry on.
+if (import.meta.hot) import.meta.hot.accept(() => location.reload());

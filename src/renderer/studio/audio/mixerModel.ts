@@ -18,7 +18,7 @@ export const BUS_INFO: Record<Bus, { short: string; name: string; hint: string }
   b: { short: 'B', name: 'Bus B · Guests', hint: 'Mix-minus sent to guests on a call' },
 };
 
-export const INPUT_KINDS = ['mic', 'desktop', 'media', 'guest'] as const;
+const INPUT_KINDS = ['mic', 'desktop', 'media', 'guest'] as const;
 export type InputKind = (typeof INPUT_KINDS)[number];
 
 const db = (lo: number, hi: number) => z.number().min(lo).max(hi);
@@ -34,7 +34,7 @@ export const CUT_SLOPES = [12, 24, 48] as const;
 export type CutSlope = (typeof CUT_SLOPES)[number];
 const Slope = z.union([z.literal(12), z.literal(24), z.literal(48)]);
 
-export const EqBandSchema = z.object({
+const EqBandSchema = z.object({
   type: z.enum(EQ_BAND_TYPES),
   /** Off: this band is left out (its settings kept). */
   on: z.boolean().default(true),
@@ -103,6 +103,9 @@ function fromThreeBand(v: unknown): unknown {
 }
 const EqSchema = z.preprocess(fromThreeBand, EqObject);
 
+/** Why desktop audio is silent: no permission (macOS: System Audio Recording), or no support. */
+export type DesktopAudioProblem = 'permission' | 'unsupported';
+
 export const ChannelSchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().min(1).max(40),
@@ -167,6 +170,12 @@ export function newChannel(id: string, name: string, kind: InputKind): Channel {
     locked: false,
     deskChannel: null,
   };
+}
+
+/** A channel's EQ and dynamics as a new channel of its kind starts (what Reset goes back to). */
+export function startingProcessing(kind: InputKind): Pick<Channel, 'eq' | 'comp' | 'gate'> {
+  const { eq, comp, gate } = newChannel('reset', 'reset', kind);
+  return { eq, comp, gate };
 }
 
 /**

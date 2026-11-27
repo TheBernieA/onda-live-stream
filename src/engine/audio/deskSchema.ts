@@ -17,7 +17,7 @@ const Address = z
   .regex(/^\/[A-Za-z0-9_/{}.-]+$/);
 
 /** An on/off control (sent as int 0/1, or float). */
-export const DeskSwitchSchema = z.object({
+const DeskSwitchSchema = z.object({
   address: Address,
   type: z.enum(['i', 'f']).default('i'),
 });
@@ -27,7 +27,7 @@ export const DeskSwitchSchema = z.object({
  * does); `normalized`: the desk takes 0…1 for that range (else the value itself). `steps`: the desk
  * takes the index of the nearest of these values.
  */
-export const DeskParamSchema = z.object({
+const DeskParamSchema = z.object({
   address: Address,
   scale: z.enum(['lin', 'log', 'steps']),
   min: z.number().default(0),
@@ -98,21 +98,6 @@ export const DeskProfileSchema = z.object({
     .optional(),
 });
 export type DeskProfile = z.infer<typeof DeskProfileSchema>;
-
-/** Where the desk is, and which profile speaks to it. */
-export const DeskSettingsSchema = z.object({
-  enabled: z.boolean().default(false),
-  profile: z.string().max(60).default('behringer-xair'),
-  host: z
-    .string()
-    .trim()
-    .max(253)
-    .regex(/^[A-Za-z0-9.:\-[\]]*$/)
-    .default(''),
-  /** 0: the profile's own port. */
-  port: z.number().int().min(0).max(65_535).default(0),
-});
-export type DeskSettings = z.infer<typeof DeskSettingsSchema>;
 
 /** A file holding a desk profile (Settings › Audio › Sound desk › Import a desk profile). */
 export const DESK_PROFILE_FORMAT = 'lampstand-desk-profile';

@@ -1,5 +1,17 @@
-import { Eye, EyeOff, Image, Type, Video, VideoOff, Webcam, type LucideIcon } from 'lucide-react';
-import { TEMPLATES } from '../text/templates';
+import {
+  AudioWaveform,
+  Eye,
+  EyeOff,
+  Image,
+  Type,
+  Video,
+  VideoOff,
+  Webcam,
+  type LucideIcon,
+} from 'lucide-react';
+import type { EffectMode } from '../effects/effect';
+import { TEMPLATES, textAspect } from '../text/templates';
+import { MASTER, VIS_ASPECT, VIS_LABEL } from '../visualizer/visualizer';
 import type { SceneItem } from './sceneItems';
 
 /**
@@ -8,12 +20,16 @@ import type { SceneItem } from './sceneItems';
  */
 
 export function itemLabel(it: SceneItem): string {
+  const own = it.label?.trim();
+  if (own) return own;
   switch (it.type) {
     case 'media':
     case 'camera':
       return it.name;
     case 'text':
-      return it.title || TEMPLATES[it.template].name;
+      return it.title.split('\n')[0]?.trim() || TEMPLATES[it.template].name;
+    case 'visualizer':
+      return 'Audio visualizer';
   }
 }
 
@@ -25,12 +41,57 @@ export function itemIcon(it: SceneItem): LucideIcon {
       return Webcam;
     case 'text':
       return Type;
+    case 'visualizer':
+      return AudioWaveform;
   }
 }
 
+const EFFECT_NAME: Record<EffectMode, string> = {
+  none: '',
+  blur: 'Blur',
+  remove: 'Background removed',
+  chroma: 'Green screen',
+};
+
+/** A short line about the item under its name in lists: its kind and what's set on it. */
+export function itemDetail(it: SceneItem): string {
+  const own = it.label?.trim();
+  switch (it.type) {
+    case 'camera':
+      return [
+        'Camera',
+        it.quality === '4k' ? '4K' : it.quality,
+        EFFECT_NAME[it.effect.mode],
+        it.follow?.on ? 'Follows you' : '',
+        it.mirror ? '' : 'Not mirrored',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    case 'media':
+      return it.kind === 'video'
+        ? ['Video', it.loop ? 'Loops' : 'Plays once', it.muted ? 'Muted' : '', own ? it.name : '']
+            .filter(Boolean)
+            .join(' · ')
+        : ['Picture', own ? it.name : ''].filter(Boolean).join(' · ');
+    case 'text':
+      return ['Text', TEMPLATES[it.template].name].join(' · ');
+    case 'visualizer':
+      return [
+        'Visualizer',
+        VIS_LABEL[it.style],
+        it.source === MASTER ? 'Master' : 'Mixer input',
+      ].join(' · ');
+  }
+}
+
+/** The name an item would have without the creator's own (for a rename field's placeholder). */
+export const defaultLabel = (it: SceneItem): string => itemLabel({ ...it, label: '' });
+
 /** Height / width of the item's box. */
 export function itemAspect(it: SceneItem): number {
-  return it.type === 'text' ? TEMPLATES[it.template].aspect : it.aspect;
+  if (it.type === 'text') return textAspect(it);
+  if (it.type === 'visualizer') return VIS_ASPECT[it.style];
+  return it.aspect;
 }
 
 /**

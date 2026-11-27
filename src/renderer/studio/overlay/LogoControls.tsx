@@ -1,3 +1,4 @@
+import { AnchorGrid } from '../components/AnchorGrid';
 import { useRef, useState, type DragEvent } from 'react';
 import { RefreshCw, Trash, Upload } from 'lucide-react';
 import { Button, IconButton } from '../components/Button';
@@ -5,7 +6,7 @@ import { Slider } from '../components/Slider';
 import { Switch } from '../components/Switch';
 import { cn } from '../lib/cn';
 import { LOGO_ACCEPT, loadLogo } from './loadLogo';
-import { ANCHORS, logoBox, type Anchor } from './logoPlacement';
+import { logoBox, type Anchor } from './logoPlacement';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 import { percent } from '../lib/format';
@@ -118,32 +119,7 @@ export function LogoControls() {
       <div className="flex gap-3">
         <div>
           <div className="mb-1.5 text-xs text-ink-2">Position</div>
-          <div
-            role="radiogroup"
-            aria-label="Logo position"
-            className="grid w-[84px] grid-cols-3 gap-1 rounded-xl border border-line bg-bg/50 p-1.5"
-          >
-            {ANCHORS.map((a) => (
-              <button
-                key={a}
-                type="button"
-                role="radio"
-                aria-checked={logo.anchor === a}
-                aria-label={a.replace('-', ' ')}
-                onClick={() => anchor(a)}
-                className="group grid aspect-square place-items-center rounded-md hover:bg-white/[0.06]"
-              >
-                <span
-                  className={cn(
-                    'size-2 rounded-[3px] transition',
-                    logo.anchor === a
-                      ? 'bg-accent scale-125'
-                      : 'bg-white/15 group-hover:bg-white/35',
-                  )}
-                />
-              </button>
-            ))}
-          </div>
+          <AnchorGrid label="Logo position" size="lg" value={logo.anchor} onChange={anchor} />
         </div>
         <p className="flex-1 self-end text-[11.5px] leading-relaxed text-ink-3">
           {logo.anchor

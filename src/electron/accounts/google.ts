@@ -1,3 +1,4 @@
+import { YOUTUBE_API } from '../youtube/client';
 import { z } from 'zod';
 import { TokenResponseSchema, type TokenResponse } from './oauth';
 
@@ -82,12 +83,9 @@ export async function youtubeChannel(
   fetchFn: Fetch,
   accessToken: string,
 ): Promise<{ id: string; name: string } | null> {
-  const res = await fetchFn(
-    'https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true',
-    {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    },
-  );
+  const res = await fetchFn(`${YOUTUBE_API}/channels?part=snippet&mine=true`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
   if (!res.ok) throw new Error(`channel lookup: ${res.status} ${await errorCode(res)}`);
   const first = ChannelsSchema.parse(await res.json()).items?.[0];
   return first ? { id: first.id, name: first.snippet.title } : null;

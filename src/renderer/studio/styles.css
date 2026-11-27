@@ -16,6 +16,9 @@
   --color-panel: #121214;
   --color-raised: #19191c;
   --color-overlay: #202024;
+  /** Tooltips; the dark well behind the EQ graph, curves and meters. */
+  --color-tip: #1f1f29;
+  --color-scope: #0e0e10;
   --color-hover: #232327;
   --color-press: #2a2a2f;
   --color-line: rgb(255 255 255 / 0.07);
@@ -25,6 +28,8 @@
   --color-ink-3: #6b6b73;
   /* State: on air, Preview (tally green), fine, warning, solo. */
   --color-live: #e5484d;
+  --color-live-hover: #ec5a5f;
+  --color-live-press: #d23f44;
   --color-preview: #30a46c;
   --color-ok: #30a46c;
   --color-warn: #f5a524;
@@ -83,6 +88,45 @@
 @keyframes marquee {
   to {
     transform: translateX(-50%);
+  }
+}
+/* Text coming on and going off (text/motion.ts): played forwards to enter, reversed to leave. */
+@keyframes tx-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes tx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(40%);
+  }
+}
+@keyframes tx-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-14%);
+  }
+}
+@keyframes tx-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes tx-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
   }
 }
 @keyframes live {

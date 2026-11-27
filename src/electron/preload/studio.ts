@@ -12,6 +12,7 @@ import {
   type LiveInfo,
   type LiveInfoResult,
   type LiveStats,
+  type YouTubeEventResult,
   type EncoderSupport,
   type DeskRead,
   type DeskResult,
@@ -192,6 +193,10 @@ const api = {
   /** Viewers and likes while live on a signed-in platform. */
   liveStats: {
     on: (cb: (s: LiveStats) => void): (() => void) => listen(Channels.liveStats, cb),
+  },
+  /** What Onda did about the YouTube event on going live (found one, made one, or couldn't). */
+  youtubeEvent: {
+    on: (cb: (r: YouTubeEventResult) => void): (() => void) => listen(Channels.youtubeEvent, cb),
   },
 } as const;
 

@@ -1,22 +1,20 @@
 import { z } from 'zod';
 import type { Fetch } from '../accounts/google';
+import { findLiveBroadcast, findUpcomingBroadcast } from '../youtube/broadcasts';
 import {
-  findLiveBroadcast,
-  findUpcomingBroadcast,
-  reasonOf,
+  YOUTUBE_API,
+  YOUTUBE_UPLOAD_API,
   YouTubeError,
   youtubeGet,
-} from '../youtube/broadcasts';
-
-export { YouTubeError } from '../youtube/broadcasts';
+  youtubeSend,
+  youtubeUpload,
+} from '../youtube/client';
 
 /**
  * Putting the stream's information on its YouTube broadcast: a broadcast is one video, so its
  * title and description are the video's (videos.update, 50 quota units) and so is its thumbnail
  * (thumbnails.set). Pure apart from the injected fetch.
  */
-
-const API = 'https://www.googleapis.com/youtube/v3';
 
 /** YouTube's limits: titles 1–100 characters, descriptions up to 5000; no angle brackets. */
 export const YOUTUBE_TITLE_MAX = 100;
@@ -58,28 +56,22 @@ export async function updateVideo(
   videoId: string,
   info: { title: string; description: string },
 ): Promise<void> {
-  const auth = { Authorization: `Bearer ${token}` };
-  const got = await fetchFn(`${API}/videos?part=snippet&id=${encodeURIComponent(videoId)}`, {
-    headers: auth,
-  });
-  if (!got.ok) throw new YouTubeError(got.status, await reasonOf(got));
-  const current = VideoSnippetSchema.parse(await got.json()).items?.[0]?.snippet;
+  const got = await youtubeGet(
+    fetchFn,
+    token,
+  )(`${YOUTUBE_API}/videos?part=snippet&id=${encodeURIComponent(videoId)}`);
+  const current = VideoSnippetSchema.parse(got).items?.[0]?.snippet;
   if (!current) throw new YouTubeError(404, 'videoNotFound');
-  const res = await fetchFn(`${API}/videos?part=snippet`, {
-    method: 'PUT',
-    headers: { ...auth, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      id: videoId,
-      snippet: {
-        ...current,
-        // videos.update needs a category; '22' (People & Blogs) is YouTube's own default.
-        categoryId: current.categoryId ?? '22',
-        title: forYouTube(info.title, YOUTUBE_TITLE_MAX) || current.title,
-        description: forYouTube(info.description, YOUTUBE_DESCRIPTION_MAX),
-      },
-    }),
+  await youtubeSend(fetchFn, token)(`${YOUTUBE_API}/videos?part=snippet`, 'PUT', {
+    id: videoId,
+    snippet: {
+      ...current,
+      // videos.update needs a category; '22' (People & Blogs) is YouTube's own default.
+      categoryId: current.categoryId ?? '22',
+      title: forYouTube(info.title, YOUTUBE_TITLE_MAX) || current.title,
+      description: forYouTube(info.description, YOUTUBE_DESCRIPTION_MAX),
+    },
   });
-  if (!res.ok) throw new YouTubeError(res.status, await reasonOf(res));
 }
 
 /** Set the video's thumbnail (JPEG or PNG, at most 2 MB). */
@@ -89,13 +81,11 @@ export async function setThumbnail(
   videoId: string,
   image: { bytes: Buffer; mime: 'image/jpeg' | 'image/png' },
 ): Promise<void> {
-  const res = await fetchFn(
-    `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`,
-    {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': image.mime },
-      body: new Uint8Array(image.bytes),
-    },
+  await youtubeUpload(
+    fetchFn,
+    token,
+    `${YOUTUBE_UPLOAD_API}/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`,
+    new Uint8Array(image.bytes),
+    image.mime,
   );
-  if (!res.ok) throw new YouTubeError(res.status, await reasonOf(res));
 }

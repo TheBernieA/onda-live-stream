@@ -10,12 +10,12 @@ type Size = 'sm' | 'md' | 'lg';
  * on-air red (going live, sending live), flat with a fine top highlight; no glows or gradients.
  */
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-ink text-bg hover:bg-white active:bg-ink-2',
+  primary: 'bg-ink text-bg enabled:hover:bg-white enabled:active:bg-ink-2',
   secondary:
-    'bg-white/[0.05] text-ink border border-line hover:bg-white/[0.08] hover:border-line-strong',
-  ghost: 'text-ink-2 hover:text-ink hover:bg-hover',
-  live: 'bg-live text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.16)] hover:bg-[#ec5a5f] active:bg-[#d23f44]',
-  danger: 'text-live hover:bg-live/10',
+    'bg-white/[0.05] text-ink border border-line enabled:hover:bg-white/[0.08] enabled:hover:border-line-strong',
+  ghost: 'text-ink-2 enabled:hover:text-ink enabled:hover:bg-hover',
+  live: 'bg-live text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.16)] enabled:hover:bg-live-hover enabled:active:bg-live-press',
+  danger: 'text-live enabled:hover:bg-live/10',
 };
 const SIZES: Record<Size, string> = {
   sm: 'h-7 px-2.5 gap-1.5 text-xs rounded-md',
@@ -39,7 +39,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={type}
       className={cn(
-        'no-drag inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap transition duration-150 disabled:pointer-events-none disabled:opacity-40',
+        'no-drag inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap transition duration-150 disabled:cursor-not-allowed disabled:opacity-40',
         VARIANTS[variant],
         SIZES[size],
         className,
@@ -85,13 +85,13 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       data-tip={label}
       data-tip-side={tipSide}
       className={cn(
-        'no-drag inline-flex shrink-0 items-center justify-center rounded-lg transition duration-150 disabled:pointer-events-none disabled:opacity-40',
+        'no-drag inline-flex shrink-0 items-center justify-center rounded-lg transition duration-150 disabled:cursor-not-allowed disabled:opacity-40',
         size === 'sm' ? 'size-6' : 'size-8',
         active
           ? 'bg-accent/20 text-accent'
           : tone === 'danger'
-            ? 'text-ink-3 hover:bg-live/15 hover:text-live'
-            : 'text-ink-3 hover:bg-hover hover:text-ink',
+            ? 'text-ink-3 enabled:hover:bg-live/15 enabled:hover:text-live'
+            : 'text-ink-3 enabled:hover:bg-hover enabled:hover:text-ink',
         className,
       )}
       {...rest}

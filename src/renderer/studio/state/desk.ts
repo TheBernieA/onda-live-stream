@@ -6,6 +6,9 @@ import { DeskProfileSchema, type DeskProfile } from '../../../engine/audio/deskS
 import type { DeskTargetArg } from '../contract';
 import { persisted } from '../lib/persisted';
 
+/** The desk profile a new studio (and a forgotten profile) starts with. */
+export const DEFAULT_DESK_PROFILE = 'behringer-xair';
+
 const DeskSchema = z.object({
   enabled: z.boolean(),
   profile: z.string().max(60),
@@ -27,7 +30,7 @@ export const useDeskStore = create<DeskState>()(
   persist(
     (set) => ({
       enabled: false,
-      profile: 'behringer-xair',
+      profile: DEFAULT_DESK_PROFILE,
       host: '',
       port: 0,
       custom: [],
@@ -54,3 +57,8 @@ export function deskTarget(): DeskTargetArg | null {
   const profile = deskProfileOf(s);
   return s.enabled && s.host && profile ? { profile, host: s.host, port: s.port } : null;
 }
+
+// Development: a hot update would leave a second copy of this store that only part of the page
+// uses (the rest, the stream feed and the session status among them, keeps the old one), so
+// reload the page instead. The session and the stream window carry on.
+if (import.meta.hot) import.meta.hot.accept(() => location.reload());

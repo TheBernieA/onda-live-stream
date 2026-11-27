@@ -1,16 +1,11 @@
 import type { Logger } from '../../engine/logger';
 import type { Fetch } from '../accounts/google';
 import type { IngestView, KeyChannel, LiveStats } from '../ipcContract';
-import {
-  broadcastStats,
-  findLiveBroadcast,
-  ingestView,
-  YouTubeError,
-  youtubeGet,
-} from './broadcasts';
+import { broadcastStats, findLiveBroadcast, ingestView } from './broadcasts';
+import { isQuota, YouTubeError, youtubeGet } from './client';
 
 /** Between readings while live (each is one or two cheap API calls). */
-export const STATS_POLL_MS = 30_000;
+const STATS_POLL_MS = 30_000;
 /** The first reading, a moment after going live (YouTube needs a few seconds to open it). */
 const FIRST_MS = 8_000;
 
@@ -22,6 +17,8 @@ export interface LiveStatsDeps {
   dropToken: (channelId: string) => void;
   fetch: Fetch;
   post: (s: LiveStats) => void;
+  /** YouTube receives a key's stream but no event uses it (Onda can make one). */
+  onUnbound?: (channel: { id: string; name: string }, streamId: string) => void;
   log: Logger;
   schedule?: (fn: () => void, ms: number) => () => void;
 }
@@ -123,7 +120,10 @@ export class LiveStatsService {
     if (t?.state !== 'channel' || !t.streamId) return null;
     const token = await this.d.accessToken(t.id);
     if (!token) return null;
-    return ingestView(youtubeGet(this.d.fetch, token), t.streamId).catch(() => null);
+    const view = await ingestView(youtubeGet(this.d.fetch, token), t.streamId).catch(() => null);
+    if (view?.stream === 'active' && view.broadcast === null)
+      this.d.onUnbound?.({ id: t.id, name: t.name }, t.streamId);
+    return view;
   }
 
   /** One line whenever YouTube's view changes: what it sees is what viewers get. */
@@ -157,7 +157,7 @@ export class LiveStatsService {
 
   private failure(err: unknown): LiveStats {
     const reason = err instanceof YouTubeError ? err.reason : '';
-    const quota = reason === 'quotaExceeded' || reason === 'dailyLimitExceeded';
+    const quota = isQuota(reason);
     if (!quota)
       this.d.log.warn('live stats refused', {
         status: err instanceof YouTubeError ? err.status : 0,
