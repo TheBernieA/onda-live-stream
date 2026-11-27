@@ -231,7 +231,7 @@ export function ChannelWindow({ mode }: { mode: 'floating' | 'docked' }) {
         )}
       >
         <ChannelPicker ch={ch} />
-        <div className="h-2 w-24 shrink-0" title="Level after the fader">
+        <div className="h-2 w-24 shrink-0" data-tip="Level after the fader">
           <StereoMeter tap={ch.id} />
         </div>
         <span className="flex-1" />
@@ -247,7 +247,7 @@ export function ChannelWindow({ mode }: { mode: 'floating' | 'docked' }) {
           <button
             type="button"
             disabled={off}
-            title={
+            data-tip={
               tab === 'eq'
                 ? 'Put the EQ back as a new channel starts'
                 : 'Put the gate and compressor back as a new channel starts'
@@ -266,7 +266,7 @@ export function ChannelWindow({ mode }: { mode: 'floating' | 'docked' }) {
             type="button"
             aria-pressed={!ch.eq.on}
             disabled={off}
-            title="Hear the channel without its EQ (the cuts stay on), to compare"
+            data-tip="Hear the channel without its EQ (the cuts stay on), to compare"
             onClick={() => setEq(ch.id, { on: !ch.eq.on })}
             className={cn(
               'flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition disabled:opacity-40',

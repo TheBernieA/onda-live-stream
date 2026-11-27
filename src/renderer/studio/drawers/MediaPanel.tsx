@@ -162,7 +162,7 @@ function MediaCard({ m }: { m: MediaItem }) {
         {playing && <span className="absolute right-1 bottom-1 size-2 rounded-full bg-ok" />}
       </div>
       <div className="px-2 py-1.5">
-        <div className="truncate text-[11.5px] font-medium" title={m.name}>
+        <div className="truncate text-[11.5px] font-medium" data-tip={m.name}>
           {m.name}
         </div>
         <div className="text-[10.5px] text-ink-3">{fileSize(m.size)}</div>

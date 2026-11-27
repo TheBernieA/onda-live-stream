@@ -47,7 +47,7 @@ function SceneCard({ scene, index }: { scene: Scene; index: number }) {
         onDoubleClick={() => setRenaming(true)}
         aria-pressed={inEdit || live}
         aria-label={scene.name}
-        title="Click to select · double-click to rename"
+        data-tip="Click to select · double-click to rename"
         className={cn(
           'relative block aspect-video w-full overflow-hidden rounded-lg bg-raised text-left ring-1 transition duration-150',
           // Tally: red on air, green in Preview (red wins when both).

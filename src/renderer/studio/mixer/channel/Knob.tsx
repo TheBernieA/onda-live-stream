@@ -117,7 +117,7 @@ export function Knob({
         aria-valuenow={Math.round(p * 100)}
         aria-valuetext={text}
         aria-disabled={disabled || undefined}
-        title={onReset ? `${label}: ${text} (double-click to reset)` : `${label}: ${text}`}
+        data-tip={onReset ? `${label}: ${text} (double-click to reset)` : `${label}: ${text}`}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}

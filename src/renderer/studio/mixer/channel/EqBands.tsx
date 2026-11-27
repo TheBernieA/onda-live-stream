@@ -73,7 +73,7 @@ function NodeChips({
             role="tab"
             aria-selected={selected}
             aria-label={name}
-            title={`${name} · ${formatHz(p.hz)}`}
+            data-tip={`${name} · ${formatHz(p.hz)}`}
             onClick={() => onSelect(id)}
             className={`flex h-[30px] ${compact ? 'w-[36px] justify-center' : 'w-[74px]'} items-center gap-1.5 rounded-md px-1.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${selected ? 'bg-press' : 'bg-raised hover:bg-hover'}`}
             style={selected ? { boxShadow: `inset 0 0 0 1px ${colour}` } : undefined}
