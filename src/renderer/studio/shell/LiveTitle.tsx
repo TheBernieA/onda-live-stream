@@ -1,4 +1,4 @@
-import { StackedField, TextArea } from '../components/Field';
+import { StackedField, TextArea, TextInput } from '../components/Field';
 import { useEffect, useState } from 'react';
 import { Captions, Check, ImagePlus, Images, LogIn, TriangleAlert, X } from 'lucide-react';
 import { Button } from '../components/Button';
@@ -83,7 +83,11 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
   const results = useLiveInfoStore((s) => s.results);
   const apply = useLiveInfoStore((s) => s.apply);
   const live = useSessionStore((s) => s.status?.streaming ?? false);
-  const canApply = synced.some((d) => PLATFORMS[d.platform].info.signIn === 'youtube');
+  // YouTube channels, and Facebook destinations going live on a Page, can take it from here.
+  const canApply = synced.some(
+    (d) =>
+      PLATFORMS[d.platform].info.signIn === 'youtube' || (d.platform === 'facebook' && !!d.page),
+  );
 
   return (
     <Modal
@@ -99,7 +103,9 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
           <Button
             disabled={!canApply || applying}
             onClick={() => void apply(false)}
-            data-tip={canApply ? undefined : 'Connect a YouTube channel to apply from Onda'}
+            data-tip={
+              canApply ? undefined : 'Connect YouTube or Facebook (with a Page) to apply from Onda'
+            }
           >
             {applying ? 'Applying…' : 'Apply now'}
           </Button>
@@ -117,7 +123,7 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
             aside={limit !== undefined ? `${length}/${limit}` : undefined}
             asideWarn={titleOver}
           >
-            <input
+            <TextInput
               autoFocus
               value={title}
               maxLength={500}
@@ -125,8 +131,8 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
               placeholder="What’s your stream about?"
               aria-label="Title"
               className={cn(
-                'h-9 w-full rounded-lg border bg-bg/70 px-3 text-[13.5px] font-medium outline-none placeholder:font-normal placeholder:text-ink-3 focus:border-accent/60',
-                titleOver ? 'border-warn/60' : 'border-line',
+                'w-full font-medium placeholder:font-normal',
+                titleOver && '!border-warn/60',
               )}
             />
           </StackedField>
