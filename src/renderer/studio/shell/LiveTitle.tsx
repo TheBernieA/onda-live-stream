@@ -1,6 +1,6 @@
 import { StackedField, TextArea } from '../components/Field';
 import { useEffect, useState } from 'react';
-import { Captions, Check, ImagePlus, LogIn, TriangleAlert, Upload, X } from 'lucide-react';
+import { Captions, Check, ImagePlus, Images, LogIn, TriangleAlert, X } from 'lucide-react';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { PlatformMark } from '../components/PlatformMark';
@@ -162,7 +162,10 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** The 16:9 thumbnail: a picture from Media, or a new one; YouTube shows it at 1280×720. */
+/**
+ * The 16:9 thumbnail: clicking the box picks a picture from the computer (added to Media);
+ * pictures already in Media are one click away under it. YouTube shows it at 1280×720.
+ */
 function Thumbnail() {
   const thumbnailId = useStudioStore((s) => s.thumbnailId);
   const setThumbnail = useStudioStore((s) => s.setThumbnail);
@@ -183,7 +186,8 @@ function Thumbnail() {
       <span className="text-xs font-medium text-ink-2">Thumbnail</span>
       <button
         type="button"
-        onClick={() => setChoosing((c) => !c)}
+        onClick={() => void upload()}
+        aria-label={thumbnailId ? 'Change the thumbnail' : 'Add a thumbnail'}
         className={cn(
           'group relative aspect-video overflow-hidden rounded-lg border transition',
           thumbnailId ? 'border-line' : 'border-dashed border-line-strong hover:border-accent/60',
@@ -204,18 +208,30 @@ function Thumbnail() {
           </span>
         )}
       </button>
-      {thumbnailId && (
-        <button
-          type="button"
-          onClick={() => setThumbnail(null)}
-          className="flex items-center gap-1 self-start text-[11px] text-ink-3 hover:text-live"
-        >
-          <X size={11} /> Remove
-        </button>
-      )}
-      {choosing && (
+      <div className="flex items-center gap-3">
+        {pictures.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setChoosing((c) => !c)}
+            aria-expanded={choosing}
+            className="flex items-center gap-1 text-[11px] text-accent hover:underline"
+          >
+            <Images size={11} /> {choosing ? 'Hide Media' : 'Choose from Media'}
+          </button>
+        )}
+        {thumbnailId && (
+          <button
+            type="button"
+            onClick={() => setThumbnail(null)}
+            className="flex items-center gap-1 text-[11px] text-ink-3 hover:text-live"
+          >
+            <X size={11} /> Remove
+          </button>
+        )}
+      </div>
+      {choosing && pictures.length > 0 && (
         <div className="flex flex-col gap-2 rounded-lg border border-line bg-raised p-2">
-          {pictures.length > 0 && (
+          {
             <ul className="grid max-h-40 grid-cols-3 gap-1.5 overflow-y-auto">
               {pictures.map((m) => (
                 <li key={m.id}>
@@ -239,10 +255,7 @@ function Thumbnail() {
                 </li>
               ))}
             </ul>
-          )}
-          <Button size="sm" icon={Upload} onClick={() => void upload()}>
-            Upload a picture
-          </Button>
+          }
         </div>
       )}
     </div>
