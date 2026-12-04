@@ -42,6 +42,12 @@ export const Channels = {
   chatEvent: 'onda:chat:event',
   /** main → page: an account was connected, disconnected or dropped by its platform. */
   accountsChanged: 'onda:account:changed',
+  /** main → page: the code to type while a sign-in waits for it (Facebook), or null. */
+  accountCode: 'onda:account:code',
+  /** The Facebook Pages the signed-in people can go live on (ids and names). */
+  facebookPages: 'onda:facebook:pages',
+  /** main → page: FacebookLiveResult (Onda made a Page's live video on going live). */
+  facebookLive: 'onda:facebook-live',
   /** main → page: LiveStats (viewers, likes) while live on a signed-in platform. */
   liveStats: 'onda:live-stats',
   /** main → page: YouTubeEventResult (Onda found or made the YouTube event on going live). */
@@ -104,8 +110,26 @@ export type PresetImport =
   | { kind: 'unreadable'; file: string };
 
 /** Platforms Onda can sign in to so far. */
-export const ACCOUNT_PLATFORMS = ['youtube'] as const;
+export const ACCOUNT_PLATFORMS = ['youtube', 'facebook'] as const;
 export type AccountPlatform = (typeof ACCOUNT_PLATFORMS)[number];
+
+/** The code to type while a sign-in waits for it (Facebook's Login for Devices). */
+export interface AccountCode {
+  platform: AccountPlatform;
+  userCode: string;
+  /** Where to type it (Onda opens it in the browser). */
+  verificationUri: string;
+  /** When the code runs out (ms since 1970). */
+  expiresAt: number;
+}
+
+/** A Facebook Page a signed-in person can go live on (never its token). */
+export interface FacebookPage {
+  id: string;
+  name: string;
+  /** Who signed in with it. */
+  personId: string;
+}
 
 /** What the page learns about a connected channel: its id and name, never a token. */
 export interface ConnectedAccount {
@@ -148,6 +172,8 @@ export type ConnectFailure =
   | 'scopes'
   /** The Google account has no YouTube channel. */
   | 'noChannel'
+  /** The Facebook account manages no Page Onda can go live on. */
+  | 'noPages'
   | 'timeout'
   | 'failed';
 export type ConnectResult =
@@ -245,6 +271,11 @@ export type YouTubeEventResult =
   | { state: 'existing'; channel: string }
   | { state: 'created'; channel: string; privacy: BroadcastPrivacy; videoId: string }
   | { state: 'failed'; channel: string; reason: string };
+
+/** What Onda did about a Facebook Page's live video on going live. */
+export type FacebookLiveResult =
+  | { state: 'created'; page: string; videoId: string }
+  | { state: 'failed'; page: string; reason: string };
 
 /** What happened on one account when the information was applied. */
 export interface LiveInfoResult {

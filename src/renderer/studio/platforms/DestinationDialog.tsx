@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUpRight, Eye, EyeOff, KeyRound, Lock } from 'lucide-rea
 import { Button } from '../components/Button';
 import { StackedField, SwitchRow, TextInput } from '../components/Field';
 import { Segmented } from '../components/Segmented';
+import { Dropdown } from '../components/Dropdown';
 import { Modal } from '../components/Modal';
 import { PlatformMark } from '../components/PlatformMark';
 import { forgetStreamKey } from '../state/deletions';
@@ -15,7 +16,7 @@ import {
   type BroadcastLatency,
   type BroadcastPrivacy,
 } from '../contract';
-import { useChannels } from '../state/accounts';
+import { useAccountsStore, useChannels } from '../state/accounts';
 import { AccountConnect } from './AccountConnect';
 import { ChannelKeyPicker, KeyChannelLine, type PickedKey } from './ChannelKeys';
 import { checkDestination, isDefaultName } from './destinationForm';
@@ -115,7 +116,10 @@ function DestinationFormView({
   const takeChannelKey = useStreamKeysStore((s) => s.takeChannelKey);
   const refresh = useStreamKeysStore((s) => s.refresh);
   const youtubeChannels = useChannels('youtube');
-  const channels = isAccountPlatform(platform) ? youtubeChannels : [];
+  // Keys picked from a connected channel: YouTube's. Facebook picks a Page instead (below).
+  const channels = platform === 'youtube' ? youtubeChannels : [];
+  const facebookPages = useAccountsStore((s) => s.facebookPages);
+  const [page, setPage] = useState<Destination['page'] | null>(editing?.page ?? null);
   const notify = useUiStore((s) => s.notify);
 
   const [name, setName] = useState(
@@ -145,7 +149,19 @@ function DestinationFormView({
     void identify([editing.id]);
   }, [editing, refresh, identify]);
 
-  const checked = checkDestination({ platform, name, server, key }, hasKey || picked !== null);
+  const choosePage = (id: string): void => {
+    const p = facebookPages.find((x) => x.id === id);
+    const next = p ? { id: p.id, name: p.name } : null;
+    setPage(next);
+    if (next && isDefaultName(name, info.name)) setName(next.name);
+  };
+  // A Facebook Page brings its own stream address at go-live: no key needed.
+  const usesPage = platform === 'facebook' && page !== null;
+
+  const checked = checkDestination(
+    { platform, name, server, key },
+    hasKey || picked !== null || usesPage,
+  );
   const problems = tried ? checked.problems : {};
   const usesKey = info.server !== 'address';
 
@@ -159,6 +175,7 @@ function DestinationFormView({
       syncTitle: info.hasTitle && syncTitle,
       privacy,
       latency,
+      ...(platform === 'facebook' ? { page: page ?? undefined } : {}),
     };
     const id = editing ? editing.id : add({ platform, ...fields });
     if (editing) update(editing.id, fields);
@@ -260,6 +277,30 @@ function DestinationFormView({
           </StackedField>
         )}
 
+        {platform === 'facebook' && facebookPages.length > 0 && (
+          <StackedField
+            label="Go live on"
+            hint={
+              usesPage
+                ? 'Onda makes the live video on this Page when you go live, with your live title and description. No stream key needed.'
+                : 'Pick a Page, or paste a stream key below (for your profile or a group).'
+            }
+          >
+            {() => (
+              <Dropdown
+                label="Go live on"
+                value={page?.id ?? ''}
+                onChange={choosePage}
+                className="w-full"
+                options={[
+                  ...facebookPages.map((p) => ({ value: p.id, label: p.name, hint: 'Page' })),
+                  { value: '', label: 'A stream key I paste', hint: 'Profile or group' },
+                ]}
+              />
+            )}
+          </StackedField>
+        )}
+
         {usesKey && channels.length > 0 && (
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-ink-2">
@@ -277,7 +318,7 @@ function DestinationFormView({
           </div>
         )}
 
-        {usesKey && (
+        {usesKey && !usesPage && (
           <StackedField
             label={channels.length > 0 ? 'Or paste a stream key' : 'Stream key'}
             hint={
@@ -317,11 +358,11 @@ function DestinationFormView({
           </StackedField>
         )}
 
-        {usesKey && editing && hasKey && !picked && !key && isAccountPlatform(platform) && (
+        {usesKey && editing && hasKey && !picked && !key && platform === 'youtube' && (
           <KeyChannelLine id={editing.id} />
         )}
 
-        {usesKey && (
+        {usesKey && !usesPage && (
           <div className="flex items-start gap-2.5 rounded-xl bg-accent/[0.07] px-3 py-2.5 text-xs leading-relaxed text-ink-2">
             <KeyRound size={14} className="mt-0.5 shrink-0 text-accent" />
             <span className="flex-1">

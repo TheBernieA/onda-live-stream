@@ -1,5 +1,10 @@
 import { create } from 'zustand';
-import type { AccountPlatform, LiveStats, YouTubeEventResult } from '../contract';
+import type {
+  AccountPlatform,
+  FacebookLiveResult,
+  LiveStats,
+  YouTubeEventResult,
+} from '../contract';
 import { useUiStore } from './ui';
 
 interface LiveStatsState {
@@ -124,4 +129,28 @@ export function followYouTubeEvents(): () => void {
     const n = youtubeEventNotice(r);
     if (n) useUiStore.getState().notify(n);
   });
+}
+
+/** What to tell the creator about a Facebook Page's live video on going live. */
+export function facebookLiveNotice(r: FacebookLiveResult): {
+  tone: 'info' | 'error';
+  title: string;
+  body: string;
+} {
+  return r.state === 'created'
+    ? {
+        tone: 'info',
+        title: 'Live on Facebook',
+        body: `Onda made the live video on ${r.page}. It ends when you end the stream and stays on the Page as a video.`,
+      }
+    : {
+        tone: 'error',
+        title: `Couldn’t go live on ${r.page}`,
+        body: r.reason,
+      };
+}
+
+/** Tells the creator what Onda did on each Facebook Page (for as long as the page is open). */
+export function followFacebookLive(): () => void {
+  return window.onda.facebook.onLive((r) => useUiStore.getState().notify(facebookLiveNotice(r)));
 }

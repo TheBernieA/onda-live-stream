@@ -94,7 +94,10 @@ describe('Accounts.connect (YouTube)', () => {
     expect(JSON.parse(t.secrets.all.get(accountSecretName('youtube')) ?? '')).toEqual([
       { refreshToken: 'rt', id: 'UC1', name: 'My Channel' },
     ]);
-    expect(await t.accounts.status()).toEqual({ youtube: [{ id: 'UC1', name: 'My Channel' }] });
+    expect(await t.accounts.status()).toEqual({
+      youtube: [{ id: 'UC1', name: 'My Channel' }],
+      facebook: [],
+    });
   });
 
   it('keeps several channels; the same channel again replaces its sign-in', async () => {
@@ -116,6 +119,7 @@ describe('Accounts.connect (YouTube)', () => {
         { id: 'UC2', name: 'Brand' },
         { id: 'UC1', name: 'Personal (renamed)' },
       ],
+      facebook: [],
     });
   });
 
@@ -125,7 +129,10 @@ describe('Accounts.connect (YouTube)', () => {
       accountSecretName('youtube'),
       JSON.stringify({ refreshToken: 'rt', id: 'UC9', name: 'Old' }),
     );
-    expect(await t.accounts.status()).toEqual({ youtube: [{ id: 'UC9', name: 'Old' }] });
+    expect(await t.accounts.status()).toEqual({
+      youtube: [{ id: 'UC9', name: 'Old' }],
+      facebook: [],
+    });
   });
 
   it('reports a refusal or a cancel without calling Google', async () => {
@@ -175,7 +182,7 @@ describe('Accounts.disconnect', () => {
     await t.accounts.connect('youtube');
     await t.accounts.disconnect('youtube', 'UC1');
     expect(t.calls.at(-1)).toBe(GOOGLE.revoke);
-    expect(await t.accounts.status()).toEqual({ youtube: [] });
+    expect(await t.accounts.status()).toEqual({ youtube: [], facebook: [] });
     expect(t.secrets.all.size).toBe(0);
   });
 });

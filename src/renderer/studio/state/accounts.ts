@@ -1,5 +1,12 @@
 import { create } from 'zustand';
-import type { AccountPlatform, AccountStatus, ConnectedAccount, ConnectFailure } from '../contract';
+import type {
+  AccountCode,
+  AccountPlatform,
+  AccountStatus,
+  ConnectedAccount,
+  ConnectFailure,
+  FacebookPage,
+} from '../contract';
 
 /**
  * Connected platform channels, as the page knows them: ids and names. One Google account can
@@ -9,6 +16,10 @@ interface AccountsState {
   accounts: Partial<AccountStatus>;
   /** The platform whose sign-in is open in the browser. */
   connecting: AccountPlatform | null;
+  /** The code to type while a sign-in waits for it (Facebook), or null. */
+  code: AccountCode | null;
+  /** The Facebook Pages the signed-in people can go live on. */
+  facebookPages: FacebookPage[];
   refresh: () => Promise<void>;
   /** Sign in in the browser; the channel when it worked, else why it stopped. */
   connect: (
@@ -24,14 +35,20 @@ export const useAccountsStore = create<AccountsState>()((set, get) => {
   return {
     accounts: {},
     connecting: null,
+    code: null,
+    facebookPages: [],
     refresh: async () => {
       // Main says when accounts change behind the page's back (Google revoked access).
       if (!listening) {
         listening = true;
         window.onda.accounts.onChange(() => void get().refresh());
+        window.onda.accounts.onCode((code) => set({ code }));
       }
       const accounts = await window.onda.accounts.status();
       if (accounts) set({ accounts });
+      // Facebook goes live on Pages: list them for the destinations to pick from.
+      const pages = accounts?.facebook.length ? await window.onda.facebook.pages() : [];
+      set({ facebookPages: pages ?? [] });
     },
     connect: async (platform) => {
       set({ connecting: platform });
@@ -44,7 +61,7 @@ export const useAccountsStore = create<AccountsState>()((set, get) => {
     },
     cancel: () => {
       void window.onda.accounts.cancel();
-      set({ connecting: null });
+      set({ connecting: null, code: null });
     },
     disconnect: async (platform, channelId) => {
       await window.onda.accounts.disconnect(platform, channelId);

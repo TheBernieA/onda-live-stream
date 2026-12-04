@@ -152,7 +152,9 @@ function Tile({
         <span
           className={cn(
             'absolute inset-x-0 bottom-0 truncate bg-black/65 px-1.5 py-0.5 text-left text-[10.5px] text-white transition-opacity',
-            on ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
+            on
+              ? 'opacity-100'
+              : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
           )}
         >
           {label}

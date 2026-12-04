@@ -220,7 +220,7 @@ describe('ChatHub', () => {
         on = v;
         for (const l of listeners) l();
       },
-      status: () => Promise.resolve({ youtube: on ? [{ id: 'A', name: 'ch' }] : [] }),
+      status: () => Promise.resolve({ youtube: on ? [{ id: 'A', name: 'ch' }] : [], facebook: [] }),
       accessToken: () => Promise.resolve('at'),
       dropAccess: () => undefined,
       onChange: (fn) => {
@@ -265,6 +265,7 @@ describe('ChatHub channels', () => {
             { id: 'A', name: 'a' },
             { id: 'B', name: 'b' },
           ],
+          facebook: [],
         }),
       accessToken: (_p, id) => {
         asked.push(id);
@@ -296,7 +297,7 @@ describe('ChatHub.send', () => {
   it('a platform that throws (network gone) answers false instead of failing the send', async () => {
     let online = true;
     const acc: AccountsLike = {
-      status: () => Promise.resolve({ youtube: [{ id: 'A', name: 'ch' }] }),
+      status: () => Promise.resolve({ youtube: [{ id: 'A', name: 'ch' }], facebook: [] }),
       accessToken: () => (online ? Promise.resolve('at') : Promise.reject(new Error('offline'))),
       dropAccess: () => undefined,
       onChange: () => () => undefined,

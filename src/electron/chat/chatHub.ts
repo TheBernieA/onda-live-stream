@@ -10,8 +10,11 @@ import {
 import { realSchedule, type ChatProvider, type ProviderDeps } from './provider';
 import { YouTubeChat } from './youtubeChat';
 
-/** A platform's chat provider. A new platform = an entry here (and in ACCOUNT_PLATFORMS). */
-const PROVIDERS: Record<AccountPlatform, (d: ProviderDeps) => ChatProvider> = {
+/**
+ * A platform's chat provider. A new platform = an entry here (and in ACCOUNT_PLATFORMS); a
+ * platform without one (Facebook, for now) has no chat in Onda.
+ */
+const PROVIDERS: Partial<Record<AccountPlatform, (d: ProviderDeps) => ChatProvider>> = {
   youtube: (d) => new YouTubeChat(d),
 };
 
@@ -80,6 +83,8 @@ export class ChatHub {
       .then(async () => {
         const connected = this.watching ? await this.d.accounts.status() : null;
         for (const p of ACCOUNT_PLATFORMS) {
+          const make = PROVIDERS[p];
+          if (!make) continue;
           const channels = connected?.[p] ?? [];
           let want: string | null = null;
           if (channels.length) {
@@ -92,7 +97,7 @@ export class ChatHub {
             this.providers.delete(p);
           }
           if (want && !this.providers.has(p)) {
-            const provider = PROVIDERS[p](this.depsFor(p, want));
+            const provider = make(this.depsFor(p, want));
             this.providers.set(p, { channelId: want, provider });
             provider.start();
           }

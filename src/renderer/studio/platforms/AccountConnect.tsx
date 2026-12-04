@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { CheckCircle2, ExternalLink, LogIn, Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, CheckCircle2, Copy, ExternalLink, LogIn, Plus } from 'lucide-react';
 import type { AccountPlatform, ConnectFailure } from '../contract';
 import { Button } from '../components/Button';
 import { useAccountsStore, useChannels } from '../state/accounts';
@@ -7,35 +7,64 @@ import { disconnectAccount } from '../state/deletions';
 import { useUiStore } from '../state/ui';
 import { PLATFORMS } from './platforms';
 
+type Failure = Exclude<ConnectFailure, 'cancelled'>;
+type Words = { title: string; body: string };
+
 /** Why a sign-in stopped, as the creator should hear it (cancelled says nothing). */
-const FAILURES: Record<Exclude<ConnectFailure, 'cancelled'>, { title: string; body: string }> = {
-  notConfigured: {
-    title: 'Sign-in isn’t set up in this build',
-    body: 'Onda was built without its Google client secret (.env.local).',
+function failureWords(platform: AccountPlatform, f: Failure): Words {
+  const name = PLATFORMS[platform].name;
+  const by = platform === 'facebook' ? 'Facebook' : 'Google';
+  const words: Record<Failure, Words> = {
+    notConfigured: {
+      title: 'Sign-in isn’t set up in this build',
+      body:
+        platform === 'facebook'
+          ? 'Onda was built without its Facebook app ID and client token (.env.local).'
+          : 'Onda was built without its Google client secret (.env.local).',
+    },
+    denied: { title: 'Sign-in cancelled', body: 'Nothing was connected.' },
+    scopes: {
+      title: 'Onda needs every permission',
+      body: `Some permissions were turned off on ${by}’s page. Connect again and leave them all on.`,
+    },
+    noChannel: {
+      title: 'No YouTube channel on that account',
+      body: 'Create a channel in YouTube Studio, or pick the account (or brand account) that has one.',
+    },
+    noPages: {
+      title: 'No Facebook Page to go live on',
+      body: 'Onda goes live on Pages you manage. Create a Page (or ask to be made an admin), then connect again. To stream to your profile, paste a stream key instead.',
+    },
+    timeout: {
+      title: 'Sign-in timed out',
+      body: 'Nothing was connected. Try again when you’re ready.',
+    },
+    failed: {
+      title: 'Couldn’t connect',
+      body: `${by} didn’t accept the sign-in to ${name}. Check your connection and try again.`,
+    },
+  };
+  return words[f];
+}
+
+/** What connecting does, per platform. */
+const PITCH: Record<AccountPlatform, { title: string; body: string; another: string }> = {
+  youtube: {
+    title: 'Connect your YouTube channel',
+    body: 'Sign in with Google and pick the channel. Onda then finds its stream key, chat and viewers. Onda never sees your password.',
+    another: 'Another channel, from this Google account (a Brand Account) or another one',
   },
-  denied: { title: 'Sign-in cancelled', body: 'Nothing was connected.' },
-  scopes: {
-    title: 'Onda needs every permission',
-    body: 'Some permissions were unticked on Google’s page. Connect again and leave them all on.',
-  },
-  noChannel: {
-    title: 'No YouTube channel on that account',
-    body: 'Create a channel in YouTube Studio, or pick the account (or brand account) that has one.',
-  },
-  timeout: {
-    title: 'Sign-in timed out',
-    body: 'Nothing was connected. Try again when you’re ready.',
-  },
-  failed: {
-    title: 'Couldn’t connect',
-    body: 'Google didn’t accept the sign-in. Check your connection and try again.',
+  facebook: {
+    title: 'Connect Facebook',
+    body: 'Sign in on Facebook with a short code, then pick the Page to go live on. Onda makes the live video for you, so there’s no key to copy. Onda never sees your password.',
+    another: 'Another Facebook account (its Pages are added to the list)',
   },
 };
 
 /**
- * The platform channels behind a destination: each connected channel (with Disconnect), and
- * connecting another. One Google account can hold several YouTube channels (Brand Accounts);
- * Google asks which one at each sign-in.
+ * The platform accounts behind a destination: each connected one (with Disconnect), and
+ * connecting another. YouTube: one channel per sign-in (Brand Accounts included). Facebook: a
+ * person, whose Pages the destination then picks from.
  */
 export function AccountConnect({ platform }: { platform: AccountPlatform }) {
   const channels = useChannels(platform);
@@ -45,6 +74,7 @@ export function AccountConnect({ platform }: { platform: AccountPlatform }) {
   const cancel = useAccountsStore((s) => s.cancel);
   const notify = useUiStore((s) => s.notify);
   const name = PLATFORMS[platform].name;
+  const pitch = PITCH[platform];
 
   useEffect(() => {
     void refresh();
@@ -53,11 +83,13 @@ export function AccountConnect({ platform }: { platform: AccountPlatform }) {
   const start = async (): Promise<void> => {
     const result = await connect(platform);
     if ('failure' in result && result.failure !== 'cancelled')
-      notify({ tone: 'error', ...FAILURES[result.failure] });
+      notify({ tone: 'error', ...failureWords(platform, result.failure) });
   };
 
   if (waiting) {
-    return (
+    return platform === 'facebook' ? (
+      <DeviceCode onCancel={cancel} />
+    ) : (
       <div className="flex items-center gap-2.5 rounded-xl border border-accent/30 bg-accent/[0.07] px-3 py-2.5">
         <ExternalLink size={16} className="shrink-0 text-accent" />
         <div className="min-w-0 flex-1">
@@ -95,9 +127,10 @@ export function AccountConnect({ platform }: { platform: AccountPlatform }) {
           type="button"
           onClick={() => void start()}
           className="flex items-center gap-1.5 self-start px-1 text-xs text-accent hover:underline"
-          data-tip={`Another channel, from this Google account (a Brand Account) or another one`}
+          data-tip={pitch.another}
         >
-          <Plus size={12} /> Connect another {name} channel
+          <Plus size={12} /> Connect another {name}{' '}
+          {platform === 'facebook' ? 'account' : 'channel'}
         </button>
       </div>
     );
@@ -106,15 +139,72 @@ export function AccountConnect({ platform }: { platform: AccountPlatform }) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5">
       <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-medium">Connect your {name} channel</div>
-        <div className="text-xs text-ink-3">
-          Sign in with Google and pick the channel. Onda then finds its stream key, chat and
-          viewers. Onda never sees your password.
-        </div>
+        <div className="text-[13px] font-medium">{pitch.title}</div>
+        <div className="text-xs text-ink-3">{pitch.body}</div>
       </div>
       <Button size="sm" variant="primary" icon={LogIn} onClick={() => void start()}>
         Connect
       </Button>
+    </div>
+  );
+}
+
+/**
+ * Facebook's sign-in code: Onda opened Facebook's page in the browser; the person types this
+ * there (or opens the page again from here) and says yes. Onda notices by itself.
+ */
+function DeviceCode({ onCancel }: { onCancel: () => void }) {
+  const code = useAccountsStore((s) => (s.code?.platform === 'facebook' ? s.code : null));
+  const [copied, setCopied] = useState(false);
+  const copy = (): void => {
+    if (!code) return;
+    void navigator.clipboard.writeText(code.userCode).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+  return (
+    <div className="flex flex-col gap-2.5 rounded-xl border border-accent/30 bg-accent/[0.07] px-3 py-3">
+      <div className="flex items-start gap-2.5">
+        <ExternalLink size={16} className="mt-0.5 shrink-0 text-accent" />
+        <div className="min-w-0 flex-1">
+          <div className="text-[13px] font-medium">Enter this code on Facebook</div>
+          <div className="text-xs text-ink-3">
+            Facebook’s page opened in your browser. Type the code there and allow Onda; Onda carries
+            on by itself.
+          </div>
+        </div>
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+      {code ? (
+        <div className="flex items-center gap-2">
+          <span
+            className="rounded-lg border border-line bg-bg px-3 py-1.5 font-mono text-lg font-semibold tracking-[0.2em] select-all"
+            aria-label="Sign-in code"
+          >
+            {code.userCode}
+          </span>
+          <Button size="sm" variant="ghost" icon={copied ? Check : Copy} onClick={copy}>
+            {copied ? 'Copied' : 'Copy'}
+          </Button>
+          <a
+            href={
+              code.verificationUri.startsWith('http')
+                ? code.verificationUri
+                : `https://${code.verificationUri}`
+            }
+            target="_blank"
+            rel="noreferrer"
+            className="ml-auto text-xs text-accent hover:underline"
+          >
+            Open Facebook again
+          </a>
+        </div>
+      ) : (
+        <div className="text-xs text-ink-3">Asking Facebook for a code…</div>
+      )}
     </div>
   );
 }

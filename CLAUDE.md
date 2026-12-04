@@ -102,7 +102,19 @@ src/electron/accounts/ platform sign-in: oauth.ts (PKCE, callback parsing), loop
                        accounts.ts (connect/status/disconnect; several channels per platform, one
                        sign-in each (Brand Accounts); a JSON list of refresh tokens in SecretStore as
                        account:<platform>; the page gets channel ids and names). Client secret from
-                       MAIN_VITE_GOOGLE_CLIENT_SECRET in .env.local (see .env.example; never committed)
+                       MAIN_VITE_GOOGLE_CLIENT_SECRET in .env.local (see .env.example; never committed).
+                       Facebook routes to src/electron/facebook/ (below)
+src/electron/facebook/ Facebook sign-in and live videos. deviceLogin.ts (Login for Devices: a code the
+                       person types at facebook.com/device; the app ID + client token only, never the
+                       App Secret), accounts.ts (FacebookAccounts: people signed in, ~60-day tokens in
+                       SecretStore as account:facebook, their Pages and Page tokens from /me/accounts;
+                       the page gets ids and names), liveVideos.ts (FacebookLive: at go-live, before
+                       ffmpeg, POST /{page}/live_videos status=LIVE_NOW; the key in its
+                       secure_stream_url is the destination's key for the session (getKey), never
+                       saved; end_live_video when the stream ends), graph.ts (Graph v27.0, token in the
+                       Authorization header, GraphError, facebookFailure). A destination's `page`
+                       (DestinationDialog's "Go live on") replaces its key. App ID / client token from
+                       MAIN_VITE_FACEBOOK_APP_ID / MAIN_VITE_FACEBOOK_CLIENT_TOKEN
 src/electron/chat/     live chat: ChatHub (follows every connected account's chat only while the
                        page watches), PollingProvider (run numbers, one timer), youtubeChat.ts
                        (find the live broadcast, poll ≥ 5 s, send; readItems maps messages)

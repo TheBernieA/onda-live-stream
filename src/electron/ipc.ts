@@ -11,6 +11,8 @@ import type { ChatHub } from './chat/chatHub';
 import type { LiveInfoService } from './liveInfo/liveInfo';
 import type { KeyChannels } from './youtube/keyChannels';
 import type { AutoBroadcast } from './youtube/autoBroadcast';
+import type { FacebookAccounts } from './facebook/accounts';
+import type { FacebookLive } from './facebook/liveVideos';
 import type { Session } from './session';
 import { noteActivity } from './stallWatch';
 import { SessionRequestSchema, SessionStopSchema } from './sessionPlan';
@@ -117,6 +119,8 @@ interface IpcDeps {
   chat: ChatHub;
   keyChannels: KeyChannels;
   autoBroadcast: AutoBroadcast;
+  facebook: FacebookAccounts;
+  facebookLive: FacebookLive;
   session: Session;
   liveInfo: LiveInfoService;
   desk: DeskLink;
@@ -140,6 +144,8 @@ export function registerIpc({
   chat,
   keyChannels,
   autoBroadcast,
+  facebook,
+  facebookLive,
   session,
   liveInfo,
   desk,
@@ -314,6 +320,8 @@ export function registerIpc({
     return Promise.resolve(true);
   });
   handle(Channels.accountStatus, z.undefined(), () => accounts.status());
+  // The Facebook Pages a destination can go live on (ids and names; tokens stay here).
+  handle(Channels.facebookPages, z.undefined(), () => facebook.pages().catch(() => []));
   handle(
     Channels.accountDisconnect,
     z.object({ platform: Platform, id: ChannelId }),
@@ -332,8 +340,21 @@ export function registerIpc({
   );
 
   // Going live and recording: the studio asks, main runs ffmpeg (keys never leave main).
-  handle(Channels.sessionStart, SessionRequestSchema, (req) => {
+  handle(Channels.sessionStart, SessionRequestSchema, async (req) => {
     const wasStreaming = session.current.streaming;
+    // Facebook Pages first: each gets its live video, whose address is where ffmpeg sends it.
+    if (req.stream) {
+      const targets = req.destinations.flatMap((d) =>
+        d.enabled && d.platform === 'facebook' && d.page
+          ? [{ destinationId: d.id, pageId: d.page.id, pageName: d.page.name }]
+          : [],
+      );
+      if (targets.length)
+        await facebookLive.prepare(targets, {
+          title: req.broadcast?.title ?? '',
+          description: req.broadcast?.description ?? '',
+        });
+    }
     // Where recordings go is main's to decide (the page never chooses a path): Movies/Videos.
     session.start({
       ...req,
@@ -346,7 +367,7 @@ export function registerIpc({
         req.broadcast,
         (id) => req.broadcast?.events[id] ?? DEFAULT_BROADCAST,
       );
-    return Promise.resolve(session.current);
+    return session.current;
   });
   handle(Channels.sessionStop, SessionStopSchema, (what) => {
     session.stop(what);
