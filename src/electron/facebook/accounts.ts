@@ -106,6 +106,7 @@ export class FacebookAccounts {
       });
       await this.d.openBrowser(code.verificationUri).catch(() => undefined);
       let interval = Math.max(2, code.interval) * 1000;
+      let odd = 0;
       for (;;) {
         await wait(interval, abort.signal);
         if (stopped()) return { ok: false, reason: 'cancelled' };
@@ -119,9 +120,15 @@ export class FacebookAccounts {
         }
         if (poll.kind === 'expired') return { ok: false, reason: 'timeout' };
         if (poll.kind === 'error') {
-          this.d.log.warn('facebook sign-in failed', { reason: poll.reason });
-          return { ok: false, reason: 'failed' };
+          // One odd answer (a blip at Facebook) doesn't end a sign-in; three in a row do.
+          this.d.log.warn('facebook sign-in check failed', {
+            reason: poll.reason,
+            oddAnswers: ++odd,
+          });
+          if (odd >= 3) return { ok: false, reason: 'failed' };
+          continue;
         }
+        odd = 0;
         return await this.finish(poll.token, poll.expiresIn);
       }
     } catch (err) {

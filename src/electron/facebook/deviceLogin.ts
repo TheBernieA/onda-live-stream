@@ -129,8 +129,14 @@ const EXPIRED = 1349152;
 
 const TokenSchema = z.object({
   access_token: z.string().min(1),
-  expires_in: z.number().optional(),
+  // Facebook sends it as a number or as text; 0 or absent means it said nothing.
+  expires_in: z.union([z.number(), z.string()]).optional(),
 });
+
+const secondsOf = (v: number | string | undefined): number | null => {
+  const n = typeof v === 'string' ? Number(v) : v;
+  return n && Number.isFinite(n) && n > 0 ? n : null;
+};
 const ErrorSchema = z.object({
   error: z.object({ code: z.number().optional(), error_subcode: z.number().optional() }),
 });
@@ -147,19 +153,26 @@ export async function pollDeviceLogin(
     body: new URLSearchParams({ access_token: appToken(app), code }).toString(),
   });
   const body = (await res.json().catch(() => ({}))) as unknown;
-  if (res.ok) {
-    const t = TokenSchema.safeParse(body);
-    if (t.success)
-      return { kind: 'token', token: t.data.access_token, expiresIn: t.data.expires_in ?? null };
-    return { kind: 'error', reason: 'no token' };
-  }
+  const t = TokenSchema.safeParse(body);
+  if (t.success)
+    return { kind: 'token', token: t.data.access_token, expiresIn: secondsOf(t.data.expires_in) };
+  // Facebook can answer "not yet" with a 200 too: an error in the body is read whatever the status.
   const e = ErrorSchema.safeParse(body);
   const sub = e.success ? e.data.error.error_subcode : undefined;
   if (sub === PENDING) return { kind: 'pending' };
   if (sub === SLOW_DOWN) return { kind: 'slowDown' };
   if (sub === EXPIRED) return { kind: 'expired' };
+  // Something else: say what it held (field names only, never a value), for the log.
+  if (res.ok && !e.success)
+    return { kind: 'error', reason: `no token (fields: ${fieldsOf(body)})` };
   return {
     kind: 'error',
     reason: `Facebook ${res.status} ${e.success ? (e.data.error.code ?? '') : ''}`.trim(),
   };
+}
+
+function fieldsOf(body: unknown): string {
+  return body && typeof body === 'object'
+    ? Object.keys(body).slice(0, 10).join(',') || 'none'
+    : typeof body;
 }
