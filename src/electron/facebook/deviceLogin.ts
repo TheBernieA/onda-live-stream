@@ -47,7 +47,7 @@ export async function startDeviceLogin(
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ access_token: appToken(app), scope: scopes.join(',') }).toString(),
   });
-  if (!res.ok) throw new Error(`Facebook device login ${res.status}`);
+  if (!res.ok) throw await refusal(res, app);
   const c = CodeSchema.parse(await res.json());
   return {
     code: c.code,
@@ -56,6 +56,62 @@ export async function startDeviceLogin(
     expiresIn: c.expires_in,
     interval: c.interval,
   };
+}
+
+/** What a refusal of the sign-in itself means for the person setting Onda up. */
+export type DeviceRefusal =
+  /** The app ID or client token isn't accepted. */
+  | 'appKeys'
+  /** "Login from Devices" isn't switched on for the app. */
+  | 'deviceLoginOff'
+  /** Facebook won't give these permissions through code sign-in. */
+  | 'devicePermissions'
+  | 'other';
+
+/** Facebook refused to start a sign-in, with its own reason (never containing the token). */
+export class DeviceLoginRefused extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: number,
+    readonly subcode: number,
+    readonly kind: DeviceRefusal,
+    /** Facebook's words, for the log (the app's token removed). */
+    readonly said: string,
+  ) {
+    super(`Facebook device login ${status} ${code}${subcode ? `/${subcode}` : ''}`);
+  }
+}
+
+const RefusalSchema = z.object({
+  error: z.object({
+    code: z.number().optional(),
+    error_subcode: z.number().optional(),
+    message: z.string().optional(),
+  }),
+});
+
+/** Sort Facebook's reason into what to fix (pure, for tests). */
+export function classifyRefusal(code: number, message: string): DeviceRefusal {
+  const m = message.toLowerCase();
+  if (/scope|permission/.test(m)) return 'devicePermissions';
+  if (/device/.test(m) && /(enable|disabled|not allowed|not supported|turn)/.test(m))
+    return 'deviceLoginOff';
+  if (code === 190 || code === 102 || /access token|client token|app id|oauth/.test(m))
+    return 'appKeys';
+  return 'other';
+}
+
+async function refusal(res: Response, app: FacebookApp): Promise<DeviceLoginRefused> {
+  const parsed = RefusalSchema.safeParse(await res.json().catch(() => ({})));
+  const e = parsed.success ? parsed.data.error : {};
+  const said = (e.message ?? '').split(app.clientToken).join('[client token]').slice(0, 300);
+  return new DeviceLoginRefused(
+    res.status,
+    e.code ?? 0,
+    e.error_subcode ?? 0,
+    classifyRefusal(e.code ?? 0, said),
+    said,
+  );
 }
 
 export type DevicePoll =

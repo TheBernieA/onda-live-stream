@@ -174,6 +174,12 @@ export type ConnectFailure =
   | 'noChannel'
   /** The Facebook account manages no Page Onda can go live on. */
   | 'noPages'
+  /** Facebook didn't accept the build's app ID or client token. */
+  | 'appKeys'
+  /** "Login from Devices" is off in the Meta app. */
+  | 'deviceLoginOff'
+  /** Facebook won't give the Page permissions through code sign-in. */
+  | 'devicePermissions'
   | 'timeout'
   | 'failed';
 export type ConnectResult =

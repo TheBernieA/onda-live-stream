@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import type { Logger } from '../../engine/logger';
 import type { AccountCode, ConnectedAccount, ConnectResult, FacebookPage } from '../ipcContract';
-import { pollDeviceLogin, startDeviceLogin, type FacebookApp } from './deviceLogin';
+import {
+  DeviceLoginRefused,
+  pollDeviceLogin,
+  startDeviceLogin,
+  type FacebookApp,
+} from './deviceLogin';
 import { GRAPH_API, GraphError, type Fetch } from './graph';
 import { grantedPermissions, listPages, whoAmI, type Page } from './pages';
 
@@ -120,9 +125,20 @@ export class FacebookAccounts {
         return await this.finish(poll.token, poll.expiresIn);
       }
     } catch (err) {
-      this.d.log.warn('facebook sign-in failed', {
-        reason: err instanceof Error ? err.message : 'unknown',
-      });
+      if (err instanceof DeviceLoginRefused) {
+        // Facebook's own reason, so whoever set up the Meta app can fix it (no token in it).
+        this.d.log.warn('facebook refused to start sign-in', {
+          status: err.status,
+          code: err.code,
+          subcode: err.subcode,
+          kind: err.kind,
+          said: err.said,
+        });
+        if (err.kind !== 'other') return { ok: false, reason: err.kind };
+      } else
+        this.d.log.warn('facebook sign-in failed', {
+          reason: err instanceof Error ? err.message : 'unknown',
+        });
       return { ok: false, reason: 'failed' };
     } finally {
       if (this.pending === abort) {

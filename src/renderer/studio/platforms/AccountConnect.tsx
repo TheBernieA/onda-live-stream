@@ -35,6 +35,18 @@ function failureWords(platform: AccountPlatform, f: Failure): Words {
       title: 'No Facebook Page to go live on',
       body: 'Onda goes live on Pages you manage. Create a Page (or ask to be made an admin), then connect again. To stream to your profile, paste a stream key instead.',
     },
+    appKeys: {
+      title: 'Facebook didn’t accept Onda’s app details',
+      body: 'Check MAIN_VITE_FACEBOOK_APP_ID and MAIN_VITE_FACEBOOK_CLIENT_TOKEN in .env.local (no quotes or spaces), from the Meta app’s App settings › Basic and › Advanced, then restart Onda.',
+    },
+    deviceLoginOff: {
+      title: 'Code sign-in is off in the Meta app',
+      body: 'In the Meta App Dashboard, open Facebook Login › Settings and turn on “Login from Devices”, then try again.',
+    },
+    devicePermissions: {
+      title: 'Facebook won’t allow Page access through code sign-in',
+      body: 'Facebook refused the Page permissions for this kind of sign-in. Onda needs its sign-in server for Facebook (see TODO.md); until then, paste a stream key.',
+    },
     timeout: {
       title: 'Sign-in timed out',
       body: 'Nothing was connected. Try again when you’re ready.',
