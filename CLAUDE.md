@@ -106,7 +106,8 @@ src/electron/accounts/ platform sign-in: oauth.ts (PKCE, callback parsing), loop
                        Facebook routes to src/electron/facebook/ (below)
 src/electron/facebook/ Facebook sign-in and live videos. deviceLogin.ts (Login for Devices: a code the
                        person types at facebook.com/device; the app ID + client token only, never the
-                       App Secret), accounts.ts (FacebookAccounts: people signed in, ~60-day tokens in
+                       App Secret); FACEBOOK_SCOPES are required (pages_show_list, pages_read_engagement,
+                       pages_manage_posts), FACEBOOK_OPTIONAL_SCOPES only for thumbnails, accounts.ts (FacebookAccounts: people signed in, ~60-day tokens in
                        SecretStore as account:facebook, their Pages and Page tokens from /me/accounts;
                        the page gets ids and names), liveVideos.ts (FacebookLive: at go-live, before
                        ffmpeg, POST /{page}/live_videos status=LIVE_NOW; the key in its

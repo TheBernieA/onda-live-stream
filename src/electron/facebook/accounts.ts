@@ -17,11 +17,20 @@ import { grantedPermissions, listPages, whoAmI, type Page } from './pages';
  * person is disconnected and the page is told.
  */
 
-/** What Onda asks for: to list the person's Pages and go live on them. */
+/** What Onda needs: to list the person's Pages and go live on them. */
 export const FACEBOOK_SCOPES = [
   'pages_show_list',
   'pages_read_engagement',
   'pages_manage_posts',
+] as const;
+
+/**
+ * Asked for too, but not needed to connect: setting the live video's thumbnail (Facebook's
+ * video thumbnails need these). Turned off on Facebook's page, everything else still works.
+ */
+export const FACEBOOK_OPTIONAL_SCOPES = [
+  'pages_manage_engagement',
+  'pages_read_user_content',
 ] as const;
 
 export interface SecretsLike {
@@ -96,7 +105,10 @@ export class FacebookAccounts {
     // Read afresh after every await: Cancel can come while Onda waits on Facebook.
     const stopped = (): boolean => abort.signal.aborted;
     try {
-      const code = await startDeviceLogin(this.d.fetch, app, FACEBOOK_SCOPES);
+      const code = await startDeviceLogin(this.d.fetch, app, [
+        ...FACEBOOK_SCOPES,
+        ...FACEBOOK_OPTIONAL_SCOPES,
+      ]);
       const until = this.now() + code.expiresIn * 1000;
       this.d.onCode({
         platform: 'facebook',

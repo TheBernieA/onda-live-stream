@@ -183,7 +183,7 @@ export class FacebookLive {
           } catch (err) {
             problems.push(
               err instanceof GraphError && err.permission
-                ? 'Facebook didn’t let Onda set the thumbnail on this Page (it may need another permission). Title and description still apply.'
+                ? 'Facebook didn’t let Onda set the thumbnail. Connect Facebook again (in the destination) and allow every permission it asks for. Title and description still apply.'
                 : facebookFailure(err),
             );
           }

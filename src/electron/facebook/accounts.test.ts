@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Logger } from '../../engine/logger';
 import type { AccountCode } from '../ipcContract';
-import { FacebookAccounts, FACEBOOK_SCOPES } from './accounts';
+import { FacebookAccounts, FACEBOOK_OPTIONAL_SCOPES, FACEBOOK_SCOPES } from './accounts';
 import { GRAPH_API } from './graph';
 
 const TOKEN = 'EAAG-user-token-1234567890';
@@ -106,7 +106,7 @@ describe('FacebookAccounts sign-in (Login for Devices)', () => {
     // Asked with the app's ID|client token and the permissions, never an App Secret.
     const start = new URLSearchParams(calls[0]?.body);
     expect(start.get('access_token')).toBe('1234|client-token');
-    expect(start.get('scope')).toBe(FACEBOOK_SCOPES.join(','));
+    expect(start.get('scope')).toBe([...FACEBOOK_SCOPES, ...FACEBOOK_OPTIONAL_SCOPES].join(','));
     expect(calls.some((c) => /client_secret/.test(c.url + c.body))).toBe(false);
     // Graph calls carry the token in the header, not the address.
     expect(
