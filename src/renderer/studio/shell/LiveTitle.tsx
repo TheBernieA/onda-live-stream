@@ -10,6 +10,7 @@ import { mediaUrl, type LiveInfoResult } from '../contract';
 import { cn } from '../lib/cn';
 import { PLATFORMS, tightestLimit, titleFits, titleLength } from '../platforms/platforms';
 import { useStreamKeysStore } from '../state/streamKeys';
+import { useAccountsStore } from '../state/accounts';
 import { useLiveInfoStore } from '../state/liveInfo';
 import { useMediaItems, useMediaStore } from '../state/media';
 import { useSessionStore } from '../state/session';
@@ -274,10 +275,14 @@ function ChannelRow({
   const signIn = info.info.signIn;
   const channel = keyChannel?.state === 'channel' ? keyChannel : null;
   const connected = signIn === 'youtube' && channel !== null;
+  // Facebook goes through the Page the destination goes live on (a pasted key has none).
+  const page = d.platform === 'facebook' ? (d.page ?? null) : null;
+  const facebookSignedIn = useAccountsStore((s) => (s.accounts.facebook?.length ?? 0) > 0);
   // This destination's channel's outcome (one without a channel: nothing could be applied).
-  const result =
-    results?.find((r) => channel && r.channelId === channel.id) ??
-    results?.find((r) => r.platform === signIn && r.channelId === undefined);
+  const result = page
+    ? results?.find((r) => r.platform === 'facebook' && r.channelId === page.id)
+    : (results?.find((r) => channel && r.channelId === channel.id) ??
+      results?.find((r) => r.platform === signIn && r.channelId === undefined));
 
   const status = !info.hasTitle ? (
     <span className="text-ink-3">Custom servers have no stream info</span>
@@ -295,6 +300,24 @@ function ChannelRow({
         ? 'The key’s channel isn’t connected: connect it to apply'
         : 'Connect YouTube to apply'}
     </button>
+  ) : signIn === 'facebook' && !page ? (
+    <button
+      type="button"
+      onClick={() => {
+        onConnect();
+        openDestination({ id: d.id });
+      }}
+      className="flex items-center gap-1 text-accent hover:underline"
+    >
+      <LogIn size={12} />
+      {facebookSignedIn ? 'Pick the Page it goes live on to apply' : 'Connect Facebook to apply'}
+    </button>
+  ) : signIn === 'facebook' && page ? (
+    result ? (
+      <ResultLine result={result} />
+    ) : (
+      <span className="text-ink-3">Ready: {page.name}</span>
+    )
   ) : signIn !== 'youtube' ? (
     <span className="text-ink-3">{info.name} sign-in is coming: set it there for now</span>
   ) : result ? (

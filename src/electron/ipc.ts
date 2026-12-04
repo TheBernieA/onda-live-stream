@@ -1,3 +1,4 @@
+import { thumbnailFrom } from './liveInfo/thumbnail';
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { cpus } from 'node:os';
 import { z } from 'zod';
@@ -390,10 +391,28 @@ export function registerIpc({
         thumbnailId: z.string().max(64).nullable(),
       }),
       destinations: Ids,
+      /** Facebook destinations going live on a Page (each with its Page). */
+      facebook: z
+        .array(z.object({ id: DestinationId, pageId: z.string().min(1).max(64) }))
+        .max(8)
+        .default([]),
       waitForBroadcast: z.boolean(),
     }),
-    ({ info, destinations, waitForBroadcast }) =>
-      liveInfo.apply(info, { destinations, waitForBroadcast }),
+    async ({ info, destinations, facebook: pages, waitForBroadcast }) => [
+      ...(destinations.length
+        ? await liveInfo.apply(info, { destinations, waitForBroadcast })
+        : []),
+      ...(pages.length
+        ? await facebookLive.update(
+            pages.map((p) => ({ destinationId: p.id, pageId: p.pageId })),
+            info,
+            async (id) => {
+              const found = await media.resolve(id);
+              return found ? thumbnailFrom(found.path) : null;
+            },
+          )
+        : []),
+    ],
   );
 
   handle(Channels.forgetStreamKey, DestinationId, async (id) => {

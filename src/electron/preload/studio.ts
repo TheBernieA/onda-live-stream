@@ -142,10 +142,12 @@ const api = {
       info: LiveInfo,
       destinations: string[],
       waitForBroadcast = false,
+      facebook: { id: string; pageId: string }[] = [],
     ): Promise<LiveInfoResult[] | null> =>
       ipcRenderer.invoke(Channels.liveInfoApply, {
         info,
         destinations,
+        facebook,
         waitForBroadcast,
       }) as Promise<LiveInfoResult[] | null>,
   },

@@ -104,3 +104,51 @@ describe('FacebookLive', () => {
     expect(lines.join('\n')).not.toContain('secret details');
   });
 });
+
+describe('FacebookLive.update (stream info)', () => {
+  const info = { title: 'Sunday', description: 'Join us', thumbnailId: 'pic' };
+  const image = () => Promise.resolve({ bytes: Buffer.from([1, 2, 3]), mime: 'image/jpeg' });
+  const target = [{ destinationId: 'd1', pageId: 'p1' }];
+
+  it('before going live, says it is applied when the stream starts', async () => {
+    const { live, calls } = setup(made);
+    expect(await live.update(target, info, image)).toEqual([
+      expect.objectContaining({ platform: 'facebook', channelId: 'p1', state: 'noBroadcast' }),
+    ]);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('while live, sets title and description, and the thumbnail on the video behind it', async () => {
+    const { live, calls } = setup((url) =>
+      url.endsWith('/p1/live_videos')
+        ? made()
+        : url.endsWith('?fields=video')
+          ? { status: 200, body: { video: { id: 'vod-9' } } }
+          : { status: 200, body: { success: true } },
+    );
+    await live.prepare([{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }], info);
+    const [r] = await live.update(target, info, image);
+    expect(r).toMatchObject({ state: 'applied', applied: ['title', 'description', 'thumbnail'] });
+    expect(calls[1]?.url).toBe(`${GRAPH_API}/video-1`);
+    expect(new URLSearchParams(calls[1]?.body).get('title')).toBe('Sunday');
+    expect(calls[2]?.url).toBe(`${GRAPH_API}/video-1?fields=video`);
+    expect(calls[3]?.url).toBe(`${GRAPH_API}/vod-9/thumbnails`);
+    expect(calls[3]?.auth).toBe('Bearer page-token-p1');
+  });
+
+  it('a thumbnail Facebook refuses still leaves title and description applied', async () => {
+    const { live } = setup((url) =>
+      url.endsWith('/p1/live_videos')
+        ? made()
+        : url.endsWith('/thumbnails')
+          ? { status: 403, body: { error: { code: 200, type: 'OAuthException' } } }
+          : url.endsWith('?fields=video')
+            ? { status: 200, body: { video: { id: 'vod-9' } } }
+            : { status: 200, body: { success: true } },
+    );
+    await live.prepare([{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }], info);
+    const [r] = await live.update(target, info, image);
+    expect(r).toMatchObject({ state: 'partly', applied: ['title', 'description'] });
+    expect(r?.reason).toMatch(/thumbnail/);
+  });
+});
