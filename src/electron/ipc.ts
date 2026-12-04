@@ -308,9 +308,12 @@ export function registerIpc({
         { name: 'Video, audio and pictures', extensions: MEDIA_EXTENSIONS.map((e) => e.slice(1)) },
       ],
     };
+    // Whether the picker opened, and on which window, says where a "nothing happens" is.
+    log.info('media picker opened', { onWindow: Boolean(win), visible: win?.isVisible() ?? false });
     const picked = await (win
       ? dialog.showOpenDialog(win, options)
       : dialog.showOpenDialog(options));
+    log.info('media picker closed', { cancelled: picked.canceled, files: picked.filePaths.length });
     return picked.canceled ? [] : media.add(picked.filePaths);
   });
   // Dropped files arrive as paths (the preload reads them from the File objects); the library
