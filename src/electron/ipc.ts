@@ -155,7 +155,8 @@ export function registerIpc({
   const handle = <S extends z.ZodType, R>(
     channel: string,
     schema: S,
-    fn: (args: z.infer<S>) => Promise<R>,
+    /** `e`: who asked (pickers open over the window the click came from). */
+    fn: (args: z.infer<S>, e: IpcMainInvokeEvent) => Promise<R>,
   ): void => {
     ipcMain.handle(channel, async (e: IpcMainInvokeEvent, raw: unknown) => {
       noteActivity(channel);
@@ -165,7 +166,7 @@ export function registerIpc({
       // A handler that throws gives the page null (like a refusal) and the log the reason,
       // never Node's raw error (it can carry file paths).
       try {
-        return await fn(args.data);
+        return await fn(args.data, e);
       } catch (err) {
         log.warn('ipc handler failed', { channel, reason: String(err) });
         return null;
@@ -173,12 +174,20 @@ export function registerIpc({
     });
   };
 
+  /**
+   * The window a request came from: pickers open as its sheet, on top of it. The focused window
+   * isn't reliable (none may count as focused, and the picker then opens loose, often behind).
+   */
+  const windowOf = (e: IpcMainInvokeEvent): BrowserWindow | null =>
+    BrowserWindow.fromWebContents(e.sender) ?? BrowserWindow.getFocusedWindow();
+
   /** One file the creator picks (its path stays in main). */
   const pickFile = async (
+    e: IpcMainInvokeEvent,
     title: string,
     filters: Electron.FileFilter[],
   ): Promise<string | null> => {
-    const win = BrowserWindow.getFocusedWindow();
+    const win = windowOf(e);
     const options: Electron.OpenDialogOptions = { title, properties: ['openFile'], filters };
     const res = await (win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
     return res.canceled ? null : (res.filePaths[0] ?? null);
@@ -242,8 +251,8 @@ export function registerIpc({
     (a) => deskResult(() => desk.write(a.target, a.channel, a.processing)),
   );
   handle(Channels.deskChannels, DeskTarget, (t) => deskResult(() => desk.channels(t)));
-  handle(Channels.deskImportProfile, z.undefined(), async () => {
-    const file = await pickFile('Import a sound desk profile', [
+  handle(Channels.deskImportProfile, z.undefined(), async (_args, e) => {
+    const file = await pickFile(e, 'Import a sound desk profile', [
       { name: 'Desk profile', extensions: ['json'] },
     ]);
     if (!file) return { profile: null, file: null };
@@ -258,8 +267,8 @@ export function registerIpc({
       presets: z.array(ProcessingPresetSchema).min(1).max(500),
       name: z.string().max(80),
     }),
-    async ({ presets, name }) => {
-      const win = BrowserWindow.getFocusedWindow();
+    async ({ presets, name }, e) => {
+      const win = windowOf(e);
       const safe = name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Onda presets';
       const options: Electron.SaveDialogOptions = {
         title: 'Export presets',
@@ -274,8 +283,8 @@ export function registerIpc({
       return true;
     },
   );
-  handle(Channels.presetsImport, z.undefined(), async (): Promise<PresetImport> => {
-    const file = await pickFile('Import presets or an EQ', [
+  handle(Channels.presetsImport, z.undefined(), async (_args, e): Promise<PresetImport> => {
+    const file = await pickFile(e, 'Import presets or an EQ', [
       { name: 'Presets or EQ (Onda, Lampstand, Equalizer APO, REW)', extensions: ['json', 'txt'] },
       { name: 'All files', extensions: ['*'] },
     ]);
@@ -290,8 +299,8 @@ export function registerIpc({
   });
 
   handle(Channels.mediaList, z.undefined(), () => media.list());
-  handle(Channels.mediaPick, z.undefined(), async () => {
-    const win = BrowserWindow.getFocusedWindow();
+  handle(Channels.mediaPick, z.undefined(), async (_args, e) => {
+    const win = windowOf(e);
     const options: Electron.OpenDialogOptions = {
       title: 'Add media',
       properties: ['openFile', 'multiSelections'],
