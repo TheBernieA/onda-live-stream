@@ -8,6 +8,7 @@ import {
   type BroadcastInfo,
   type BroadcastSettings,
   type KeyChannel,
+  type SilentReason,
   type YouTubeEventResult,
 } from '../ipcContract';
 import { forYouTube, YOUTUBE_DESCRIPTION_MAX, YOUTUBE_TITLE_MAX } from '../liveInfo/youtubeInfo';
@@ -27,12 +28,30 @@ import {
  * in Studio) is used as it is. The events Onda made are ended when the stream ends.
  */
 
+const StatusSchema = z.object({
+  lifeCycleStatus: z.string().optional(),
+  privacyStatus: z.string().optional(),
+  madeForKids: z.boolean().optional(),
+});
+type Status = z.infer<typeof StatusSchema>;
+
+/**
+ * Why YouTube won't tell subscribers this event went live, if it won't: it's made for kids
+ * (YouTube turns notifications off), or not public. Pure.
+ */
+export function whyNoNotifications(status: Status | undefined): SilentReason | undefined {
+  if (status?.madeForKids) return 'madeForKids';
+  const p = status?.privacyStatus;
+  if (p === 'unlisted' || p === 'private') return p;
+  return undefined;
+}
+
 const BoundSchema = z.object({
   items: z
     .array(
       z.object({
         id: z.string(),
-        status: z.object({ lifeCycleStatus: z.string().optional() }).optional(),
+        status: StatusSchema.optional(),
         contentDetails: z.object({ boundStreamId: z.string().optional() }).optional(),
       }),
     )
@@ -43,7 +62,7 @@ const BoundSchema = z.object({
 async function boundBroadcast(
   get: YouTubeGet,
   streamId: string,
-): Promise<{ id: string; state: string } | null> {
+): Promise<{ id: string; state: string; status: Status | undefined } | null> {
   const items =
     BoundSchema.parse(
       await get(
@@ -53,7 +72,7 @@ async function boundBroadcast(
   const b = items.find(
     (x) => x.contentDetails?.boundStreamId === streamId && !isFinished(x.status?.lifeCycleStatus),
   );
-  return b ? { id: b.id, state: b.status?.lifeCycleStatus ?? '' } : null;
+  return b ? { id: b.id, state: b.status?.lifeCycleStatus ?? '', status: b.status } : null;
 }
 
 /** The event's title: the studio's, else one with the date (YouTube needs a title). */
@@ -64,7 +83,7 @@ export function eventTitle(title: string, now: Date): string {
   return `Live stream · ${day}`;
 }
 
-const IdSchema = z.object({ id: z.string() });
+const IdSchema = z.object({ id: z.string(), status: StatusSchema.optional() });
 
 /**
  * Create a broadcast for now and bind the key's stream to it; its id. It starts by itself when
@@ -75,8 +94,8 @@ async function createBroadcast(
   streamId: string,
   info: BroadcastInfo,
   now: Date,
-): Promise<string> {
-  const { id } = IdSchema.parse(
+): Promise<{ id: string; status: Status | undefined }> {
+  const { id, status } = IdSchema.parse(
     await send(`${YOUTUBE_API}/liveBroadcasts?part=snippet,status,contentDetails`, 'POST', {
       snippet: {
         title: eventTitle(info.title, now),
@@ -97,7 +116,7 @@ async function createBroadcast(
     `${YOUTUBE_API}/liveBroadcasts/bind?id=${encodeURIComponent(id)}&part=id&streamId=${encodeURIComponent(streamId)}`,
     'POST',
   );
-  return id;
+  return { id, status };
 }
 
 /** Move a broadcast on (to 'live', or 'complete' to end it). */
@@ -233,18 +252,38 @@ export class AutoBroadcast {
     try {
       const bound = await boundBroadcast(get, streamId);
       if (bound) {
-        this.d.log.info('youtube event found', { state: bound.state });
-        if (sayExisting) this.d.post({ state: 'existing', channel: channelName });
+        const silent = whyNoNotifications(bound.status);
+        this.d.log.info('youtube event found', {
+          state: bound.state,
+          privacy: bound.status?.privacyStatus,
+          madeForKids: bound.status?.madeForKids,
+        });
+        if (sayExisting)
+          this.d.post({ state: 'existing', channel: channelName, ...(silent && { silent }) });
         return;
       }
-      const id = await createBroadcast(send, streamId, info, new Date((this.d.now ?? Date.now)()));
+      const made = await createBroadcast(
+        send,
+        streamId,
+        info,
+        new Date((this.d.now ?? Date.now)()),
+      );
+      const id = made.id;
+      const silent = whyNoNotifications(made.status);
       this.made.push({ channelId, id });
       this.d.log.info('youtube event created', {
-        privacy: info.privacy,
+        privacy: made.status?.privacyStatus ?? info.privacy,
+        madeForKids: made.status?.madeForKids,
         latency: info.latency,
         videoId: id,
       });
-      this.d.post({ state: 'created', channel: channelName, privacy: info.privacy, videoId: id });
+      this.d.post({
+        state: 'created',
+        channel: channelName,
+        privacy: info.privacy,
+        videoId: id,
+        ...(silent && { silent }),
+      });
       void this.startWhenFlowing(get, send, id, streamId);
     } catch (err) {
       const reason = youtubeFailure(err, 'event');
