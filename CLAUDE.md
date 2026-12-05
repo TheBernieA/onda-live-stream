@@ -181,9 +181,11 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
 - **Media bar** (`media/MediaControls`, one under the pictures in `PreviewStage`): controls the
   video last selected (`state/playback.ts` `focused`, set by `media/playbackSync.ts` from the
   selection and kept after clicking away until another video is picked or it leaves the
-  pictures): play/pause, back to start, seek on release, time, a LIVE/PREVIEW tally. On Live it
-  drives the stream; only in Preview, Preview's copy. No video chosen: the background track
-  (stop, volume). Playback is `{playing, position, at}` (`media/playback.ts`, pure, tested):
+  pictures): thumbnail, name and a Live/Preview tag, back to start, a round play/pause, elapsed,
+  a seek bar (seeks on release), time left. On Live it drives the stream; only in Preview,
+  Preview's copy. The background track (Media › audio; audio isn't a scene item) has the same
+  bar plus stop, loop and volume with mute; with a video chosen and a track playing, a switch at
+  the right picks one (`barTarget`: selecting a video or starting a track turns the bar to it). Playback is `{playing, position, at}` (`media/playback.ts`, pure, tested):
   every window works out the same moment from it. Groups `out` (Live/single, sent to the stream
   window as program part 'playback') and `edit` (Preview, local); every shown video gets an entry
   (`stageVideos.groupVideos`). `useFollowPlayback` makes `MediaView` and `BackgroundAudio`

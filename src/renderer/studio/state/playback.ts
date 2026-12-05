@@ -15,6 +15,7 @@ import type { StageKey } from './ui';
  * A video with no entry just plays from when it appears.
  */
 export type PlaybackGroup = 'out' | 'edit';
+export type BarTarget = 'video' | 'track';
 
 export const groupOf = (stage: StageKey): PlaybackGroup => (stage === 'edit' ? 'edit' : 'out');
 
@@ -26,6 +27,9 @@ interface PlaybackState {
   /** The video the media bar controls: the last one selected, while it's on a picture. */
   focused: string | null;
   focus: (itemId: string | null) => void;
+  /** What the media bar shows when there's both a chosen video and a background track. */
+  barTarget: BarTarget;
+  setBarTarget: (target: BarTarget) => void;
   /** These videos are on the picture: add the new ones (playing from now), drop the rest. */
   ensure: (group: PlaybackGroup, itemIds: readonly string[], now?: number) => void;
   toggle: (group: PlaybackGroup, itemId: string, loop: boolean) => void;
@@ -50,8 +54,11 @@ export const usePlaybackStore = create<PlaybackState>()((set, get) => {
     durations: {},
     focused: null,
     focus: (focused) => {
-      if (get().focused !== focused) set({ focused });
+      if (get().focused === focused) return;
+      set(focused ? { focused, barTarget: 'video' } : { focused });
     },
+    barTarget: 'video',
+    setBarTarget: (barTarget) => set({ barTarget }),
     ensure: (group, itemIds, now = Date.now()) => {
       const have = get()[group];
       const want = new Set(itemIds);
