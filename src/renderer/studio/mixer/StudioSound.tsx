@@ -45,7 +45,7 @@ export function StudioSound() {
   }, [listening, sink]);
 
   return channels
-    .filter((c) => c.kind === 'mic' || c.kind === 'desktop')
+    .filter((c) => c.kind === 'mic' || c.kind === 'desktop' || c.kind === 'media')
     .map((c) => (
       <StudioStrip
         key={c.id}
@@ -72,9 +72,19 @@ function StudioStrip({
   const key = `${deviceId}|${denoise}|${attempt}|${micBack.attempt}`;
   useChannelStrip(mix.ctx, key, stripParams(channel, solo), (s) => {
     s.toMaster.connect(mix.master);
-    s.toMonitor.connect(mix.monitor);
     const unmeter = mix.addMeter(id, s.meter);
     const unstrip = mix.addStrip(id, s);
+    // Media: the players are heard already (at the faders' level); this strip only meters them.
+    if (channel.kind === 'media') {
+      mix.mediaIn.connect(s.input);
+      return () => {
+        mix.mediaIn.disconnect(s.input);
+        unmeter();
+        unstrip();
+        s.toMaster.disconnect();
+      };
+    }
+    s.toMonitor.connect(mix.monitor);
     const stop =
       channel.kind === 'desktop'
         ? captureDesktop(mix.ctx, s.input, (p) => useMixerStore.getState().setDesktopProblem(p))

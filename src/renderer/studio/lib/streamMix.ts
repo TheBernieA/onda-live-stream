@@ -12,10 +12,11 @@ import { softClipCurve } from '../audio/softClip';
 
 export { inStreamWindow };
 
-/** Media elements whose sound the stream mix takes: they load with CORS so WebAudio can hear them. */
-export const streamMediaProps: { crossOrigin?: 'anonymous' } = inStreamWindow
-  ? { crossOrigin: 'anonymous' }
-  : {};
+/**
+ * Media elements load with CORS so WebAudio can hear them: the stream window's mix, and the
+ * studio's meters (onda-media allows Onda's own pages).
+ */
+export const streamMediaProps: { crossOrigin?: 'anonymous' } = { crossOrigin: 'anonymous' };
 
 class StreamMix {
   readonly ctx = new AudioContext({ sampleRate: 48_000, latencyHint: 'interactive' });
