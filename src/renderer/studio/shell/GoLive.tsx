@@ -5,7 +5,7 @@ import { Popover } from '../components/Popover';
 import { PlatformMark } from '../components/PlatformMark';
 import { Switch } from '../components/Switch';
 import { cn } from '../lib/cn';
-import { PLATFORMS, titleFits } from '../platforms/platforms';
+import { needsStreamKey, PLATFORMS, titleFits } from '../platforms/platforms';
 import { usePrefsStore } from '../state/prefs';
 import { useStreamKeysStore } from '../state/streamKeys';
 import { useStudioStore } from '../state/studio';
@@ -55,7 +55,7 @@ function GoLivePopover({
   useEffect(() => {
     void refreshKeys(ids ? ids.split(',') : []);
   }, [ids, refreshKeys]);
-  const keyless = enabled.filter((d) => PLATFORMS[d.platform].server !== 'address' && !saved[d.id]);
+  const keyless = enabled.filter((d) => needsStreamKey(d) && !saved[d.id]);
 
   const titled = enabled.filter((d) => d.syncTitle).map((d) => d.platform);
   const keysCheck: PreflightCheck[] = enabled.length

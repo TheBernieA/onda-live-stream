@@ -4,7 +4,7 @@ import { Badge } from '../components/Badge';
 import { Button, IconButton } from '../components/Button';
 import { PlatformMark } from '../components/PlatformMark';
 import { Switch } from '../components/Switch';
-import { MAX_DESTINATIONS, PLATFORMS } from '../platforms/platforms';
+import { MAX_DESTINATIONS, PLATFORMS, needsStreamKey } from '../platforms/platforms';
 import { removeDestination } from '../state/deletions';
 import { useStreamKeysStore } from '../state/streamKeys';
 import { useStudioStore } from '../state/studio';
@@ -42,7 +42,7 @@ export function DestinationsSection() {
       <ul className="flex flex-col gap-3">
         {destinations.map((d) => {
           const info = PLATFORMS[d.platform];
-          const needsKey = info.server !== 'address';
+          const needsKey = needsStreamKey(d);
           return (
             <li key={d.id} className="flex items-center gap-4 rounded-2xl surface p-4">
               <PlatformMark platform={d.platform} size={36} />

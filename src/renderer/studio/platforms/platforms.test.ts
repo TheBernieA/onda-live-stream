@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { tightestLimit, titleFits, titleLength } from './platforms';
+import { needsStreamKey, describe, expect, it } from 'vitest';
+import { needsStreamKey, tightestLimit, titleFits, titleLength } from './platforms';
 
 describe('live title', () => {
   it('counts characters as people see them', () => {
@@ -25,5 +25,12 @@ describe('live title', () => {
     expect(tightestLimit(['twitch', 'youtube'])).toBe(100);
     expect(tightestLimit(['facebook', 'custom'])).toBe(254);
     expect(tightestLimit(['custom'])).toBeUndefined();
+  });
+
+  it('asks for a stream key unless the address is all, or a Facebook Page is chosen', () => {
+    expect(needsStreamKey({ platform: 'youtube' })).toBe(true);
+    expect(needsStreamKey({ platform: 'facebook' })).toBe(true);
+    expect(needsStreamKey({ platform: 'facebook', page: { id: 'p1', name: 'Grace' } })).toBe(false);
+    expect(needsStreamKey({ platform: 'srt' })).toBe(false);
   });
 });
