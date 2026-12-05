@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import { dbToGain } from '../audio/levels';
 import type { Channel } from '../audio/mixerModel';
 import { anySolo, stripParams } from '../audio/stripParams';
-import { captureDesktop, captureMic, useChannelStrip } from '../audio/useChannelStrip';
+import {
+  captureDesktop,
+  captureMic,
+  useChannelStrip,
+  useRecapture,
+} from '../audio/useChannelStrip';
 import { studioMix } from '../lib/studioMix';
 import { useMixerStore } from '../state/mixer';
 import { usePrefsStore } from '../state/prefs';
@@ -63,7 +68,9 @@ function StudioStrip({
 }) {
   const { id, deviceId, denoise } = channel;
   const mix = studioMix();
-  useChannelStrip(mix.ctx, `${deviceId}|${denoise}|${attempt}`, stripParams(channel, solo), (s) => {
+  const micBack = useRecapture();
+  const key = `${deviceId}|${denoise}|${attempt}|${micBack.attempt}`;
+  useChannelStrip(mix.ctx, key, stripParams(channel, solo), (s) => {
     s.toMaster.connect(mix.master);
     s.toMonitor.connect(mix.monitor);
     const unmeter = mix.addMeter(id, s.meter);
@@ -71,7 +78,7 @@ function StudioStrip({
     const stop =
       channel.kind === 'desktop'
         ? captureDesktop(mix.ctx, s.input, (p) => useMixerStore.getState().setDesktopProblem(p))
-        : captureMic(mix.ctx, deviceId, denoise, s.input);
+        : captureMic(mix.ctx, deviceId, denoise, s.input, micBack.lost);
     return () => {
       stop();
       unmeter();

@@ -5,6 +5,7 @@ import { usePlayerStore } from '../state/player';
 import { useStudioStore } from '../state/studio';
 import { useCameraViewsStore } from '../state/cameraViews';
 import { usePlaybackStore } from '../state/playback';
+import type { Playback } from '../media/playback';
 import { Picture } from '../studio/Picture';
 import { ProgramPartSchema, type ProgramPart } from './programState';
 import { ProgramSound } from './ProgramSound';
@@ -18,7 +19,7 @@ function apply(p: ProgramPart): void {
         activeSceneId: p.live.sceneId,
         previewSceneId: p.live.sceneId,
         studioMode: true,
-        logo: p.logo,
+        logo: { ...p.logo, src: useStudioStore.getState().logo.src },
         transition: p.fadeMs ? { kind: 'fade', ms: p.fadeMs } : { kind: 'cut', ms: 300 },
       });
       return;
@@ -35,8 +36,11 @@ function apply(p: ProgramPart): void {
         volume: p.volume,
       });
       return;
+    case 'logoImage':
+      useStudioStore.setState({ logo: { ...useStudioStore.getState().logo, src: p.src } });
+      return;
     case 'playback':
-      usePlaybackStore.setState({ out: p.items });
+      usePlaybackStore.setState({ out: keepUnchanged(usePlaybackStore.getState().out, p.items) });
       return;
     case 'mixer':
       useMixerStore.setState(p.mixer);
@@ -68,16 +72,26 @@ export function ProgramApp() {
   return (
     <div ref={stage} className="fixed inset-0 overflow-hidden bg-black [container-type:size]">
       {live && (
-        <Picture
-          sceneId={live.sceneId}
-          stageKey="live"
-          stage={stage}
-          audible
-          fadeMs={fadeMs}
-          take={live.take}
-        />
+        <Picture sceneId={live.sceneId} stageKey="live" stage={stage} audible fadeMs={fadeMs} />
       )}
       <ProgramSound />
     </div>
   );
+}
+
+/**
+ * Each part arrives as new objects: keep the entries that didn't change, so only the video whose
+ * playback changed re-syncs (as in the studio), not every video on the stream at once.
+ */
+function keepUnchanged(
+  was: Record<string, Playback>,
+  next: Record<string, Playback>,
+): Record<string, Playback> {
+  const out: Record<string, Playback> = {};
+  for (const [id, p] of Object.entries(next)) {
+    const old = was[id];
+    out[id] =
+      old && old.playing === p.playing && old.position === p.position && old.at === p.at ? old : p;
+  }
+  return out;
 }

@@ -422,6 +422,8 @@ export function registerIpc({
               const found = await media.resolve(id);
               return found ? thumbnailFrom(found.path) : null;
             },
+            // Not live yet: an unpublished draft, to check it on Facebook before going live.
+            { draft: !session.current.streaming },
           )
         : []),
     ],

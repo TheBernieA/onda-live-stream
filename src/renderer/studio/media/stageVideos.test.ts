@@ -42,4 +42,10 @@ describe('stage videos', () => {
     expect(groupVideos(single, 'out').map((i) => i.id)).toEqual(['edited']);
     expect(groupVideos(single, 'edit')).toEqual([]);
   });
+
+  it('can include switched-off items (still in the scene)', () => {
+    const items = [item('a', 'video', false), item('b', 'audio')];
+    expect(videosOf(items).map((i) => i.id)).toEqual(['b']);
+    expect(videosOf(items, true).map((i) => i.id)).toEqual(['a', 'b']);
+  });
 });

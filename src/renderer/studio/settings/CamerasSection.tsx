@@ -1,10 +1,11 @@
-import { Apple, MonitorSmartphone, QrCode, Webcam } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import type { ComponentType } from 'react';
+import { MonitorSmartphone, QrCode, Webcam } from 'lucide-react';
+import { AppleLogo } from '../components/AppleLogo';
 import { Badge, FeatureBadge } from '../components/Badge';
 import { PageHeader } from './parts';
 
 interface Route {
-  icon: LucideIcon;
+  icon: ComponentType<{ size?: number; className?: string }>;
   title: string;
   where: string;
   steps: string[];
@@ -15,7 +16,7 @@ interface Route {
 
 const ROUTES: Route[] = [
   {
-    icon: Apple,
+    icon: AppleLogo,
     title: 'iPhone on a Mac: Continuity Camera',
     where: 'macOS 13 or later, iPhone XR or later on iOS 16 or later',
     steps: [

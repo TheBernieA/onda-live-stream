@@ -231,6 +231,8 @@ export type ChatStatus =
   | 'live'
   /** The platform's API allowance for today is used up. */
   | 'quota'
+  /** The platform refused: a permission wasn't given at sign-in (connect again and allow it). */
+  | 'noPermission'
   | 'error';
 
 export type ChatEvent =
@@ -293,6 +295,8 @@ export interface LiveInfoResult {
   applied: ('title' | 'description' | 'thumbnail')[];
   /** Why something didn't (in words for the creator). */
   reason?: string;
+  /** Facebook, before going live: it went on an unpublished draft (and where to see it). */
+  draft?: { link: string | null };
 }
 
 /**

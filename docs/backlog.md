@@ -123,6 +123,18 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | x264 strict CBR (`nal-hrd=cbr`) | Investigate | |
 | Balanced at 4–4.5 Mb/s | Investigate | |
 | Adaptive bitrate on the CPU pipeline | Partly | `engine/uploadGuard.ts`: restarts lower when behind (a short break each time); never climbs back in a session. The GPU pipeline (the default where the hardware allows) changes bitrate without a break (`BitrateController`). |
+| One channel dropping restarts every channel | Investigate | A channel that drops (others fine) is reconnected by restarting the whole encoder, a short break for every viewer, every attempt (now with growing waits and a 10-minute give-up). Better: restart only that output (a second ffmpeg, or tee's `onfail=ignore` + a lone relaunch). Review 2026-12-05. |
+| Stream sound past the stream page's main thread | Investigate | PCM batches (512 frames, ~94/s) go worklet → page → IPC, so a page stall over 150 ms is a gap. Logged streams show none (`audioPaddedMs` 0); if one appears: a MessagePort from the worklet straight to main, batches of 2048. |
+| Fades and mutes on a GainNode | Investigate | Cover music fades and the background volume set `el.volume` per frame/slider step (possible zipper noise); the cover cuts Live's video sound at once (a possible click). `setTargetAtTime` on a per-element gain in the stream window. |
+| A real crossfade between scenes | Investigate | A fade unmounts the old scene at once and fades the new backdrop in from black; items cut. Keep the outgoing layer for `fadeMs`. |
+| Encoder resize keyframe from the old size | Investigate | Lighten/restore resize in place; the worker's last picture can be the old size for the first keyframe. If Chrome rejects it, the GPU is marked broken for the session. Drop a mismatched `latest` in `begin`. |
+| CPU pipeline: a fresh 8 MB buffer per paint | Measure | `programWindow` `toBitmap()` allocates per paint at 1080p (~250 MB/s of garbage in main). A small ring of buffers; measure with `loopMaxMs` / `main stalled` first. |
+| CPU pipeline judder (paint vs pump clocks) | Measure | The window paints at fps and `FramePump` samples on its own clock: a beat can drop/duplicate a frame. Paint at 2× or align phases. |
+| Recording frozen by upload stalls | Investigate | Stream outputs block the whole tee when their 4 s queue fills; a recording then gets repeated frames. `drop_pkts_on_overflow` on stream outputs, or recording on its own path. |
+| Stream window: smaller costs | Investigate | Skip persistence there (`lib/persisted.ts`), throttle the mixer part to ~30 Hz while a fader drags, visualizer draws only on change, `EffectCanvas` shows the processor's canvas when it's the only view, cameras at the stream's fps (asked for 30). |
+| Media file streams on aborted requests | Measure | `media/fileResponse.ts` streams a file per range request; if Electron doesn't cancel the body when Chromium aborts one, a looping/seeking video holds a file descriptor per loop. Check with `lsof -p <main>` after 30 min of a looping video; destroy the stream on abort if so. |
+| `ONDA_PROFILE_MAIN` over hours | Investigate | Developers only: one profile for the whole session at 1 ms sampling; a 6-hour session's `JSON.stringify` at the end would stall main. Rotate every 10–15 min. |
+| A lone 374 ms main stall | Measure | Seen once in a 15-minute soak (no GC, app-metrics 20 ms before it); padded 333 ms of sound. Watch `main stalled` lines on real streams. |
 
 ## Shipping and platforms
 

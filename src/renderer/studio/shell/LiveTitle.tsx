@@ -1,6 +1,15 @@
 import { StackedField, TextArea, TextInput } from '../components/Field';
 import { useEffect, useState } from 'react';
-import { Captions, Check, ImagePlus, Images, LogIn, TriangleAlert, X } from 'lucide-react';
+import {
+  Captions,
+  Check,
+  ExternalLink,
+  ImagePlus,
+  Images,
+  LogIn,
+  TriangleAlert,
+  X,
+} from 'lucide-react';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { PlatformMark } from '../components/PlatformMark';
@@ -84,6 +93,7 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
   const apply = useLiveInfoStore((s) => s.apply);
   const live = useSessionStore((s) => s.status?.streaming ?? false);
   // YouTube channels, and Facebook destinations going live on a Page, can take it from here.
+  const facebookPage = synced.some((d) => d.platform === 'facebook' && !!d.page);
   const canApply = synced.some(
     (d) =>
       PLATFORMS[d.platform].info.signIn === 'youtube' || (d.platform === 'facebook' && !!d.page),
@@ -98,7 +108,11 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <span className="flex-1 text-xs text-ink-3">
-            {live ? 'You’re live: apply changes now.' : 'Applied by itself when you go live.'}
+            {live
+              ? 'You’re live: apply changes now.'
+              : facebookPage
+                ? 'Applied by itself when you go live. Apply now to check it on Facebook first, as an unpublished draft.'
+                : 'Applied by itself when you go live.'}
           </span>
           <Button
             disabled={!canApply || applying}
@@ -368,6 +382,29 @@ function ChannelRow({
 }
 
 function ResultLine({ result }: { result: LiveInfoResult }) {
+  if (result.draft && (result.state === 'applied' || result.state === 'partly'))
+    return (
+      <span
+        className={cn(
+          'flex items-center gap-1',
+          result.state === 'applied' ? 'text-ok' : 'text-warn',
+        )}
+      >
+        {result.state === 'applied' ? <Check size={12} /> : <TriangleAlert size={12} />}
+        Draft on Facebook (unpublished, only Page admins see it): {result.applied.join(', ')}
+        {result.state === 'partly' && `. ${result.reason ?? ''}`}
+        {result.draft.link && (
+          <a
+            href={result.draft.link}
+            target="_blank"
+            rel="noreferrer"
+            className="ml-1 inline-flex items-center gap-0.5 text-accent hover:underline"
+          >
+            Check it on Facebook <ExternalLink size={11} />
+          </a>
+        )}
+      </span>
+    );
   if (result.state === 'applied')
     return (
       <span className="flex items-center gap-1 text-ok">

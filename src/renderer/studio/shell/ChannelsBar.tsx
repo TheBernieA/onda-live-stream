@@ -140,7 +140,7 @@ function ChannelChip({ d, tabbable }: { d: Destination; tabbable: boolean }) {
         <span className="flex flex-col leading-none">
           <span className="max-w-28 truncate text-[12px] font-semibold">{name}</span>
           {PLATFORMS[d.platform].hasTitle ? (
-            <Readings platform={d.platform} />
+            <Readings platform={d.platform} onPage={d.platform !== 'facebook' || !!d.page} />
           ) : (
             <span className="mt-0.5 text-[10.5px] text-ink-3">{d.enabled ? 'Ready' : 'Off'}</span>
           )}
@@ -174,19 +174,34 @@ const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumF
 const shown = (n: number | null | undefined): string => (n == null ? '—' : compact.format(n));
 
 /** Viewers and likes under a channel's name: live from its platform once signed in. */
-function Readings({ platform }: { platform: Destination['platform'] }) {
-  const stats = useLiveStatsStore((s) => (platform === 'youtube' ? s.stats.youtube : undefined));
+function Readings({
+  platform,
+  onPage,
+}: {
+  platform: Destination['platform'];
+  /** Facebook: it goes live on a Page Onda manages (a pasted key has no readings). */
+  onPage: boolean;
+}) {
+  const stats = useLiveStatsStore((s) =>
+    platform === 'youtube' || (platform === 'facebook' && onPage) ? s.stats[platform] : undefined,
+  );
   const live = stats?.state === 'live';
   const problem = liveStatsProblem(stats);
   const seen = platform === 'youtube' ? youtubeProblem(stats) : null;
   const tip =
-    platform !== 'youtube'
-      ? SIGN_IN_HINT
-      : seen
-        ? `${seen.title}. ${seen.body}`
+    platform === 'facebook'
+      ? !onPage
+        ? 'Pick the Page it goes live on (in the destination) to see viewers and reactions'
         : live
-          ? 'Watching now · likes (YouTube, every 30 s)'
-          : (problem ?? 'Viewers and likes show while you’re live');
+          ? 'Watching now · reactions (Facebook, every 15 s)'
+          : (problem ?? 'Viewers and reactions show while you’re live')
+      : platform !== 'youtube'
+        ? SIGN_IN_HINT
+        : seen
+          ? `${seen.title}. ${seen.body}`
+          : live
+            ? 'Watching now · likes (YouTube, every 30 s)'
+            : (problem ?? 'Viewers and likes show while you’re live');
   return (
     <span
       className={cn(

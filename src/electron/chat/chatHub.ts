@@ -9,13 +9,18 @@ import {
 } from '../ipcContract';
 import { realSchedule, type ChatProvider, type ProviderDeps } from './provider';
 import { YouTubeChat } from './youtubeChat';
+import { FacebookChat, type FacebookChatDeps } from './facebookChat';
 
 /**
  * A platform's chat provider. A new platform = an entry here (and in ACCOUNT_PLATFORMS); a
- * platform without one (Facebook, for now) has no chat in Onda.
+ * platform without one has no chat in Onda. Facebook's follows the Page live videos Onda is
+ * streaming to (its "channel" is just the signed-in person).
  */
-const PROVIDERS: Partial<Record<AccountPlatform, (d: ProviderDeps) => ChatProvider>> = {
+const PROVIDERS: Partial<
+  Record<AccountPlatform, (d: ProviderDeps, hub: ChatHubDeps) => ChatProvider | null>
+> = {
   youtube: (d) => new YouTubeChat(d),
+  facebook: (d, hub) => (hub.facebook ? new FacebookChat({ ...d, ...hub.facebook }) : null),
 };
 
 /** What the hub needs from Accounts. */
@@ -35,6 +40,8 @@ export interface ChatHubDeps {
   post: (e: ChatEvent) => void;
   log: Logger;
   schedule?: ProviderDeps['schedule'];
+  /** Facebook: the Page live videos being streamed, and Page tokens (none: no Facebook chat). */
+  facebook?: Pick<FacebookChatDeps, 'videos' | 'pageToken'>;
 }
 
 /**
@@ -97,7 +104,8 @@ export class ChatHub {
             this.providers.delete(p);
           }
           if (want && !this.providers.has(p)) {
-            const provider = make(this.depsFor(p, want));
+            const provider = make(this.depsFor(p, want), this.d);
+            if (!provider) continue;
             this.providers.set(p, { channelId: want, provider });
             provider.start();
           }

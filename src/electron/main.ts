@@ -22,6 +22,7 @@ import { LiveStatsService } from './youtube/liveStats';
 import { AutoBroadcast } from './youtube/autoBroadcast';
 import { FacebookAccounts } from './facebook/accounts';
 import { FacebookLive } from './facebook/liveVideos';
+import { FacebookStats } from './facebook/liveStats';
 import { registerIpc, streamKeyName } from './ipc';
 import { Channels, type ChatEvent } from './ipcContract';
 import { MediaLibrary } from './media/mediaLibrary';
@@ -29,6 +30,14 @@ import { APP_ORIGIN, handleAppScheme, registerSchemes } from './appProtocol';
 import { handleMediaScheme } from './media/mediaProtocol';
 import { SecretStore } from './secretStore';
 import { installDevCsp, installGuards, secureWebPreferences } from './security/hardening';
+
+/** Platform calls give up after this long (a hung request would stall its poller for minutes). */
+const FETCH_TIMEOUT_MS = 20_000;
+const timedFetch = ((input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+  fetch(input, {
+    ...init,
+    signal: init?.signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  })) as typeof fetch;
 import { isTrustedPageUrl } from './security/trust';
 
 /** The top bar's height; the page draws its own title bar to match (see TopBar.tsx). */
@@ -132,7 +141,7 @@ void app.whenReady().then(() => {
   const fbClientToken = import.meta.env.MAIN_VITE_FACEBOOK_CLIENT_TOKEN?.trim();
   const facebook = new FacebookAccounts({
     secrets,
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     app: fbAppId && fbClientToken ? { appId: fbAppId, clientToken: fbClientToken } : null,
     openBrowser: (url) => shell.openExternal(url),
     onCode: (c) => postToPages(Channels.accountCode, c),
@@ -140,13 +149,13 @@ void app.whenReady().then(() => {
   });
   const facebookLive = new FacebookLive({
     pageToken: (id) => facebook.pageToken(id).catch(() => null),
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     post: (r) => postToPages(Channels.facebookLive, r),
     log: log.child('facebook-live'),
   });
   const accounts = new Accounts({
     secrets,
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     openLoopback,
     openBrowser: (url) => shell.openExternal(url),
     focusApp,
@@ -163,7 +172,7 @@ void app.whenReady().then(() => {
     dropToken: (id) => accounts.dropAccess('youtube', id),
     getKey: (id) => secrets.get(streamKeyName(id)),
     saveKey: (id, key) => secrets.set(streamKeyName(id), key),
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     log: log.child('key-channels'),
   });
   accounts.onChange(() => keyChannels.invalidate());
@@ -178,9 +187,13 @@ void app.whenReady().then(() => {
   const chat = new ChatHub({
     channelFor: (_platform, ids) => channelOfFirst(ids),
     accounts,
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     post: (e: ChatEvent) => postToPages(Channels.chatEvent, e),
     log: log.child('chat'),
+    facebook: {
+      videos: () => facebookLive.liveVideos(),
+      pageToken: (id) => facebook.pageToken(id).catch(() => null),
+    },
   });
   accounts.onChange(() => postToPages(Channels.accountsChanged));
   const dev = process.env.ELECTRON_RENDERER_URL;
@@ -197,12 +210,20 @@ void app.whenReady().then(() => {
         ids.map((id) => keyChannels.ofDestination(id).catch(() => ({ state: 'unknown' as const }))),
       ),
     accessToken: (id) => accounts.accessToken('youtube', id),
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     post: (r) => postToPages(Channels.youtubeEvent, r),
     log: log.child('youtube-event'),
   });
   endYouTubeEvents = () =>
     Promise.all([autoBroadcast.finish(), facebookLive.finish()]).then(() => undefined);
+  discardFacebookDrafts = () => (facebookLive.hasDrafts ? facebookLive.discardDrafts() : null);
+  const facebookStats = new FacebookStats({
+    videos: () => facebookLive.liveVideos(),
+    pageToken: (id) => facebook.pageToken(id).catch(() => null),
+    fetch: timedFetch,
+    post: (s) => postToPages(Channels.liveStats, s),
+    log: log.child('facebook-stats'),
+  });
   const liveStats = new LiveStatsService({
     onUnbound: (channel, streamId) => autoBroadcast.heal(channel, streamId),
     channels: () =>
@@ -213,7 +234,7 @@ void app.whenReady().then(() => {
       ),
     accessToken: (id) => accounts.accessToken('youtube', id),
     dropToken: (id) => accounts.dropAccess('youtube', id),
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     post: (s) => postToPages(Channels.liveStats, s),
     log: log.child('live-stats'),
   });
@@ -262,6 +283,7 @@ void app.whenReady().then(() => {
       // Through a restart ('starting' again) too, so the readings don't blink off.
       const onAir = status.streaming && (status.state === 'live' || status.state === 'starting');
       liveStats.follow(onAir && (session?.streamingTo('youtube').length ?? 0) > 0);
+      facebookStats.follow(onAir && (session?.streamingTo('facebook').length ?? 0) > 0);
     },
     log: log.child('session'),
   });
@@ -271,7 +293,7 @@ void app.whenReady().then(() => {
         ids.map((id) => keyChannels.ofDestination(id).catch(() => ({ state: 'unknown' as const }))),
       ),
     accessToken: (id) => accounts.accessToken('youtube', id),
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     thumbnail: async (id) => {
       const found = await media.resolve(id);
       return found ? thumbnailFrom(found.path) : null;
@@ -320,6 +342,8 @@ let session: Session | null = null;
 
 /** Ends the YouTube events Onda made for the stream (set once the app is ready). */
 let endYouTubeEvents: (() => Promise<void>) | null = null;
+/** Deletes the Facebook drafts that never went live; null when there are none. */
+let discardFacebookDrafts: (() => Promise<void> | null) | null = null;
 /** At most this long to finish up before quitting anyway. */
 const QUIT_GRACE_MS = 8000;
 
@@ -328,10 +352,16 @@ const QUIT_GRACE_MS = 8000;
 let finishing = false;
 app.on('before-quit', (e) => {
   const s = session?.current;
-  if (finishing || !session || !(s?.recording || s?.streaming)) return;
+  const running = Boolean(session && (s?.recording || s?.streaming));
+  const drafts = discardFacebookDrafts?.() ?? null;
+  if (finishing || (!running && !drafts)) return;
   e.preventDefault();
   finishing = true;
-  const done = Promise.all([session.shutdown(), endYouTubeEvents?.()]);
+  const done = Promise.all([
+    running ? session?.shutdown() : null,
+    running ? endYouTubeEvents?.() : null,
+    drafts,
+  ]);
   const grace = new Promise((r) => setTimeout(r, QUIT_GRACE_MS));
   void Promise.race([done, grace]).finally(() => app.quit());
 });

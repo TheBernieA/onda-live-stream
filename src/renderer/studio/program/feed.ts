@@ -29,13 +29,22 @@ export function startProgramFeed(send: (part: ProgramPart) => void): () => void 
       },
       make: () => {
         const s = useStudioStore.getState();
+        const { name, aspect, visible, opacity, anchor, x, y, size, margin } = s.logo;
+        const logo = { name, aspect, visible, opacity, anchor, x, y, size, margin };
         return {
           part: 'live',
           live: s.live ?? captureLive(s.activeSceneId, s.items, s.backgrounds, 0),
-          logo: s.logo,
+          logo,
           fadeMs: s.transition.kind === 'fade' ? s.transition.ms : 0,
         };
       },
+      subscribe: useStudioStore.subscribe,
+    },
+    {
+      // The logo's picture only when it changes: not with every slider step of its opacity or
+      // size (that sent up to 2 MB through main many times a second).
+      read: () => [useStudioStore.getState().logo.src],
+      make: () => ({ part: 'logoImage', src: useStudioStore.getState().logo.src }),
       subscribe: useStudioStore.subscribe,
     },
     {

@@ -120,4 +120,11 @@ describe('UploadGuard', () => {
     }
     expect(kinds.slice(0, 3)).toEqual(['1400', '980', '700']);
   });
+
+  it('a target that starts at its floor is not "lowered" (no upload warning at the start)', () => {
+    const g = new UploadGuard(1000, 1000);
+    expect(g.atFloor).toBe(true);
+    expect(g.lowered).toBe(false);
+    expect(new UploadGuard(4000, 1500, 2000).lowered).toBe(true);
+  });
 });
