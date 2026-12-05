@@ -195,11 +195,7 @@ function ChannelPanel({
                 <KeyRound size={14} className={on ? 'text-accent' : 'text-ink-3'} />
                 <span className="min-w-0 flex-1 truncate text-[13px]">{k.title}</span>
                 <span className="shrink-0 text-xs text-ink-3">
-                  {k.active ? (
-                    <span className="text-live">live now</span>
-                  ) : k.created ? (
-                    `made ${madeOn.format(k.created)}`
-                  ) : null}
+                  {k.created ? `made ${madeOn.format(k.created)}` : null}
                   {k.id === inUseId && ' · in use'}
                 </span>
               </button>
@@ -262,15 +258,14 @@ function useUsedBy(destinationId: string | null): Record<string, string[]> {
 }
 
 /**
- * YouTube's "Default stream key" first, then one receiving a stream now, then the newest (tools
- * make a key per broadcast, named after its video id: by name, the list meant nothing).
+ * YouTube's "Default stream key" first, then the newest (tools make a key per broadcast, named
+ * after its video id: by name, the list meant nothing).
  */
 export function sortKeys(keys: ChannelStreamKey[]): ChannelStreamKey[] {
   const isDefault = (k: ChannelStreamKey): boolean => /default/i.test(k.title);
   return [...keys].sort(
     (a, b) =>
       Number(isDefault(b)) - Number(isDefault(a)) ||
-      Number(b.active ?? false) - Number(a.active ?? false) ||
       (b.created ?? 0) - (a.created ?? 0) ||
       a.title.localeCompare(b.title),
   );

@@ -161,8 +161,6 @@ export interface ChannelStreamKey {
   title: string;
   /** When YouTube made it (ms). */
   created?: number;
-  /** Receiving a stream right now. */
-  active?: boolean;
 }
 
 /**

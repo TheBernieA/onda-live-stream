@@ -75,11 +75,10 @@ export class KeyChannels {
   async streamKeys(channelId: string): Promise<ChannelStreamKeys> {
     try {
       const streams = await this.streamsOf(channelId, RECHECK_MS);
-      return streams.map(({ id, title, created, active }) => ({
+      return streams.map(({ id, title, created }) => ({
         id,
         title,
         ...(created !== undefined ? { created } : {}),
-        ...(active ? { active } : {}),
       }));
     } catch (err) {
       return err instanceof YouTubeError && err.reason === 'liveStreamingNotEnabled'
