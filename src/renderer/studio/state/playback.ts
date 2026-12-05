@@ -38,6 +38,13 @@ interface PlaybackState {
   setDuration: (group: PlaybackGroup, itemId: string, seconds: number) => void;
 }
 
+/**
+ * Preview's copy of an item is heard (on the monitoring device only, like a desk's cue) while
+ * the media bar controls it and Live doesn't play the same item. Edit is otherwise silent.
+ */
+export const cued = (s: Pick<PlaybackState, 'focused' | 'out'>, itemId: string): boolean =>
+  s.focused === itemId && !s.out[itemId];
+
 export const durationKey = (group: PlaybackGroup, itemId: string): string => `${group}:${itemId}`;
 
 export const usePlaybackStore = create<PlaybackState>()((set, get) => {

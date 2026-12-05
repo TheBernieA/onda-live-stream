@@ -38,7 +38,7 @@ import { NO_ITEMS } from '../scenes/sceneItems';
 import { streamMediaProps } from '../lib/streamMix';
 import { useStreamMix } from '../lib/useStreamMix';
 import { ItemToolbar } from './ItemToolbar';
-import { groupOf, usePlaybackStore } from '../state/playback';
+import { cued, groupOf, usePlaybackStore } from '../state/playback';
 import { followPlayback, useFollowPlayback } from '../media/useFollowPlayback';
 
 /**
@@ -351,9 +351,10 @@ function SceneAudio({
   stageKey: StageKey;
 }) {
   const el = useRef<HTMLAudioElement>(null);
-  useMonitorSink(el, audible);
-  useStreamMix(el);
   const group = groupOf(stageKey);
+  const heard = usePlaybackStore((s) => audible || (group === 'edit' && cued(s, item.id)));
+  useMonitorSink(el, heard);
+  useStreamMix(el);
   const playback = usePlaybackStore((s) => s[group][item.id]);
   const setDuration = usePlaybackStore((s) => s.setDuration);
   useFollowPlayback(el, playback, item.loop);
@@ -364,7 +365,7 @@ function SceneAudio({
       src={mediaUrl(item.mediaId)}
       autoPlay={!playback || playback.playing}
       loop={item.loop}
-      muted={!audible || item.muted}
+      muted={!heard || item.muted}
       onLoadedMetadata={(e) => {
         setDuration(group, item.id, e.currentTarget.duration);
         if (playback) followPlayback(e.currentTarget, playback, item.loop);
@@ -386,10 +387,11 @@ function MediaView({
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const learnAspect = useLearnAspect(sceneId, item);
-  useMonitorSink(video, audible);
-  useStreamMix(video);
   // Where the media controls say it is (Live's is shared with the stream window).
   const group = groupOf(stageKey);
+  const heard = usePlaybackStore((s) => audible || (group === 'edit' && cued(s, item.id)));
+  useMonitorSink(video, heard);
+  useStreamMix(video);
   const playback = usePlaybackStore((s) => s[group][item.id]);
   const setDuration = usePlaybackStore((s) => s.setDuration);
   useFollowPlayback(video, playback, item.loop);
@@ -410,7 +412,7 @@ function MediaView({
       autoPlay={!playback || playback.playing}
       playsInline
       loop={item.loop}
-      muted={!audible || item.muted}
+      muted={!heard || item.muted}
       className="size-full object-contain"
       onLoadedMetadata={(e) => {
         learnAspect(e.currentTarget.videoHeight / e.currentTarget.videoWidth);

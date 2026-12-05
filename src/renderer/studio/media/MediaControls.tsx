@@ -142,7 +142,7 @@ function TrackBar({ mediaId, picker }: { mediaId: string; picker: ReactNode }) {
 
 const TAGS = {
   live: { label: 'Live', dot: 'bg-live', text: 'text-live' },
-  preview: { label: 'Preview', dot: 'bg-preview', text: 'text-preview' },
+  preview: { label: 'Preview · only you hear it', dot: 'bg-preview', text: 'text-preview' },
   background: { label: 'Background', dot: 'bg-accent', text: 'text-ink-3' },
 } as const;
 

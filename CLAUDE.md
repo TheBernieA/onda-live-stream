@@ -183,7 +183,8 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   selection and kept after clicking away until another video is picked or it leaves the
   pictures): thumbnail, name and a Live/Preview tag, back to start, a round play/pause, elapsed,
   a seek bar (seeks on release), time left. On Live it drives the stream; only in Preview,
-  Preview's copy. Audio is a scene media kind too (`kind: 'audio'`): `StageItems` gives it a
+  Preview's copy, heard by the creator only (`cued`: the bar controls it and Live doesn't play
+  the same item; like a desk's cue, never in the stream). Audio is a scene media kind too (`kind: 'audio'`): `StageItems` gives it a
   hidden `SceneAudio` player (no box on the picture; chosen in Sources). The background music
   (Media › audio › Play as background music, one track across scenes; no sidebar player) has the
   same bar plus stop, loop and volume with mute; with a video chosen and a track playing, a switch at

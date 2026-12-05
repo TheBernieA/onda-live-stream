@@ -11,6 +11,8 @@ import { groupVideos } from './stageVideos';
  * or it leaves the pictures. Starting a background track turns the bar to the track. Studio window only (the stream window gets 'out' from the feed).
  */
 export function startPlaybackSync(): () => void {
+  // Only a new selection takes the bar (a later change of scenes mustn't take it back).
+  let lastPicked: string | undefined;
   const sync = () => {
     const s = useStudioStore.getState();
     const { ensure, focus, focused } = usePlaybackStore.getState();
@@ -19,7 +21,9 @@ export function startPlaybackSync(): () => void {
     ensure('out', out);
     ensure('edit', edit);
     const picked = useUiStore.getState().selected?.itemId;
-    if (picked && (out.includes(picked) || edit.includes(picked))) focus(picked);
+    const fresh = picked !== lastPicked;
+    lastPicked = picked;
+    if (fresh && picked && (out.includes(picked) || edit.includes(picked))) focus(picked);
     else if (focused && !out.includes(focused) && !edit.includes(focused)) focus(null);
   };
   sync();
