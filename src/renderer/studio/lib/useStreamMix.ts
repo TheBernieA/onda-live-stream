@@ -9,6 +9,6 @@ import { streamMix } from './streamMix';
 export function useStreamMix(el: RefObject<HTMLMediaElement | null>, remount?: unknown): void {
   useEffect(() => {
     const e = el.current;
-    if (e) streamMix()?.attach(e);
+    return e ? streamMix()?.attach(e) : undefined;
   }, [el, remount]);
 }

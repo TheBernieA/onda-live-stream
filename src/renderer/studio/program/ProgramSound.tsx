@@ -2,7 +2,12 @@ import { useEffect } from 'react';
 import { dbToGain } from '../audio/levels';
 import type { Channel } from '../audio/mixerModel';
 import { stripParams } from '../audio/stripParams';
-import { captureDesktop, captureMic, useChannelStrip } from '../audio/useChannelStrip';
+import {
+  captureDesktop,
+  captureMic,
+  useChannelStrip,
+  useRecapture,
+} from '../audio/useChannelStrip';
 import { streamMix } from '../lib/streamMix';
 import { useMixerStore } from '../state/mixer';
 import { BackgroundAudio } from '../shell/BackgroundAudio';
@@ -57,11 +62,13 @@ export function ProgramSound() {
 function MicStrip({ channel }: { channel: Channel }) {
   const mix = streamMix();
   const { id, deviceId, denoise } = channel;
-  useChannelStrip(mix?.ctx ?? null, `${deviceId}|${denoise}`, stripParams(channel, false), (s) => {
+  const { attempt, lost } = useRecapture();
+  const key = `${deviceId}|${denoise}|${attempt}`;
+  useChannelStrip(mix?.ctx ?? null, key, stripParams(channel, false), (s) => {
     if (!mix) return () => undefined;
     s.toMaster.connect(mix.master);
     const unout = mix.addOut(id, s.toMaster);
-    const stop = captureMic(mix.ctx, deviceId, denoise, s.input);
+    const stop = captureMic(mix.ctx, deviceId, denoise, s.input, lost);
     return () => {
       unout();
       stop();
@@ -73,11 +80,16 @@ function MicStrip({ channel }: { channel: Channel }) {
 
 function DesktopStrip({ channel }: { channel: Channel }) {
   const mix = streamMix();
-  useChannelStrip(mix?.ctx ?? null, 'desktop', stripParams(channel, false), (s) => {
+  // Refused (macOS: System Audio Recording not allowed yet) or ended: try again by itself, so
+  // granting it mid-stream brings desktop audio to viewers too (this window never gets focus).
+  const { attempt, lost } = useRecapture();
+  useChannelStrip(mix?.ctx ?? null, `desktop|${attempt}`, stripParams(channel, false), (s) => {
     if (!mix) return () => undefined;
     s.toMaster.connect(mix.master);
     const unout = mix.addOut(channel.id, s.toMaster);
-    const stop = captureDesktop(mix.ctx, s.input, () => undefined);
+    const stop = captureDesktop(mix.ctx, s.input, (p) => {
+      if (p) lost();
+    });
     return () => {
       unout();
       stop();

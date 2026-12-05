@@ -325,7 +325,9 @@ function FollowFrame({
         className="size-full"
         style={{
           transform,
-          transition: 'transform 240ms ease-out',
+          // Linear, a little longer than the ~125 ms between framings: one even glide. An ease-out
+          // restarted 8×/s surged and settled each time (a visible pulse on the stream).
+          transition: 'transform 160ms linear',
           willChange: view ? 'transform' : undefined,
         }}
       >

@@ -1,4 +1,5 @@
 import gateUrl from './gate.worklet.js?url';
+import { compressorMakeup } from './compressorMakeup';
 import { CUT_STAGES, HPF_OFF_HZ, type FilterStage } from './eqFilters';
 import { spectrumBands } from './spectrum';
 import { EQ_BAND_COUNT } from './mixerModel';
@@ -116,7 +117,11 @@ export class ChannelStrip {
     glide(this.comp.knee, p.comp.kneeDb);
     this.comp.attack.setValueAtTime(p.comp.attackSec, t);
     this.comp.release.setValueAtTime(p.comp.releaseSec, t);
-    glide(this.makeup.gain, p.makeup);
+    // Less the make-up the compressor node adds by itself (else turning it on is ~10 dB louder).
+    glide(
+      this.makeup.gain,
+      p.makeup / compressorMakeup(p.comp.thresholdDb, p.comp.ratio, p.comp.kneeDb),
+    );
     glide(this.fader.gain, p.fader);
     glide(this.panner.pan, p.pan);
     glide(this.toMaster.gain, p.toMaster);
