@@ -110,6 +110,11 @@ function ChannelChip({ d, tabbable }: { d: Destination; tabbable: boolean }) {
   const dot = !d.enabled ? 'off' : (live?.state ?? 'on');
   const openDialog = useUiStore((s) => s.openDestinationDialog);
   const name = useChannelName(d);
+  // The channel its key streams to (YouTube), for its own viewers and likes.
+  const keyChannel = useStreamKeysStore((s) => {
+    const k = s.channels[d.id];
+    return k?.state === 'channel' ? k.id : undefined;
+  });
   return (
     <div
       className={cn(
@@ -140,7 +145,11 @@ function ChannelChip({ d, tabbable }: { d: Destination; tabbable: boolean }) {
         <span className="flex flex-col leading-none">
           <span className="max-w-28 truncate text-[12px] font-semibold">{name}</span>
           {PLATFORMS[d.platform].hasTitle ? (
-            <Readings platform={d.platform} onPage={d.platform !== 'facebook' || !!d.page} />
+            <Readings
+              platform={d.platform}
+              onPage={d.platform !== 'facebook' || !!d.page}
+              channelId={d.platform === 'facebook' ? d.page?.id : keyChannel}
+            />
           ) : (
             <span className="mt-0.5 text-[10.5px] text-ink-3">{d.enabled ? 'Ready' : 'Off'}</span>
           )}
@@ -177,15 +186,20 @@ const shown = (n: number | null | undefined): string => (n == null ? '—' : com
 function Readings({
   platform,
   onPage,
+  channelId,
 }: {
   platform: Destination['platform'];
   /** Facebook: it goes live on a Page Onda manages (a pasted key has no readings). */
   onPage: boolean;
+  /** Its own channel (YouTube: the key's channel; Facebook: its Page): its numbers, not the total. */
+  channelId: string | undefined;
 }) {
   const stats = useLiveStatsStore((s) =>
     platform === 'youtube' || (platform === 'facebook' && onPage) ? s.stats[platform] : undefined,
   );
-  const live = stats?.state === 'live';
+  // Its channel's own readings; the platform's total only when there's no breakdown.
+  const own = stats?.byChannel ? (channelId ? stats.byChannel[channelId] : undefined) : stats;
+  const live = stats?.state === 'live' && own !== undefined;
   const problem = liveStatsProblem(stats);
   const seen = platform === 'youtube' ? youtubeProblem(stats) : null;
   const tip =
@@ -211,10 +225,10 @@ function Readings({
       data-tip={tip}
     >
       <span className="flex items-center gap-0.5 tabular-nums">
-        <Users size={10} /> {live ? shown(stats.viewers) : '—'}
+        <Users size={10} /> {live ? shown(own.viewers) : '—'}
       </span>
       <span className="flex items-center gap-0.5 tabular-nums">
-        <ThumbsUp size={10} /> {live ? shown(stats.likes) : '—'}
+        <ThumbsUp size={10} /> {live ? shown(own.likes) : '—'}
       </span>
     </span>
   );

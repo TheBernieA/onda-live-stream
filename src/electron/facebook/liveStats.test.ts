@@ -54,6 +54,7 @@ describe('Facebook viewers and reactions', () => {
       state: 'live',
       viewers: 12,
       likes: 5,
+      byChannel: { p1: { viewers: 12, likes: 5 } },
     });
     expect(asked[0]).toEqual({
       url: `${GRAPH_API}/v1?fields=live_views,video`,
@@ -70,7 +71,11 @@ describe('Facebook viewers and reactions', () => {
       ],
       facebook({ views: { v1: 10, v2: 3 } }),
     );
-    expect(await stats.read()).toMatchObject({ viewers: 13, likes: 10 });
+    expect(await stats.read()).toMatchObject({
+      viewers: 13,
+      likes: 10,
+      byChannel: { p1: { viewers: 10, likes: 5 }, p2: { viewers: 3, likes: 5 } },
+    });
   });
 
   it('keeps the viewers when the reactions can’t be read', async () => {

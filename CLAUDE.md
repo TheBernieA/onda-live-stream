@@ -275,7 +275,11 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   fixed, prefilled, required, or a direct link's address), checked by `destinationForm.ts` with
   the engine's own rules (`src/engine/addresses.ts`). The key goes straight to main
   (`window.onda.streamKeys.save`); the page only ever knows whether one is saved
-  (`state/streamKeys.ts`).
+  (`state/streamKeys.ts`). YouTube destinations pick their key per channel (`platforms/ChannelPanels.tsx`: a tab per
+  connected channel, its keys default-first then newest, its status and Disconnect). Every
+  connected YouTube channel gets a destination once (`platforms/channelDestinations.ts`, off, its
+  default or newest key; remembered in localStorage so a deleted one stays deleted). Live
+  readings carry `byChannel` (YouTube channel id / Facebook Page id): each chip shows its own.
 - **Docks** sit on the right or along the bottom, never the left (`Zone = 'right' | 'bottom'`;
   saved layouts with a left zone send those docks home). A side zone whose docks are all
   collapsed shrinks to slim tabs. **Mixer sound**: `audio/stripParams.ts` (pure, tested: a channel's settings as numbers; sections that are off are neutral, never rewired) drives `audio/channelStrip.ts` (WebAudio: trim → delay → gate (`gate.worklet.js`) → low cut → EQ → compressor → make-up → fader → pan → sends + meter tap) via `useChannelStrip`/`captureMic` (denoise = the capture's noiseSuppression). The stream window builds one per mic and for Media (`program/ProgramSound`); the studio builds its own for meters and Listen (`lib/studioMix.ts`, `mixer/StudioSound` in the mixer dock; `mixer/Meter` draws per frame). Solo and bus A affect only headphones. **Desktop audio**: `captureDesktop` calls getDisplayMedia; main (`security/hardening.ts`) answers with the asking frame as the (dropped) picture and `audio: 'loopback'`, so Onda never sees the screen; macOS 14.2+ needs System Audio Recording (in dev it belongs to the app that launched Electron); an ended track = no permission (`desktopProblem`, shown on the mixer row; retried on window focus). `restrictOwnAudio: true` keeps Onda's own sound (every window) out, so media isn't doubled. Desktop never goes to bus A (it would feed back). Docks in a zone share it by `weights` (flex grow); the divider between

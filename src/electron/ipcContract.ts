@@ -320,6 +320,11 @@ export interface LiveStats {
   viewers: number | null;
   likes: number | null;
   /**
+   * Each channel's own readings (YouTube: by channel id; Facebook: by Page id), so every
+   * destination shows its channel's viewers and likes, not the platform's total.
+   */
+  byChannel?: Record<string, { viewers: number | null; likes: number | null }>;
+  /**
    * What YouTube's own ingest sees of the stream key (absent when the key's stream isn't known):
    * Onda's "on air" only means it is sending; this says whether viewers can watch.
    */
