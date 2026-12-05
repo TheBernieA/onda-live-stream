@@ -14,6 +14,7 @@ import { usePrefsStore } from '../state/prefs';
 import { previewPaused, useReliefStore } from '../state/relief';
 import { useStudioStore } from '../state/studio';
 import { Divider } from '../components/Divider';
+import { MediaControls } from '../media/MediaControls';
 
 /**
  * The picture. Normally one stage: what's live. In studio mode two: Preview, where the next
@@ -62,8 +63,11 @@ export function PreviewStage() {
       {studioMode ? (
         <EditLive guides={guides} />
       ) : (
-        <div className="grid min-h-0 flex-1 place-items-center p-3 [container-type:size]">
-          <Stage guides={guides} editable sceneId={live?.id ?? ''} stageKey="single" audible />
+        <div className="flex min-h-0 flex-1 flex-col p-3">
+          <div className="grid min-h-0 flex-1 place-items-center [container-type:size]">
+            <Stage guides={guides} editable sceneId={live?.id ?? ''} stageKey="single" audible />
+          </div>
+          <MediaControls stageKey="single" />
         </div>
       )}
     </section>
@@ -127,7 +131,7 @@ function EditLive({ guides }: { guides: boolean }) {
         </div>
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-2 gap-3">
-        <Pane>
+        <Pane stageKey="edit">
           <Stage
             guides={guides}
             editable
@@ -136,7 +140,7 @@ function EditLive({ guides }: { guides: boolean }) {
             stageKey="edit"
           />
         </Pane>
-        <Pane>
+        <Pane stageKey="live">
           <Stage
             guides={guides}
             sceneId={live?.id ?? ''}
@@ -210,10 +214,12 @@ function TransitionMenu() {
   );
 }
 
-function Pane({ children }: { children: ReactNode }) {
+/** A picture, with the media controls for what plays on it underneath. */
+function Pane({ children, stageKey }: { children: ReactNode; stageKey: StageKey }) {
   return (
-    <div className="grid h-full min-h-0 min-w-0 place-items-center [container-type:size]">
-      {children}
+    <div className="flex h-full min-h-0 min-w-0 flex-col">
+      <div className="grid min-h-0 flex-1 place-items-center [container-type:size]">{children}</div>
+      <MediaControls stageKey={stageKey} />
     </div>
   );
 }

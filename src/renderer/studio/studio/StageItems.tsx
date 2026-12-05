@@ -38,6 +38,8 @@ import { NO_ITEMS } from '../scenes/sceneItems';
 import { streamMediaProps } from '../lib/streamMix';
 import { useStreamMix } from '../lib/useStreamMix';
 import { ItemToolbar } from './ItemToolbar';
+import { groupOf, usePlaybackStore } from '../state/playback';
+import { followPlayback, useFollowPlayback } from '../media/useFollowPlayback';
 
 /**
  * A scene's items on a stage, back to front. On an editable stage they can be selected, dragged
@@ -255,7 +257,7 @@ function ItemView({
 }) {
   switch (item.type) {
     case 'media':
-      return <MediaView item={item} sceneId={sceneId} audible={audible} />;
+      return <MediaView item={item} sceneId={sceneId} audible={audible} stageKey={stageKey} />;
     case 'camera':
       return <CameraView item={item} sceneId={sceneId} stageKey={stageKey} />;
     case 'text':
@@ -334,15 +336,22 @@ function MediaView({
   item,
   sceneId,
   audible,
+  stageKey,
 }: {
   item: MediaSceneItem;
   sceneId: string;
   audible: boolean;
+  stageKey: StageKey;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const learnAspect = useLearnAspect(sceneId, item);
   useMonitorSink(video, audible);
   useStreamMix(video);
+  // Where the media controls say it is (Live's is shared with the stream window).
+  const group = groupOf(stageKey);
+  const playback = usePlaybackStore((s) => s[group][item.id]);
+  const setDuration = usePlaybackStore((s) => s.setDuration);
+  useFollowPlayback(video, playback, item.loop);
   const src = mediaUrl(item.mediaId);
   return item.kind === 'image' ? (
     <img
@@ -357,14 +366,16 @@ function MediaView({
       ref={video}
       {...streamMediaProps}
       src={src}
-      autoPlay
+      autoPlay={!playback || playback.playing}
       playsInline
       loop={item.loop}
       muted={!audible || item.muted}
       className="size-full object-contain"
-      onLoadedMetadata={(e) =>
-        learnAspect(e.currentTarget.videoHeight / e.currentTarget.videoWidth)
-      }
+      onLoadedMetadata={(e) => {
+        learnAspect(e.currentTarget.videoHeight / e.currentTarget.videoWidth);
+        setDuration(group, item.id, e.currentTarget.duration);
+        if (playback) followPlayback(e.currentTarget, playback, item.loop);
+      }}
     />
   );
 }

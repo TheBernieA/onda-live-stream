@@ -24,6 +24,7 @@ import { useSessionProblems, useYouTubeProblems } from './shell/useSessionProble
 import { followRelief } from './state/relief';
 import { followSession } from './state/session';
 import { startProgramFeed } from './program/feed';
+import { startPlaybackSync } from './media/playbackSync';
 
 export function App() {
   const view = useUiStore((s) => s.view);
@@ -34,6 +35,7 @@ export function App() {
   }, [accent]);
   useEffect(() => guardSelection(), []);
   // The stream window is told what Live shows and plays; the session's status comes back.
+  useEffect(() => startPlaybackSync(), []);
   useEffect(() => startProgramFeed(window.onda.program.push), []);
   useEffect(() => followSession(), []);
   useEffect(() => followRelief(), []);

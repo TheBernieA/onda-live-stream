@@ -34,8 +34,18 @@ export const ProgramPartSchema = z.discriminatedUnion('part', [
     part: z.literal('player'),
     mediaId: z.string().max(64).nullable(),
     playing: z.boolean(),
+    position: z.number().min(0),
+    at: z.number(),
     loop: z.boolean(),
     volume: z.number().min(0).max(1),
+  }),
+  z.object({
+    part: z.literal('playback'),
+    /** Where each video going out is, by item id (media/playback.ts). */
+    items: z.record(
+      z.string().max(64),
+      z.object({ playing: z.boolean(), position: z.number().min(0), at: z.number() }),
+    ),
   }),
   z.object({ part: z.literal('mixer'), mixer: MixerSchema }),
   z.object({

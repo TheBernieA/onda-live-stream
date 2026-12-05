@@ -4,6 +4,7 @@ import { useMixerStore } from '../state/mixer';
 import { usePlayerStore } from '../state/player';
 import { useStudioStore } from '../state/studio';
 import { useCameraViewsStore } from '../state/cameraViews';
+import { usePlaybackStore } from '../state/playback';
 import type { ProgramPart } from './programState';
 
 /**
@@ -68,11 +69,11 @@ export function startProgramFeed(send: (part: ProgramPart) => void): () => void 
     {
       read: () => {
         const p = usePlayerStore.getState();
-        return [p.mediaId, p.playing, p.loop, p.volume];
+        return [p.mediaId, p.playing, p.position, p.at, p.loop, p.volume];
       },
       make: () => {
-        const { mediaId, playing, loop, volume } = usePlayerStore.getState();
-        return { part: 'player', mediaId, playing, loop, volume };
+        const { mediaId, playing, position, at, loop, volume } = usePlayerStore.getState();
+        return { part: 'player', mediaId, playing, position, at, loop, volume };
       },
       subscribe: usePlayerStore.subscribe,
     },
@@ -92,6 +93,12 @@ export function startProgramFeed(send: (part: ProgramPart) => void): () => void 
       read: () => [useCameraViewsStore.getState().views],
       make: () => ({ part: 'views', views: useCameraViewsStore.getState().views }),
       subscribe: useCameraViewsStore.subscribe,
+    },
+    {
+      // Where each video that goes out is (play, pause, position): the stream follows.
+      read: () => [usePlaybackStore.getState().out],
+      make: () => ({ part: 'playback', items: usePlaybackStore.getState().out }),
+      subscribe: usePlaybackStore.subscribe,
     },
   ];
 
