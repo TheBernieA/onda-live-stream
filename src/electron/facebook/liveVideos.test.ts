@@ -113,6 +113,14 @@ describe('FacebookLive.update (stream info)', () => {
   const image = () => Promise.resolve({ bytes: Buffer.from([1, 2, 3]), mime: 'image/jpeg' });
   const target = [{ destinationId: 'd1', pageId: 'p1' }];
 
+  it('live, but Facebook refused the live video: says so, not "when you go live"', async () => {
+    const { live } = setup(() => ({ status: 403, body: { error: { code: 200 } } }));
+    await live.prepare([{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }], info);
+    const [r] = await live.update(target, info, image);
+    expect(r).toMatchObject({ state: 'failed' });
+    expect(r?.reason).toMatch(/refused to make the Page’s live video/);
+  });
+
   it('before going live, says it is applied when the stream starts', async () => {
     const { live, calls } = setup(made);
     expect(await live.update(target, info, image)).toEqual([

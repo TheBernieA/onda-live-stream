@@ -92,6 +92,8 @@ interface Made {
  */
 export class FacebookLive {
   private made = new Map<string, Made>();
+  /** Why a destination's live video couldn't be made when going live (in the creator's words). */
+  private refused = new Map<string, string>();
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly d: FacebookLiveDeps) {}
@@ -155,6 +157,7 @@ export class FacebookLive {
             this.d.log.warn('facebook live video on another ingest', {
               host: hostOf(address),
             });
+          this.refused.delete(t.destinationId);
           this.made.set(t.destinationId, {
             videoId: video.id,
             pageId: t.pageId,
@@ -169,6 +172,7 @@ export class FacebookLive {
             page: t.pageId,
             reason: err instanceof Error ? err.message : 'unknown',
           });
+          this.refused.set(t.destinationId, facebookFailure(err));
           this.d.post({ state: 'failed', page: t.pageName, reason: facebookFailure(err) });
         }
       }
@@ -304,12 +308,23 @@ export class FacebookLive {
           m = undefined;
         }
         if (!m && !opts.draft) {
-          out.push({
-            ...base,
-            state: 'noBroadcast',
-            applied: [],
-            reason: 'Onda puts it on the Page’s live video when you go live.',
-          });
+          // Live, but its live video couldn't be made: nothing streams there; say why.
+          const why = this.refused.get(t.destinationId);
+          out.push(
+            why
+              ? {
+                  ...base,
+                  state: 'failed',
+                  applied: [],
+                  reason: `Facebook refused to make the Page’s live video, so nothing streams there. ${why}`,
+                }
+              : {
+                  ...base,
+                  state: 'noBroadcast',
+                  applied: [],
+                  reason: 'Onda puts it on the Page’s live video when you go live.',
+                },
+          );
           continue;
         }
         const token = await this.d.pageToken(m?.pageId ?? t.pageId).catch(() => null);
@@ -477,6 +492,7 @@ export class FacebookLive {
   /** The stream ended: end every live video Onda made (they stay on the Page as videos). */
   finish(): Promise<void> {
     return this.step(async () => {
+      this.refused.clear();
       // Drafts stay for the next time (going live publishes them; quitting deletes them).
       const all = [...this.made].filter(([, m]) => m.state === 'live');
       for (const [id] of all) this.made.delete(id);
