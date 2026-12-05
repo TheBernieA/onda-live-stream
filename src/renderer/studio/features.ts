@@ -111,7 +111,7 @@ export const FEATURES = {
   accounts: {
     title: 'Connect your channels',
     description:
-      'Sign in to YouTube or Facebook from a destination, in your browser; Onda keeps the access in your system’s keychain and never sees your password. YouTube gives Onda its chat, stream info, and viewers and likes while you’re live; on Facebook, pick a Page and Onda makes the live video, so there’s no key to copy. Twitch and Kick next.',
+      'Sign in to YouTube or Facebook from a destination, in your browser; Onda keeps the access in your system’s keychain and never sees your password. YouTube gives Onda its chat, stream info, and viewers and likes while you’re live; on Facebook, pick a Page and Onda makes the live video, so there’s no key to copy, and brings its comments, viewers and reactions. Twitch and Kick next.',
     icon: LogIn,
     status: 'preview',
   },

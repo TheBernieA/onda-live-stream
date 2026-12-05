@@ -22,6 +22,7 @@ import { LiveStatsService } from './youtube/liveStats';
 import { AutoBroadcast } from './youtube/autoBroadcast';
 import { FacebookAccounts } from './facebook/accounts';
 import { FacebookLive } from './facebook/liveVideos';
+import { FacebookStats } from './facebook/liveStats';
 import { registerIpc, streamKeyName } from './ipc';
 import { Channels, type ChatEvent } from './ipcContract';
 import { MediaLibrary } from './media/mediaLibrary';
@@ -208,6 +209,13 @@ void app.whenReady().then(() => {
   endYouTubeEvents = () =>
     Promise.all([autoBroadcast.finish(), facebookLive.finish()]).then(() => undefined);
   discardFacebookDrafts = () => (facebookLive.hasDrafts ? facebookLive.discardDrafts() : null);
+  const facebookStats = new FacebookStats({
+    videos: () => facebookLive.liveVideos(),
+    pageToken: (id) => facebook.pageToken(id).catch(() => null),
+    fetch: (input, init) => fetch(input, init),
+    post: (s) => postToPages(Channels.liveStats, s),
+    log: log.child('facebook-stats'),
+  });
   const liveStats = new LiveStatsService({
     onUnbound: (channel, streamId) => autoBroadcast.heal(channel, streamId),
     channels: () =>
@@ -267,6 +275,7 @@ void app.whenReady().then(() => {
       // Through a restart ('starting' again) too, so the readings don't blink off.
       const onAir = status.streaming && (status.state === 'live' || status.state === 'starting');
       liveStats.follow(onAir && (session?.streamingTo('youtube').length ?? 0) > 0);
+      facebookStats.follow(onAir && (session?.streamingTo('facebook').length ?? 0) > 0);
     },
     log: log.child('session'),
   });

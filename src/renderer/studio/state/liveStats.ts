@@ -24,6 +24,7 @@ export function followLiveStats(): () => void {
 
 /** Why there are no readings, in words (null when there are, or nothing to say). */
 export function liveStatsProblem(s: LiveStats | undefined): string | null {
+  if (s?.platform === 'facebook') return facebookStatsProblem(s);
   switch (s?.state) {
     case 'otherChannel':
       return 'Your stream key is from a YouTube channel Onda isn’t connected to, so it can’t see the stream’s chat, viewers or likes. Connect that channel in the YouTube destination (Google asks which channel, Brand Accounts included).';
@@ -38,6 +39,22 @@ export function liveStatsProblem(s: LiveStats | undefined): string | null {
     case 'live':
     case 'off':
     case undefined:
+      return null;
+  }
+}
+
+function facebookStatsProblem(s: LiveStats): string | null {
+  switch (s.state) {
+    case 'noBroadcast':
+      return 'Onda hasn’t made the Page’s live video yet.';
+    case 'notConnected':
+    case 'otherChannel':
+      return 'Facebook didn’t let Onda read the viewers. Connect Facebook again (in the destination) and allow every permission it asks for.';
+    case 'quota':
+    case 'error':
+      return 'Can’t reach Facebook for the readings; retrying.';
+    case 'live':
+    case 'off':
       return null;
   }
 }
