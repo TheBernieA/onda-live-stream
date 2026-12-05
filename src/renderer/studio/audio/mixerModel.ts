@@ -214,3 +214,16 @@ export function setSlotDevice(
   next.splice(at, 0, { ...newChannel(id, slotName(slot), 'mic'), deviceId });
   return next;
 }
+
+/**
+ * The channels with one moved so it ends up at `index` (its place among the others, 0 = top).
+ * The same list when it isn't there. Pure.
+ */
+export function moveChannel(channels: readonly Channel[], id: string, index: number): Channel[] {
+  const from = channels.findIndex((c) => c.id === id);
+  const moving = channels[from];
+  if (from < 0 || !moving) return [...channels];
+  const rest = channels.filter((c) => c.id !== id);
+  const at = Math.min(Math.max(0, index), rest.length);
+  return [...rest.slice(0, at), moving, ...rest.slice(at)];
+}
