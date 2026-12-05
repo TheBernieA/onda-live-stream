@@ -1,6 +1,6 @@
 import type { Logger } from '../../engine/logger';
 import type { Fetch } from '../accounts/google';
-import type { ChannelStreamKey, ConnectedAccount, KeyChannel } from '../ipcContract';
+import type { ChannelStreamKeys, ConnectedAccount, KeyChannel } from '../ipcContract';
 import { channelStreams, type ChannelStream } from './broadcasts';
 import { YouTubeError, youtubeGet } from './client';
 
@@ -67,10 +67,20 @@ export class KeyChannels {
     return { state: unsure ? 'unknown' : 'other' };
   }
 
-  /** A connected channel's reusable keys by name (null: couldn't read them). */
-  async streamKeys(channelId: string): Promise<ChannelStreamKey[] | null> {
-    const streams = await this.streamsOf(channelId, RECHECK_MS).catch(() => null);
-    return streams?.map(({ id, title }) => ({ id, title })) ?? null;
+  /**
+   * A connected channel's reusable keys by name; 'liveOff' when YouTube hasn't turned live
+   * streaming on for the channel yet (it says liveStreamingNotEnabled), null when they couldn't be
+   * read otherwise.
+   */
+  async streamKeys(channelId: string): Promise<ChannelStreamKeys> {
+    try {
+      const streams = await this.streamsOf(channelId, RECHECK_MS);
+      return streams.map(({ id, title }) => ({ id, title }));
+    } catch (err) {
+      return err instanceof YouTubeError && err.reason === 'liveStreamingNotEnabled'
+        ? 'liveOff'
+        : null;
+    }
   }
 
   /** Save one of a connected channel's keys as a destination's key; false if it's gone. */

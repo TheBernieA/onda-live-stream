@@ -11,7 +11,7 @@ const quiet: Logger = {
 };
 
 /** Two channels of one Google account, each with its own keys; a store of destination keys. */
-function setup(o: { failing?: string } = {}) {
+function setup(o: { failing?: string; liveOff?: string } = {}) {
   const keysOf: Record<string, { id: string; title: string; key: string }[]> = {
     A: [{ id: 'a1', title: 'Default stream key', key: 'aaaa-1111' }],
     B: [
@@ -38,6 +38,15 @@ function setup(o: { failing?: string } = {}) {
       const ch = auth.replace('Bearer token-', '');
       if (ch === o.failing)
         return Promise.resolve(new Response(JSON.stringify({ error: {} }), { status: 500 }));
+      if (ch === o.liveOff)
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              error: { code: 403, errors: [{ reason: 'liveStreamingNotEnabled' }] },
+            }),
+            { status: 403 },
+          ),
+        );
       const items = (keysOf[ch] ?? []).map((s) => ({
         id: s.id,
         snippet: { title: s.title },
@@ -92,5 +101,10 @@ describe('KeyChannels', () => {
     expect(await t.kc.ofDestination('dest-1')).toMatchObject({ id: 'B', name: 'Brand' });
     expect(await t.kc.useStreamKey('dest-1', 'B', 'gone')).toBe(false);
     expect(await t.kc.ofDestination('dest-2')).toEqual({ state: 'noKey' });
+  });
+
+  it('says when a channel hasn’t got live streaming turned on (not a connection problem)', async () => {
+    expect(await setup({ liveOff: 'B' }).kc.streamKeys('B')).toBe('liveOff');
+    expect(await setup({ failing: 'B' }).kc.streamKeys('B')).toBeNull();
   });
 });
