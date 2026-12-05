@@ -76,6 +76,11 @@ export class UploadGuard {
     return this.kbps;
   }
 
+  /** Lowered from the target (a target that starts at the floor hasn't been). */
+  get lowered(): boolean {
+    return this.kbps < this.target;
+  }
+
   /** Lowered as far as it goes and still behind: the upload is too slow for this size. */
   get atFloor(): boolean {
     return this.kbps <= this.floor;

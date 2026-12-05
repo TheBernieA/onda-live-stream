@@ -260,6 +260,9 @@ export class Session {
   private stuckTimer: ReturnType<typeof setTimeout> | null = null;
   /** Live, but not yet long enough to count as on air (ON_AIR_MS). */
   private confirmTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Back after an outage: ends the outage once it has stayed up (endOutageIfThrough). */
+  private backTimer: ReturnType<typeof setTimeout> | null = null;
+  private backSeq = -1;
 
   constructor(private readonly d: SessionDeps) {
     d.program.onVideo((f) => this.writeVideo(f));
@@ -300,8 +303,11 @@ export class Session {
     this.request = { destinations: req.destinations, settings: req.settings };
     const next = { stream: this.want.stream || req.stream, record: this.want.record || req.record };
     if (next.stream === this.want.stream && next.record === this.want.record && this.child) return;
-    // A new session (nothing running): forget the last one's outage.
-    if (!this.child && this.status.state === 'idle') {
+    // A new session (nothing running, or the last one still finishing its files): forget the
+    // last one's outage.
+    const fresh = !this.child && (this.status.state === 'idle' || this.status.state === 'stopping');
+    if (fresh) {
+      this.seq++; // the last session's stop mustn't close this one's window when ffmpeg exits
       this.everLive = false;
       this.outageSince = null;
       this.down.clear();
@@ -319,8 +325,11 @@ export class Session {
       this.restarts = 0;
       this.guard = null;
     }
+    // A recording that starts now is part 1; one that carries on through the restart is the
+    // next part.
+    const recordingGoesOn = this.want.record && next.record && !fresh;
+    this.part = recordingGoesOn ? this.part + 1 : 1;
     this.want = next;
-    this.part = 1;
     void this.spawnEncoder();
   }
 
@@ -414,6 +423,8 @@ export class Session {
       stream: this.want.stream && !what.stream,
       record: this.want.record && !what.record,
     };
+    // Already finishing (a second click while ffmpeg writes its files): nothing more to do.
+    if (this.status.state === 'stopping') return;
     // Nothing to stop (a double click, or "stop recording" with no recording): no restart.
     if (next.stream === this.want.stream && next.record === this.want.record && this.child) return;
     this.want = next;
@@ -423,10 +434,11 @@ export class Session {
       void this.spawnEncoder();
       return;
     }
-    this.seq++;
+    const seq = ++this.seq;
     this.clearRestart();
-    this.set({ state: 'stopping' }, true);
+    this.set({ state: 'stopping', streaming: false, recording: false }, true);
     this.endEncoder(() => {
+      if (seq !== this.seq) return; // a new session started meanwhile: it owns the window now
       this.d.program.close();
       this.status = idle();
       this.post(true);
@@ -435,7 +447,13 @@ export class Session {
 
   /** Quitting: end the session and let ffmpeg finish the recording first. */
   shutdown(): Promise<void> {
-    if (!this.child) return Promise.resolve();
+    if (!this.child) {
+      // A restart or reconnect may be pending, or a start in flight: none of them may launch now.
+      this.want = { stream: false, record: false };
+      this.seq++;
+      this.clearRestart();
+      return Promise.resolve();
+    }
     return new Promise((resolve) => {
       this.want = { stream: false, record: false };
       this.seq++;
@@ -826,7 +844,7 @@ export class Session {
           ? this.status.advice === 'upload'
             ? 'upload'
             : null
-          : this.guard?.atFloor
+          : this.guard?.atFloor && this.guard.lowered
             ? 'upload'
             : null,
         height,
@@ -972,7 +990,8 @@ export class Session {
     if (this.stuckTimer || !this.want.stream || this.everLive) return;
     this.stuckTimer = setTimeout(() => {
       this.stuckTimer = null;
-      if (this.everLive || !this.want.stream) return;
+      // Live already (not yet 10 s, so not "on air"): a working stream is not stuck.
+      if (this.everLive || !this.want.stream || this.status.state !== 'starting') return;
       this.d.log.warn('stream sent nothing after starting; trying the other address', {
         seconds: STUCK_START_MS / 1000,
       });
@@ -1256,8 +1275,11 @@ export class Session {
   private fail(error: string): void {
     this.d.log.warn('session stopped', { error });
     this.want = { stream: false, record: false };
+    const seq = ++this.seq;
     this.clearRestart();
-    this.endEncoder(() => this.d.program.close());
+    this.endEncoder(() => {
+      if (seq === this.seq) this.d.program.close(); // unless a new session has started since
+    });
     this.status = { ...idle(), error, destinations: this.status.destinations };
     this.post(true);
   }
@@ -1437,6 +1459,7 @@ export class Session {
     this.d.log.info('server answered', { channel: id ?? null, port: c.port });
     // Already live (another channel answered first): this one is through now too.
     if (this.status.state !== 'live') return;
+    if (this.down.size > 0) this.endOutageIfThrough();
     this.set(
       {
         destinations: this.status.destinations.map((x) =>
@@ -1451,10 +1474,6 @@ export class Session {
 
   /** On air (first time, or back after a drop). */
   private onAir(seq: number): void {
-    if (this.outageSince !== null)
-      this.d.log.info('stream reconnected', {
-        afterSeconds: Math.round((Date.now() - this.outageSince) / 1000),
-      });
     // The first time, it counts as on air only once it has stayed up a while (ffmpeg's clock
     // runs through the output queue even when a server never answers).
     if (!this.everLive && !this.confirmTimer)
@@ -1466,11 +1485,35 @@ export class Session {
         this.stuckTimer = null;
         this.d.log.info('on air');
       }, ON_AIR_MS);
-    this.outageSince = null;
-    this.checks = 0;
-    this.reconnectTries = 0;
-    this.down.clear();
+    this.endOutageIfThrough();
+  }
+
+  /**
+   * The dropped channels are through again: they show as such at once, but the outage (its
+   * clock and its growing waits) ends only once they've stayed up for ON_AIR_MS. A server that
+   * accepts the connection and then refuses the stream (an ended Facebook video, a key in use)
+   * would otherwise restart the encoder every few seconds forever, each restart wiping the
+   * outage so it never gives up.
+   */
+  private endOutageIfThrough(): void {
+    for (const id of [...this.down]) if (this.reached(id)) this.down.delete(id);
+    if (this.down.size > 0 && this.child) return;
     if (this.status.error === 'reconnecting') this.status.error = null;
+    if (this.outageSince === null || (this.backTimer && this.backSeq === this.seq)) return;
+    if (this.backTimer) clearTimeout(this.backTimer); // from an earlier run
+    const seq = (this.backSeq = this.seq);
+    this.backTimer = setTimeout(() => {
+      this.backTimer = null;
+      if (seq !== this.seq || !this.child || this.status.state !== 'live' || this.down.size > 0)
+        return;
+      if (this.outageSince !== null)
+        this.d.log.info('stream reconnected', {
+          afterSeconds: Math.round((Date.now() - this.outageSince) / 1000),
+        });
+      this.outageSince = null;
+      this.checks = 0;
+      this.reconnectTries = 0;
+    }, ON_AIR_MS);
   }
 
   /**
