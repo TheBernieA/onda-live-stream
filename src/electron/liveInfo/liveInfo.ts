@@ -83,6 +83,7 @@ export class LiveInfoService {
         videoId = await findBroadcast(this.d.fetch, token);
       }
     } catch (err) {
+      this.d.log.warn('stream info not applied', { platform, error: errorText(err) });
       return { platform, state: 'failed', applied: [], reason: youtubeFailure(err, 'details') };
     }
     if (!videoId) {
@@ -102,6 +103,7 @@ export class LiveInfoService {
       if (info.title.trim()) applied.push('title');
       applied.push('description');
     } catch (err) {
+      this.d.log.warn('stream info: details refused', { platform, error: errorText(err) });
       problems.push(youtubeFailure(err, 'details'));
     }
     if (info.thumbnailId) {
@@ -113,6 +115,7 @@ export class LiveInfoService {
           applied.push('thumbnail');
         }
       } catch (err) {
+        this.d.log.warn('stream info: thumbnail refused', { platform, error: errorText(err) });
         problems.push(youtubeFailure(err, 'thumbnail'));
       }
     }
@@ -124,4 +127,9 @@ export class LiveInfoService {
       ...(problems.length ? { reason: problems.join(' ') } : {}),
     };
   }
+}
+
+/** An error for the log (YouTube's own explanation included). */
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }

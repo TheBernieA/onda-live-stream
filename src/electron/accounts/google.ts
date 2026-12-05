@@ -1,4 +1,4 @@
-import { reasonOf, YouTubeError, YOUTUBE_API } from '../youtube/client';
+import { refusal, YOUTUBE_API } from '../youtube/client';
 import { z } from 'zod';
 import { TokenResponseSchema, type TokenResponse } from './oauth';
 
@@ -87,7 +87,7 @@ export async function youtubeChannel(
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   // YouTube's own reason (its error shape, not the sign-in's), for the log and the message.
-  if (!res.ok) throw new YouTubeError(res.status, await reasonOf(res));
+  if (!res.ok) throw await refusal(res);
   const first = ChannelsSchema.parse(await res.json()).items?.[0];
   return first ? { id: first.id, name: first.snippet.title } : null;
 }
