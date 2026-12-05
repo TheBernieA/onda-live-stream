@@ -23,6 +23,7 @@ export {
   type ChatStatus,
   type ConnectedAccount,
   type ChannelStreamKey,
+  type ChannelStreamKeys,
   type KeyChannel,
   type ConnectFailure,
   type EncoderSupport,

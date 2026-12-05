@@ -7,7 +7,7 @@ import {
   type FacebookPage,
   type AccountStatus,
   type AppMetrics,
-  type ChannelStreamKey,
+  type ChannelStreamKeys,
   type KeyChannel,
   type ChatEvent,
   type ChatSendResult,
@@ -80,10 +80,8 @@ const api = {
         KeyChannel
       > | null>,
     /** A connected channel's stream keys, by name only. */
-    ofChannel: (channelId: string): Promise<ChannelStreamKey[] | null> =>
-      ipcRenderer.invoke(Channels.channelStreamKeys, channelId) as Promise<
-        ChannelStreamKey[] | null
-      >,
+    ofChannel: (channelId: string): Promise<ChannelStreamKeys> =>
+      ipcRenderer.invoke(Channels.channelStreamKeys, channelId) as Promise<ChannelStreamKeys>,
     /** Save one of a connected channel's keys for a destination (main fetches and saves it). */
     useChannelKey: (id: string, channelId: string, streamId: string): Promise<boolean | null> =>
       ipcRenderer.invoke(Channels.useChannelStreamKey, { id, channelId, streamId }) as Promise<
