@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowUpRight, Eye, EyeOff, KeyRound, Lock } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Eye, EyeOff, KeyRound, Lock, Trash } from 'lucide-react';
 import { Button } from '../components/Button';
 import { StackedField, SwitchRow, TextInput } from '../components/Field';
 import { Segmented } from '../components/Segmented';
 import { Dropdown } from '../components/Dropdown';
 import { Modal } from '../components/Modal';
 import { PlatformMark } from '../components/PlatformMark';
-import { forgetStreamKey } from '../state/deletions';
+import { forgetStreamKey, removeDestination } from '../state/deletions';
 import { useStreamKeysStore } from '../state/streamKeys';
 import { useStudioStore, type Destination } from '../state/studio';
 import { useUiStore, type DestinationDialog as DialogState } from '../state/ui';
@@ -219,6 +219,21 @@ function DestinationFormView({
           {onBack && (
             <Button variant="ghost" icon={ArrowLeft} onClick={onBack}>
               Back
+            </Button>
+          )}
+          {editing && (
+            <Button
+              variant="danger"
+              icon={Trash}
+              onClick={() =>
+                void removeDestination(editing.id).then(() => {
+                  // Closed only if it went (the creator may say no).
+                  const left = useStudioStore.getState().destinations;
+                  if (!left.some((d) => d.id === editing.id)) onClose();
+                })
+              }
+            >
+              Remove
             </Button>
           )}
           <span className="flex-1" />
