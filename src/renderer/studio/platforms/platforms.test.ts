@@ -18,11 +18,12 @@ describe('live title', () => {
     const fits = titleFits(long, ['youtube', 'twitch', 'facebook']);
     expect(fits.find((f) => f.platform === 'youtube')?.over).toBe(true);
     expect(fits.find((f) => f.platform === 'twitch')?.over).toBe(false);
-    expect(fits.find((f) => f.platform === 'facebook')?.limit).toBeUndefined();
+    expect(fits.find((f) => f.platform === 'facebook')).toMatchObject({ limit: 254, over: false });
   });
 
   it('finds the tightest limit', () => {
     expect(tightestLimit(['twitch', 'youtube'])).toBe(100);
-    expect(tightestLimit(['facebook', 'custom'])).toBeUndefined();
+    expect(tightestLimit(['facebook', 'custom'])).toBe(254);
+    expect(tightestLimit(['custom'])).toBeUndefined();
   });
 });

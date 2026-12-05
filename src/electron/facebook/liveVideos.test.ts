@@ -118,37 +118,70 @@ describe('FacebookLive.update (stream info)', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('while live, sets title and description, and the thumbnail on the video behind it', async () => {
-    const { live, calls } = setup((url) =>
+  /** Facebook, as far as these tests go: it keeps what it's sent unless told otherwise. */
+  const facebook =
+    (o: { title?: string; preferred?: boolean; thumbnails?: number } = {}) =>
+    (url: string) =>
       url.endsWith('/p1/live_videos')
         ? made()
-        : url.endsWith('?fields=video')
-          ? { status: 200, body: { video: { id: 'vod-9' } } }
-          : { status: 200, body: { success: true } },
-    );
+        : url.includes('?fields=title,description,video')
+          ? {
+              status: 200,
+              body: {
+                title: o.title ?? 'Sunday',
+                description: 'Join us',
+                video: { id: 'vod-9' },
+              },
+            }
+          : url.includes('/thumbnails?fields=')
+            ? { status: 200, body: { data: [{ is_preferred: o.preferred ?? true }] } }
+            : url.endsWith('/thumbnails') && o.thumbnails
+              ? { status: o.thumbnails, body: { error: { code: 200, type: 'OAuthException' } } }
+              : { status: 200, body: { success: true } };
+
+  it('while live, sets title and description, and the thumbnail on the video behind it, and checks Facebook kept them', async () => {
+    const { live, calls } = setup(facebook());
     await live.prepare([{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }], info);
     const [r] = await live.update(target, info, image);
     expect(r).toMatchObject({ state: 'applied', applied: ['title', 'description', 'thumbnail'] });
     expect(calls[1]?.url).toBe(`${GRAPH_API}/video-1`);
     expect(new URLSearchParams(calls[1]?.body).get('title')).toBe('Sunday');
-    expect(calls[2]?.url).toBe(`${GRAPH_API}/video-1?fields=video`);
+    expect(calls[2]?.url).toBe(`${GRAPH_API}/video-1?fields=title,description,video`);
     expect(calls[3]?.url).toBe(`${GRAPH_API}/vod-9/thumbnails`);
     expect(calls[3]?.auth).toBe('Bearer page-token-p1');
+    expect(calls[4]?.url).toBe(`${GRAPH_API}/vod-9/thumbnails?fields=is_preferred`);
   });
 
   it('a thumbnail Facebook refuses still leaves title and description applied', async () => {
-    const { live } = setup((url) =>
-      url.endsWith('/p1/live_videos')
-        ? made()
-        : url.endsWith('/thumbnails')
-          ? { status: 403, body: { error: { code: 200, type: 'OAuthException' } } }
-          : url.endsWith('?fields=video')
-            ? { status: 200, body: { video: { id: 'vod-9' } } }
-            : { status: 200, body: { success: true } },
-    );
+    const { live } = setup(facebook({ thumbnails: 403 }));
     await live.prepare([{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }], info);
     const [r] = await live.update(target, info, image);
     expect(r).toMatchObject({ state: 'partly', applied: ['title', 'description'] });
     expect(r?.reason).toMatch(/thumbnail/);
+  });
+
+  it('says so when Facebook did not keep the title', async () => {
+    const { live } = setup(facebook({ title: 'Old title' }));
+    await live.prepare([{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }], info);
+    const [r] = await live.update(target, info, image);
+    expect(r).toMatchObject({ state: 'partly', applied: ['description', 'thumbnail'] });
+    expect(r?.reason).toContain('Old title');
+  });
+
+  it('says so when the thumbnail went up but is not the one shown', async () => {
+    const { live } = setup(facebook({ preferred: false }));
+    await live.prepare([{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }], info);
+    const [r] = await live.update(target, info, image);
+    expect(r).toMatchObject({ state: 'partly', applied: ['title', 'description'] });
+    expect(r?.reason).toMatch(/isn’t showing it/);
+  });
+
+  it('cuts a title to the 254 characters Facebook takes', async () => {
+    const { live, calls } = setup(made);
+    await live.prepare([{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }], {
+      title: 'x'.repeat(300),
+      description: '',
+    });
+    expect(new URLSearchParams(calls[0]?.body).get('title')).toHaveLength(254);
   });
 });

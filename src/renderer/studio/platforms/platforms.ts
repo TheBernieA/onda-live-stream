@@ -71,6 +71,8 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
   facebook: {
     info: { description: true, thumbnail: true, signIn: 'facebook' },
     descriptionLimit: 5000,
+    // Meta: "The title of the live video. Maximum 254 characters."
+    titleLimit: 254,
     name: 'Facebook',
     color: '#0866ff',
     hasTitle: true,

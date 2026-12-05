@@ -13,11 +13,23 @@ import { facebookFailure, GraphError, graphGet, graphPost, GRAPH_API, type Fetch
 /** Facebook's secure ingest; a live video's address starts with it and ends with the key. */
 export const FACEBOOK_INGEST = 'rtmps://live-api-s.facebook.com:443/rtmp/';
 
-/** Facebook's limits for a live video's title and description. */
-const TITLE_MAX = 255;
+/** Facebook's limits for a live video's title ("Maximum 254 characters") and description. */
+export const TITLE_MAX = 254;
 const DESCRIPTION_MAX = 5000;
 
-const LiveVideoVideoSchema = z.object({ video: z.object({ id: z.string().min(1) }) });
+/** What Facebook keeps on a live video (read back after applying), and the video behind it. */
+const StoredSchema = z.object({
+  title: z.string().optional(),
+  description: z.string().optional(),
+  video: z.object({ id: z.string().min(1) }).optional(),
+});
+
+const ThumbnailsSchema = z.object({
+  data: z.array(z.object({ is_preferred: z.boolean().optional() })).default([]),
+});
+
+/** The same text, give or take spaces at the ends (Facebook trims). */
+const same = (a: string | undefined, b: string): boolean => (a ?? '').trim() === b.trim();
 
 const LiveVideoSchema = z.object({
   id: z.string().min(1),
@@ -160,25 +172,43 @@ export class FacebookLive {
         }
         const applied: LiveInfoResult['applied'] = [];
         const problems: string[] = [];
+        const title = info.title.trim().slice(0, TITLE_MAX);
+        const description = info.description.trim().slice(0, DESCRIPTION_MAX);
+        let sent = false;
         try {
-          const fields: Record<string, string> = {
-            description: info.description.trim().slice(0, DESCRIPTION_MAX),
-          };
-          const title = info.title.trim().slice(0, TITLE_MAX);
+          const fields: Record<string, string> = { description };
           if (title) fields.title = title;
           await graphPost(this.d.fetch, token, `/${encodeURIComponent(m.videoId)}`, fields);
-          if (title) applied.push('title');
-          applied.push('description');
+          sent = true;
         } catch (err) {
           problems.push(facebookFailure(err));
+        }
+        // Read back what Facebook kept: "applied" means it's there, not only that it said OK.
+        const stored = await this.stored(token, m.videoId);
+        if (sent) {
+          if (!stored) {
+            if (title) applied.push('title');
+            applied.push('description');
+          } else {
+            if (title && same(stored.title, title)) applied.push('title');
+            else if (title)
+              problems.push(`Facebook shows the title as “${stored.title ?? ''}”, not yours.`);
+            if (same(stored.description, description)) applied.push('description');
+            else problems.push('Facebook didn’t keep the description.');
+          }
         }
         if (info.thumbnailId) {
           try {
             const image = await thumbnail(info.thumbnailId);
             if (!image) problems.push('The thumbnail picture couldn’t be read.');
             else {
-              await this.setThumbnail(token, m.videoId, image);
-              applied.push('thumbnail');
+              const videoId = stored?.video?.id ?? (await this.videoBehind(token, m.videoId));
+              await this.setThumbnail(token, videoId, image);
+              if (await this.hasPreferredThumbnail(token, videoId)) applied.push('thumbnail');
+              else
+                problems.push(
+                  'Facebook took the thumbnail but isn’t showing it on the video yet. Try Apply again in a minute.',
+                );
             }
           } catch (err) {
             problems.push(
@@ -201,15 +231,59 @@ export class FacebookLive {
     });
   }
 
-  /** The picture as the preferred thumbnail of the video behind a live video. */
-  private async setThumbnail(
+  /** What Facebook keeps on a live video now; null when it can't be read (not verified). */
+  private async stored(
     token: string,
     liveVideoId: string,
-    image: { bytes: Buffer; mime: string },
-  ): Promise<void> {
-    const { video } = LiveVideoVideoSchema.parse(
+  ): Promise<z.infer<typeof StoredSchema> | null> {
+    try {
+      return StoredSchema.parse(
+        await graphGet(
+          this.d.fetch,
+          token,
+          `/${encodeURIComponent(liveVideoId)}?fields=title,description,video`,
+        ),
+      );
+    } catch (err) {
+      this.d.log.warn('facebook stream info not verified', {
+        video: liveVideoId,
+        reason: err instanceof Error ? err.message : 'unknown',
+      });
+      return null;
+    }
+  }
+
+  /** The video behind a live video (its thumbnails live there). */
+  private async videoBehind(token: string, liveVideoId: string): Promise<string> {
+    const { video } = StoredSchema.parse(
       await graphGet(this.d.fetch, token, `/${encodeURIComponent(liveVideoId)}?fields=video`),
     );
+    if (!video) throw new Error('no video behind the live video');
+    return video.id;
+  }
+
+  /** Facebook lists a preferred thumbnail on the video (ours, just uploaded). */
+  private async hasPreferredThumbnail(token: string, videoId: string): Promise<boolean> {
+    try {
+      const { data } = ThumbnailsSchema.parse(
+        await graphGet(
+          this.d.fetch,
+          token,
+          `/${encodeURIComponent(videoId)}/thumbnails?fields=is_preferred`,
+        ),
+      );
+      return data.some((t) => t.is_preferred === true);
+    } catch {
+      return true; // can't read them back: Facebook said yes to the upload
+    }
+  }
+
+  /** The picture as the preferred thumbnail of a video. */
+  private async setThumbnail(
+    token: string,
+    videoId: string,
+    image: { bytes: Buffer; mime: string },
+  ): Promise<void> {
     const form = new FormData();
     form.append('is_preferred', 'true');
     form.append(
@@ -217,7 +291,7 @@ export class FacebookLive {
       new Blob([new Uint8Array(image.bytes)], { type: image.mime }),
       image.mime === 'image/png' ? 'thumbnail.png' : 'thumbnail.jpg',
     );
-    const res = await this.d.fetch(`${GRAPH_API}/${encodeURIComponent(video.id)}/thumbnails`, {
+    const res = await this.d.fetch(`${GRAPH_API}/${encodeURIComponent(videoId)}/thumbnails`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       body: form,
