@@ -161,6 +161,12 @@ export interface ChannelStreamKey {
   title: string;
 }
 
+/**
+ * A channel's stream keys; 'liveOff': the platform hasn't enabled live streaming on the channel
+ * yet (YouTube: verify it and turn on live, up to 24 hours the first time); null: not readable.
+ */
+export type ChannelStreamKeys = ChannelStreamKey[] | 'liveOff' | null;
+
 export type ConnectFailure =
   /** Onda was built without the platform's app credentials. */
   | 'notConfigured'

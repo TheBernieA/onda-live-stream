@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, KeyRound, LoaderCircle, TriangleAlert } from 'lucide-react';
-import type { AccountPlatform, ChannelStreamKey, ConnectedAccount, KeyChannel } from '../contract';
+import type { AccountPlatform, ChannelStreamKeys, ConnectedAccount, KeyChannel } from '../contract';
 import { cn } from '../lib/cn';
 import { useChannels } from '../state/accounts';
 import { useStreamKeysStore } from '../state/streamKeys';
@@ -12,7 +12,7 @@ export interface PickedKey {
   streamId: string;
 }
 
-type Listed = { channel: ConnectedAccount; keys: ChannelStreamKey[] | null };
+type Listed = { channel: ConnectedAccount; keys: ChannelStreamKeys };
 
 /**
  * The connected channels' stream keys, by name, to pick one instead of pasting it. Keys stay in
@@ -53,13 +53,18 @@ export function ChannelKeyPicker({
     };
   }, [channels]);
 
-  // One key in all: nothing to choose, so it's chosen (once, when the list arrives).
+  // One key in all: nothing to choose, so it's chosen (once, when the list arrives). Not when a
+  // channel's keys couldn't be read: the "only" key may well be another channel's (a second
+  // channel without live streaming on took the first channel's key, and its name).
   const autoPicked = useRef(false);
   useEffect(() => {
     if (!pickOnlyKey || !listed || picked || autoPicked.current) return;
-    const all = listed.flatMap(({ channel, keys }) => (keys ?? []).map((k) => ({ channel, k })));
-    const only = all.length === 1 ? all[0] : undefined;
     autoPicked.current = true;
+    if (listed.some(({ keys }) => !Array.isArray(keys))) return;
+    const all = listed.flatMap(({ channel, keys }) =>
+      (Array.isArray(keys) ? keys : []).map((k) => ({ channel, k })),
+    );
+    const only = all.length === 1 ? all[0] : undefined;
     if (only)
       onPick({ channelId: only.channel.id, channelName: only.channel.name, streamId: only.k.id });
   }, [pickOnlyKey, listed, picked, onPick]);
@@ -75,7 +80,13 @@ export function ChannelKeyPicker({
   return (
     <div role="radiogroup" aria-label="Stream key from a channel" className="flex flex-col gap-1">
       {listed.map(({ channel, keys }) =>
-        keys === null ? (
+        keys === 'liveOff' ? (
+          <p key={channel.id} className="px-1 text-xs text-warn">
+            Live streaming isn’t turned on for {channel.name} yet. In YouTube Studio on that
+            channel, choose Create › Go live and follow the steps (the first time, YouTube can take
+            up to 24 hours).
+          </p>
+        ) : keys === null ? (
           <p key={channel.id} className="px-1 text-xs text-ink-3">
             Couldn’t read {channel.name}’s stream keys. Check your connection, or paste a key.
           </p>
