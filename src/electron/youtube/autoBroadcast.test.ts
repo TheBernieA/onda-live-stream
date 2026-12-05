@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Logger } from '../../engine/logger';
 import type { YouTubeEventResult } from '../ipcContract';
-import { AutoBroadcast, eventTitle } from './autoBroadcast';
+import { AutoBroadcast, eventTitle, whyNoNotifications } from './autoBroadcast';
 
 const quiet: Logger = {
   debug: () => undefined,
@@ -11,10 +11,12 @@ const quiet: Logger = {
   child: () => quiet,
 };
 
-type Broadcast = { id: string; state: string; bound?: string };
+type Broadcast = { id: string; state: string; bound?: string; privacy?: string; kids?: boolean };
 
 /** A pretend YouTube: its broadcasts, what it was asked to do, and an optional refusal. */
-function setup(o: { broadcasts?: Broadcast[]; refuse?: string; streamActive?: boolean } = {}) {
+function setup(
+  o: { broadcasts?: Broadcast[]; refuse?: string; streamActive?: boolean; kids?: boolean } = {},
+) {
   const broadcasts: Broadcast[] = [...(o.broadcasts ?? [])];
   const calls: string[] = [];
   const bodies: unknown[] = [];
@@ -34,15 +36,21 @@ function setup(o: { broadcasts?: Broadcast[]; refuse?: string; streamActive?: bo
       return json({
         items: broadcasts.map((b) => ({
           id: b.id,
-          status: { lifeCycleStatus: b.state },
+          status: { lifeCycleStatus: b.state, privacyStatus: b.privacy, madeForKids: b.kids },
           contentDetails: b.bound ? { boundStreamId: b.bound } : {},
         })),
       });
     if (u.pathname.endsWith('/liveBroadcasts') && method === 'POST') {
-      bodies.push(JSON.parse(init?.body as string));
-      const b = { id: `new${broadcasts.length}`, state: 'created' };
+      const body = JSON.parse(init?.body as string) as { status: { privacyStatus: string } };
+      bodies.push(body);
+      const b = {
+        id: `new${broadcasts.length}`,
+        state: 'created',
+        privacy: body.status.privacyStatus,
+        kids: o.kids ?? false,
+      };
       broadcasts.push(b);
-      return json({ id: b.id });
+      return json({ id: b.id, status: { privacyStatus: b.privacy, madeForKids: b.kids } });
     }
     if (u.pathname.endsWith('/liveBroadcasts/bind')) {
       const b = broadcasts.find((x) => x.id === u.searchParams.get('id'));
@@ -191,5 +199,37 @@ describe('the YouTube event for a stream', () => {
   it('gives an untitled stream a dated title', () => {
     expect(eventTitle('', new Date('2026-11-27T10:00:00Z'))).toBe('Live stream · 27 Nov 2026');
     expect(eventTitle('<b>Hi</b>', new Date())).toBe('bHi/b');
+  });
+});
+
+describe('whether subscribers are told the stream went live', () => {
+  it('not for made-for-kids, unlisted or private events', () => {
+    expect(whyNoNotifications({ privacyStatus: 'public', madeForKids: true })).toBe('madeForKids');
+    expect(whyNoNotifications({ privacyStatus: 'unlisted', madeForKids: false })).toBe('unlisted');
+    expect(whyNoNotifications({ privacyStatus: 'private' })).toBe('private');
+    expect(whyNoNotifications({ privacyStatus: 'public', madeForKids: false })).toBeUndefined();
+    expect(whyNoNotifications(undefined)).toBeUndefined();
+  });
+
+  it('says so when the event Onda made is made for kids (the channel’s default audience)', async () => {
+    const t = setup({ kids: true });
+    await t.auto.prepare(['d1'], t.info);
+    expect(t.posted[0]).toMatchObject({ state: 'created', silent: 'madeForKids' });
+  });
+
+  it('says so about an event already on the key that is unlisted', async () => {
+    const t = setup({
+      broadcasts: [{ id: 'b1', state: 'ready', bound: 'S1', privacy: 'unlisted' }],
+    });
+    await t.auto.prepare(['d1'], t.info);
+    expect(t.posted).toEqual([
+      { state: 'existing', channel: 'The Gospel Song', silent: 'unlisted' },
+    ]);
+  });
+
+  it('a public event that isn’t for kids says nothing more', async () => {
+    const t = setup();
+    await t.auto.prepare(['d1'], t.info);
+    expect(t.posted[0]).not.toHaveProperty('silent');
   });
 });

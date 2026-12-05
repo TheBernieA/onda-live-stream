@@ -285,9 +285,18 @@ export interface BroadcastInfo extends BroadcastSettings {
 }
 
 /** What Onda did about a YouTube key's event on going live. */
+/** Why YouTube won't notify subscribers that an event went live. */
+export type SilentReason = 'madeForKids' | 'unlisted' | 'private';
+
 export type YouTubeEventResult =
-  | { state: 'existing'; channel: string }
-  | { state: 'created'; channel: string; privacy: BroadcastPrivacy; videoId: string }
+  | { state: 'existing'; channel: string; silent?: SilentReason }
+  | {
+      state: 'created';
+      channel: string;
+      privacy: BroadcastPrivacy;
+      videoId: string;
+      silent?: SilentReason;
+    }
   | { state: 'failed'; channel: string; reason: string };
 
 /** What Onda did about a Facebook Page's live video on going live. */
