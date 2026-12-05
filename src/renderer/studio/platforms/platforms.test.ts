@@ -1,4 +1,4 @@
-import { needsStreamKey, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { needsStreamKey, tightestLimit, titleFits, titleLength } from './platforms';
 
 describe('live title', () => {
