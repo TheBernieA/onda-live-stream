@@ -18,7 +18,8 @@ import {
 } from '../contract';
 import { useAccountsStore, useChannels } from '../state/accounts';
 import { AccountConnect } from './AccountConnect';
-import { ChannelKeyPicker, KeyChannelLine, type PickedKey } from './ChannelKeys';
+import { KeyChannelLine, type PickedKey } from './ChannelKeys';
+import { ChannelPanels } from './ChannelPanels';
 import { checkDestination, isDefaultName } from './destinationForm';
 import { PLATFORM_IDS, PLATFORMS, type PlatformId } from './platforms';
 
@@ -137,10 +138,14 @@ function DestinationFormView({
   const [picked, setPicked] = useState<PickedKey | null>(null);
 
   const pick = (p: PickedKey | null): void => {
+    // The name follows the channel while it's the platform's or a channel's own name (never a
+    // name the creator typed).
+    const channelName =
+      picked?.channelName ?? (inUse?.state === 'channel' ? inUse.name : undefined);
     setPicked(p);
     if (!p) return;
     setKey('');
-    if (isDefaultName(name, info.name)) setName(p.channelName);
+    if (isDefaultName(name, info.name) || name === channelName) setName(p.channelName);
   };
 
   useEffect(() => {
@@ -233,7 +238,10 @@ function DestinationFormView({
           void submit();
         }}
       >
-        {isAccountPlatform(platform) && <AccountConnect platform={platform} />}
+        {isAccountPlatform(platform) && (
+          // YouTube's channels each have their panel below (with Disconnect): here only connecting.
+          <AccountConnect platform={platform} listed={platform !== 'youtube'} />
+        )}
 
         <StackedField label="Name" error={problems.name}>
           {(id) => (
@@ -302,20 +310,13 @@ function DestinationFormView({
         )}
 
         {usesKey && channels.length > 0 && (
-          <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-ink-2">
-              {editing && hasKey && !current
-                ? 'Use another key from your channels'
-                : 'Stream key from your channel'}
-            </span>
-            <ChannelKeyPicker
-              platform="youtube"
-              picked={picked}
-              onPick={pick}
-              current={current}
-              pickOnlyKey={!(editing && hasKey)}
-            />
-          </div>
+          <ChannelPanels
+            destinationId={editing?.id ?? null}
+            picked={picked}
+            onPick={pick}
+            current={current}
+            autoPick={!(editing && hasKey)}
+          />
         )}
 
         {usesKey && !usesPage && (

@@ -78,7 +78,14 @@ const PITCH: Record<AccountPlatform, { title: string; body: string; another: str
  * connecting another. YouTube: one channel per sign-in (Brand Accounts included). Facebook: a
  * person, whose Pages the destination then picks from.
  */
-export function AccountConnect({ platform }: { platform: AccountPlatform }) {
+export function AccountConnect({
+  platform,
+  listed = true,
+}: {
+  platform: AccountPlatform;
+  /** List the connected accounts here (false: they're shown elsewhere; only "connect another"). */
+  listed?: boolean;
+}) {
   const channels = useChannels(platform);
   const waiting = useAccountsStore((s) => s.connecting === platform);
   const refresh = useAccountsStore((s) => s.refresh);
@@ -120,21 +127,23 @@ export function AccountConnect({ platform }: { platform: AccountPlatform }) {
   if (channels.length) {
     return (
       <div className="flex flex-col gap-1.5">
-        <ul className="flex flex-col divide-y divide-ok/15 rounded-xl border border-ok/25 bg-ok/[0.06]">
-          {channels.map((ch) => (
-            <li key={ch.id} className="flex items-center gap-2.5 px-3 py-2">
-              <CheckCircle2 size={15} className="shrink-0 text-ok" />
-              <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{ch.name}</span>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => void disconnectAccount(platform, ch)}
-              >
-                Disconnect
-              </Button>
-            </li>
-          ))}
-        </ul>
+        {listed && (
+          <ul className="flex flex-col divide-y divide-ok/15 rounded-xl border border-ok/25 bg-ok/[0.06]">
+            {channels.map((ch) => (
+              <li key={ch.id} className="flex items-center gap-2.5 px-3 py-2">
+                <CheckCircle2 size={15} className="shrink-0 text-ok" />
+                <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{ch.name}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void disconnectAccount(platform, ch)}
+                >
+                  Disconnect
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
         <button
           type="button"
           onClick={() => void start()}
