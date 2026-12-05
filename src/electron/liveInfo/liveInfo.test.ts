@@ -50,7 +50,22 @@ function youtube(o: {
     }
     if (url.includes('/videos?part=snippet&id='))
       return Promise.resolve(
-        json({ items: [{ id: 'v', snippet: { title: 'Old', categoryId: '20', tags: ['a'] } }] }),
+        json({
+          items: [
+            {
+              id: 'v',
+              snippet: {
+                title: 'Old',
+                categoryId: '20',
+                tags: ['a'],
+                channelId: 'UC1',
+                publishedAt: '2026-12-05T00:00:00Z',
+                localized: { title: 'Old', description: '' },
+                liveBroadcastContent: 'upcoming',
+              },
+            },
+          ],
+        }),
       );
     if (method === 'PUT') return Promise.resolve(json({}));
     if (url.includes('/thumbnails/set')) return Promise.resolve(o.thumbnail?.() ?? json({}));
@@ -103,6 +118,8 @@ describe('LiveInfoService (YouTube)', () => {
       categoryId: '20',
       tags: ['a'],
     });
+    // Only what can be set goes back: read-only parts can make YouTube refuse the update.
+    expect(Object.keys(put.snippet).sort()).toEqual(['categoryId', 'description', 'tags', 'title']);
     expect(yt.sent.some((s) => s.url.includes('thumbnails/set?videoId=live1'))).toBe(true);
   });
 

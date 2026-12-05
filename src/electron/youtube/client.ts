@@ -42,15 +42,22 @@ export function youtubeFailure(err: unknown, part: 'details' | 'thumbnail' | 'ev
   return `YouTube didn’t take it (${err.reason || err.status}).`;
 }
 
-/** A refused YouTube call: its HTTP status and Google's reason ("quotaExceeded", …). */
+/**
+ * A refused YouTube call: its HTTP status, Google's reason ("quotaExceeded", …) and, for the log,
+ * Google's own explanation (`said`, cut short; it never quotes the token).
+ */
 export class YouTubeError extends Error {
   constructor(
     readonly status: number,
     readonly reason: string,
+    readonly said = '',
   ) {
-    super(`YouTube ${status} ${reason}`);
+    super(`YouTube ${status} ${reason}${said ? `: ${said}` : ''}`);
   }
 }
+
+/** How much of Google's explanation goes in the log. */
+const SAID_MAX = 300;
 
 /** Google's error reason ("quotaExceeded", "liveChatEnded", …) from an error body. */
 export function reasonFrom(body: unknown): string {
@@ -65,6 +72,17 @@ export async function reasonOf(res: Response): Promise<string> {
   return reasonFrom(await res.json().catch(() => ({})));
 }
 
+/** A refused response as a YouTubeError, with Google's reason and explanation. */
+export async function refusal(res: Response): Promise<YouTubeError> {
+  const body: unknown = await res.json().catch(() => ({}));
+  const said = z.object({ error: z.object({ message: z.string() }) }).safeParse(body);
+  return new YouTubeError(
+    res.status,
+    reasonFrom(body),
+    said.success ? said.data.error.message.slice(0, SAID_MAX) : '',
+  );
+}
+
 /** An authorised GET with this token: the JSON body, or a YouTubeError. */
 export function youtubeGet(
   fetchFn: (url: string, init?: RequestInit) => Promise<Response>,
@@ -72,7 +90,7 @@ export function youtubeGet(
 ): YouTubeGet {
   return async (url) => {
     const res = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) throw new YouTubeError(res.status, await reasonOf(res));
+    if (!res.ok) throw await refusal(res);
     return (await res.json()) as unknown;
   };
 }
@@ -91,7 +109,7 @@ export function youtubeSend(
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    if (!res.ok) throw new YouTubeError(res.status, await reasonOf(res));
+    if (!res.ok) throw await refusal(res);
     return (await res.json().catch(() => ({}))) as unknown;
   };
 }
@@ -109,5 +127,5 @@ export async function youtubeUpload(
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': mime },
     body: bytes,
   });
-  if (!res.ok) throw new YouTubeError(res.status, await reasonOf(res));
+  if (!res.ok) throw await refusal(res);
 }
