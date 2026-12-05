@@ -23,6 +23,9 @@ interface PlaybackState {
   edit: Record<string, Playback>;
   /** Each video's length once known, by `${group}:${itemId}` (this window only). */
   durations: Record<string, number>;
+  /** The video the media bar controls: the last one selected, while it's on a picture. */
+  focused: string | null;
+  focus: (itemId: string | null) => void;
   /** These videos are on the picture: add the new ones (playing from now), drop the rest. */
   ensure: (group: PlaybackGroup, itemIds: readonly string[], now?: number) => void;
   toggle: (group: PlaybackGroup, itemId: string, loop: boolean) => void;
@@ -45,6 +48,10 @@ export const usePlaybackStore = create<PlaybackState>()((set, get) => {
     out: {},
     edit: {},
     durations: {},
+    focused: null,
+    focus: (focused) => {
+      if (get().focused !== focused) set({ focused });
+    },
     ensure: (group, itemIds, now = Date.now()) => {
       const have = get()[group];
       const want = new Set(itemIds);

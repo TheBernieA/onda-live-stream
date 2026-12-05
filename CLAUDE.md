@@ -178,13 +178,15 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   while it plays out, `useLeaving`), and saved styles (`state/textStyles.ts`; delete via
   `deleteTextStyle`). Leaving the Text panel lets go of the selection (`ui.ts` `leaveText`).
   The compositor draws these into the stream later (status: preview).
-- **Media controls** (`media/`): under each picture (`MediaControls` in `PreviewStage`'s panes) a
-  row per shown video (play/pause, back to start, seek on release, time) and, under Live or the
-  single picture, the background track (stop, volume). Playback is `{playing, position, at}`
-  (`media/playback.ts`, pure, tested): every window works out the same moment from it.
-  `state/playback.ts` holds groups `out` (Live/single, sent to the stream window as program part
-  'playback') and `edit` (Preview, local); `media/playbackSync.ts` (App) gives each shown video an
-  entry (`stageVideos.groupVideos`). `useFollowPlayback` makes `MediaView` and `BackgroundAudio`
+- **Media bar** (`media/MediaControls`, one under the pictures in `PreviewStage`): controls the
+  video last selected (`state/playback.ts` `focused`, set by `media/playbackSync.ts` from the
+  selection and kept after clicking away until another video is picked or it leaves the
+  pictures): play/pause, back to start, seek on release, time, a LIVE/PREVIEW tally. On Live it
+  drives the stream; only in Preview, Preview's copy. No video chosen: the background track
+  (stop, volume). Playback is `{playing, position, at}` (`media/playback.ts`, pure, tested):
+  every window works out the same moment from it. Groups `out` (Live/single, sent to the stream
+  window as program part 'playback') and `edit` (Preview, local); every shown video gets an entry
+  (`stageVideos.groupVideos`). `useFollowPlayback` makes `MediaView` and `BackgroundAudio`
   follow it at once and re-check every second (seek past 0.5 s off, loop-aware `offBy`; resume a
   player that stopped by itself). The background player store (`state/player.ts`) is a Playback too.
 - **Sources** (`sources/`): `catalog.ts` lists every kind of source (capture, media, Onda's own)

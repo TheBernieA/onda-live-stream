@@ -5,29 +5,38 @@ import { IconButton } from '../components/Button';
 import { cn } from '../lib/cn';
 import { useMediaStore } from '../state/media';
 import { usePlayerStore } from '../state/player';
-import { durationKey, groupOf, usePlaybackStore, type PlaybackGroup } from '../state/playback';
+import { durationKey, usePlaybackStore, type PlaybackGroup } from '../state/playback';
 import { useStudioStore } from '../state/studio';
-import type { StageKey } from '../state/ui';
 import type { MediaSceneItem } from '../scenes/sceneItems';
 import { clock, positionAt, type Playback } from './playback';
 import { groupVideos } from './stageVideos';
 
 /**
- * Under a picture, like a broadcast switcher's media bar: a row per video on it (play/pause,
- * back to the start, seek, time), and under Live (or the only picture) the background track.
- * Live's rows drive what the stream plays; Preview's only this computer's preview.
+ * One bar under the pictures, like a switcher's media bar: it controls the video last selected
+ * (play/pause, back to the start, seek, time). On Live, that's what the stream plays; only in
+ * Preview, it's Preview's copy. With no video chosen, it controls the background track.
  */
-export function MediaControls({ stageKey }: { stageKey: StageKey }) {
-  const group = groupOf(stageKey);
-  const videos = useStudioStore(useShallow((s) => groupVideos(s, group)));
-  const track = usePlayerStore((s) => (group === 'out' ? s.mediaId : null));
-  if (!videos.length && !track) return null;
+export function MediaControls() {
+  const focused = usePlaybackStore((s) => s.focused);
+  const track = usePlayerStore((s) => s.mediaId);
+  const video = useStudioStore(
+    useShallow((s) => {
+      if (!focused) return null;
+      for (const group of ['out', 'edit'] as const) {
+        const item = groupVideos(s, group).find((i) => i.id === focused);
+        if (item) return { group, item };
+      }
+      return null;
+    }),
+  );
+  if (!video && !track) return null;
   return (
-    <div className="flex max-h-[96px] w-full shrink-0 flex-col gap-0.5 overflow-y-auto pt-1.5">
-      {videos.map((v) => (
-        <VideoRow key={v.id} group={group} item={v} />
-      ))}
-      {track && <TrackRow mediaId={track} />}
+    <div className="w-full shrink-0 pt-2">
+      {video ? (
+        <VideoRow group={video.group} item={video.item} />
+      ) : (
+        track && <TrackRow mediaId={track} />
+      )}
     </div>
   );
 }
@@ -41,6 +50,7 @@ function VideoRow({ group, item }: { group: PlaybackGroup; item: MediaSceneItem 
   if (!playback) return null;
   return (
     <Row
+      tally={group === 'out' ? 'live' : 'preview'}
       icon={<Film size={13} />}
       name={item.label || item.name}
       playback={playback}
@@ -103,6 +113,8 @@ function TrackRow({ mediaId }: { mediaId: string }) {
 }
 
 interface RowProps {
+  /** Where the video plays: Live (the stream) or only Preview. */
+  tally?: 'live' | 'preview';
   icon: React.ReactNode;
   name: string;
   playback: Playback;
@@ -113,7 +125,7 @@ interface RowProps {
   extra: React.ReactNode;
 }
 
-function Row({ icon, name, playback, duration, loop, onToggle, onSeek, extra }: RowProps) {
+function Row({ tally, icon, name, playback, duration, loop, onToggle, onSeek, extra }: RowProps) {
   // Never before the playback's own moment (the clock renews only every 250 ms).
   const now = Math.max(useNow(playback.playing), playback.at);
   const t = positionAt(playback, now, duration, loop);
@@ -128,9 +140,22 @@ function Row({ icon, name, playback, duration, loop, onToggle, onSeek, extra }: 
   };
   const pct = max ? (shown / max) * 100 : 0;
   return (
-    <div className="flex h-7 min-w-0 items-center gap-1.5 rounded-md bg-white/[0.03] pr-2 pl-2">
+    <div className="flex h-8 min-w-0 items-center gap-1.5 rounded-md bg-white/[0.03] pr-2 pl-2">
+      {tally && (
+        <span
+          className={cn(
+            'shrink-0 text-[10px] font-semibold',
+            tally === 'live' ? 'text-live' : 'text-preview',
+          )}
+        >
+          {tally === 'live' ? 'LIVE' : 'PREVIEW'}
+        </span>
+      )}
       <span className={cn('shrink-0', playback.playing ? 'text-ink-2' : 'text-ink-3')}>{icon}</span>
-      <span className="w-[22%] min-w-0 shrink truncate text-[11.5px] text-ink-2" data-tip={name}>
+      <span
+        className="max-w-[30%] min-w-0 shrink truncate text-[11.5px] text-ink-2"
+        data-tip={name}
+      >
         {name}
       </span>
       <IconButton

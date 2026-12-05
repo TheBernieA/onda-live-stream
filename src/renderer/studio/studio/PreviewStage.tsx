@@ -67,7 +67,7 @@ export function PreviewStage() {
           <div className="grid min-h-0 flex-1 place-items-center [container-type:size]">
             <Stage guides={guides} editable sceneId={live?.id ?? ''} stageKey="single" audible />
           </div>
-          <MediaControls stageKey="single" />
+          <MediaControls />
         </div>
       )}
     </section>
@@ -131,7 +131,7 @@ function EditLive({ guides }: { guides: boolean }) {
         </div>
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-2 gap-3">
-        <Pane stageKey="edit">
+        <Pane>
           <Stage
             guides={guides}
             editable
@@ -140,7 +140,7 @@ function EditLive({ guides }: { guides: boolean }) {
             stageKey="edit"
           />
         </Pane>
-        <Pane stageKey="live">
+        <Pane>
           <Stage
             guides={guides}
             sceneId={live?.id ?? ''}
@@ -151,6 +151,7 @@ function EditLive({ guides }: { guides: boolean }) {
           />
         </Pane>
       </div>
+      <MediaControls />
     </div>
   );
 }
@@ -214,12 +215,10 @@ function TransitionMenu() {
   );
 }
 
-/** A picture, with the media controls for what plays on it underneath. */
-function Pane({ children, stageKey }: { children: ReactNode; stageKey: StageKey }) {
+function Pane({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="grid min-h-0 flex-1 place-items-center [container-type:size]">{children}</div>
-      <MediaControls stageKey={stageKey} />
+    <div className="grid h-full min-h-0 min-w-0 place-items-center [container-type:size]">
+      {children}
     </div>
   );
 }
