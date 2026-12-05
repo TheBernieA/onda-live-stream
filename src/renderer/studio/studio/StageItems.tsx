@@ -66,17 +66,21 @@ export function StageItems({
   const leaving = useLeaving(shown);
   return (
     <>
-      {shown.map((it) => (
-        <StageItem
-          key={it.id}
-          item={it}
-          sceneId={sceneId}
-          stage={stage}
-          stageKey={stageKey}
-          editable={editable}
-          audible={audible}
-        />
-      ))}
+      {shown.map((it) =>
+        it.type === 'media' && it.kind === 'audio' ? (
+          <SceneAudio key={it.id} item={it} audible={audible} stageKey={stageKey} />
+        ) : (
+          <StageItem
+            key={it.id}
+            item={it}
+            sceneId={sceneId}
+            stage={stage}
+            stageKey={stageKey}
+            editable={editable}
+            audible={audible}
+          />
+        ),
+      )}
       {leaving.map((it) => (
         <StageItem
           key={`leaving:${it.id}`}
@@ -332,6 +336,43 @@ function FollowFrame({
 }
 
 /** Pictures and videos from the library, in their box. */
+/**
+ * A sound on the scene: nothing on the picture, just a player that follows the media bar,
+ * heard on the monitoring device where the picture is audible and mixed into the stream (in the
+ * stream window). It's chosen in Sources, not on the picture.
+ */
+function SceneAudio({
+  item,
+  audible,
+  stageKey,
+}: {
+  item: MediaSceneItem;
+  audible: boolean;
+  stageKey: StageKey;
+}) {
+  const el = useRef<HTMLAudioElement>(null);
+  useMonitorSink(el, audible);
+  useStreamMix(el);
+  const group = groupOf(stageKey);
+  const playback = usePlaybackStore((s) => s[group][item.id]);
+  const setDuration = usePlaybackStore((s) => s.setDuration);
+  useFollowPlayback(el, playback, item.loop);
+  return (
+    <audio
+      ref={el}
+      {...streamMediaProps}
+      src={mediaUrl(item.mediaId)}
+      autoPlay={!playback || playback.playing}
+      loop={item.loop}
+      muted={!audible || item.muted}
+      onLoadedMetadata={(e) => {
+        setDuration(group, item.id, e.currentTarget.duration);
+        if (playback) followPlayback(e.currentTarget, playback, item.loop);
+      }}
+    />
+  );
+}
+
 function MediaView({
   item,
   sceneId,

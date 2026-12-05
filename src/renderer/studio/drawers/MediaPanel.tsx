@@ -2,11 +2,9 @@ import { useState, type DragEvent } from 'react';
 import {
   Eye,
   Pause,
-  Play,
+  Music,
   Plus,
   Radio,
-  Repeat,
-  Square,
   Trash,
   Upload,
   Wallpaper,
@@ -52,7 +50,6 @@ export function MediaPanel() {
     <DrawerFrame
       title="Media"
       actions={<IconButton icon={Plus} label="Add media" size="sm" onClick={() => void pick()} />}
-      footer={<NowPlaying />}
     >
       <div
         className={cn('flex min-h-full flex-col gap-3 p-3 transition', over && 'bg-accent/[0.06]')}
@@ -131,7 +128,6 @@ function MediaCard({ m }: { m: MediaItem }) {
 
   const place = (to: StageTarget): void => {
     const kind = m.kind;
-    if (kind === 'audio') return;
     placeItem(to, (inScene) => {
       const item: MediaSceneItem = {
         id: crypto.randomUUID(),
@@ -139,7 +135,7 @@ function MediaCard({ m }: { m: MediaItem }) {
         mediaId: m.id,
         kind,
         name: m.name,
-        aspect: kind === 'video' ? 9 / 16 : 0.75,
+        aspect: kind === 'video' ? 9 / 16 : kind === 'audio' ? 1 : 0.75,
         loop: true,
         muted: false,
         visible: true,
@@ -162,24 +158,29 @@ function MediaCard({ m }: { m: MediaItem }) {
           </span>
         )}
         <div className="absolute inset-0 flex items-center justify-center gap-1.5 bg-black/55 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+          {studioMode && <CardAction icon={Eye} label="Preview" onClick={() => place('edit')} />}
+          <CardAction
+            icon={Radio}
+            label={
+              studioMode
+                ? 'Send live'
+                : m.kind === 'audio'
+                  ? 'Add to the scene'
+                  : 'Add to the picture'
+            }
+            onClick={() => place('live')}
+            tone="live"
+          />
           {m.kind === 'audio' ? (
+            // Background music: one track across every scene (the media bar controls it).
             <CardAction
-              icon={playing ? Pause : Play}
-              label={playing ? 'Pause' : 'Play in the background'}
+              icon={playing ? Pause : Music}
+              label={playing ? 'Pause the background music' : 'Play as background music'}
               onClick={() => play(m.id)}
-              tone="live"
+              tone={playing ? 'on' : 'plain'}
             />
           ) : (
             <>
-              {studioMode && (
-                <CardAction icon={Eye} label="Preview" onClick={() => place('edit')} />
-              )}
-              <CardAction
-                icon={Radio}
-                label={studioMode ? 'Send live' : 'Add to the picture'}
-                onClick={() => place('live')}
-                tone="live"
-              />
               <CardAction
                 icon={Wallpaper}
                 label={
@@ -239,54 +240,6 @@ function CardAction({
     >
       <Icon size={14} />
     </button>
-  );
-}
-
-/** The background track: what's playing, play/pause, loop, volume, stop. */
-function NowPlaying() {
-  const mediaId = usePlayerStore((s) => s.mediaId);
-  const playing = usePlayerStore((s) => s.playing);
-  const loop = usePlayerStore((s) => s.loop);
-  const volume = usePlayerStore((s) => s.volume);
-  const toggle = usePlayerStore((s) => s.toggle);
-  const stop = usePlayerStore((s) => s.stop);
-  const setLoop = usePlayerStore((s) => s.setLoop);
-  const setVolume = usePlayerStore((s) => s.setVolume);
-  const name = useMediaStore((s) => s.items.find((i) => i.id === mediaId)?.name);
-  if (!mediaId) return null;
-  return (
-    <div className="shrink-0 border-t border-line bg-black/20 px-3 py-2.5">
-      <div className="mb-2 flex items-center gap-2">
-        <span className={cn('size-1.5 rounded-full', playing ? 'bg-ok' : 'bg-ink-3')} />
-        <span className="truncate text-[12px] font-medium">{name ?? 'Background audio'}</span>
-      </div>
-      <div className="flex items-center gap-1">
-        <IconButton
-          icon={playing ? Pause : Play}
-          label={playing ? 'Pause' : 'Play'}
-          size="sm"
-          onClick={toggle}
-        />
-        <IconButton icon={Square} label="Stop" size="sm" onClick={stop} />
-        <IconButton
-          icon={Repeat}
-          label={loop ? 'Loop: on' : 'Loop: off'}
-          size="sm"
-          active={loop}
-          onClick={() => setLoop(!loop)}
-        />
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.01}
-          value={volume}
-          aria-label="Background volume"
-          onChange={(e) => setVolume(Number(e.target.value))}
-          className="ml-1 h-1 flex-1 cursor-pointer appearance-none rounded-full bg-white/10 accent-(--accent)"
-        />
-      </div>
-    </div>
   );
 }
 

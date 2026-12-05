@@ -24,8 +24,8 @@ import { groupVideos } from './stageVideos';
 
 /**
  * The media bar under the pictures, like a switcher's: one transport for the media in play.
- * It controls the video last selected (on Live that's what the stream plays; only in Preview,
- * Preview's copy) or the background track (Media › audio). With both, a switch picks which;
+ * It controls the video or sound last selected (on Live that's what the stream plays; only in
+ * Preview, Preview's copy) or the background music (Media › audio › Play as background music). With both, a switch picks which;
  * starting a track or selecting a video turns the bar to it.
  */
 export function MediaControls() {
@@ -78,7 +78,15 @@ function VideoBar({
   if (!playback) return null;
   return (
     <Bar
-      thumb={media ? <MediaThumb m={media} /> : <Film size={15} className="text-ink-2" />}
+      thumb={
+        item.kind === 'audio' ? (
+          <Music size={15} className="text-ink-2" />
+        ) : media ? (
+          <MediaThumb m={media} />
+        ) : (
+          <Film size={15} className="text-ink-2" />
+        )
+      }
       name={item.label || item.name}
       tag={group === 'out' ? 'live' : 'preview'}
       picker={picker}
@@ -135,7 +143,7 @@ function TrackBar({ mediaId, picker }: { mediaId: string; picker: ReactNode }) {
 const TAGS = {
   live: { label: 'Live', dot: 'bg-live', text: 'text-live' },
   preview: { label: 'Preview', dot: 'bg-preview', text: 'text-preview' },
-  background: { label: 'Background audio', dot: 'bg-accent', text: 'text-ink-3' },
+  background: { label: 'Background', dot: 'bg-accent', text: 'text-ink-3' },
 } as const;
 
 interface BarProps {
@@ -157,8 +165,8 @@ interface BarProps {
 function Bar(p: BarProps) {
   const tag = TAGS[p.tag];
   return (
-    <div className="flex h-12 w-full max-w-[640px] min-w-0 items-center gap-3 rounded-lg border border-line bg-raised px-2 shadow-(--edge)">
-      <div className="flex w-[min(30%,200px)] min-w-0 shrink-0 items-center gap-2.5">
+    <div className="flex h-12 w-full max-w-[820px] min-w-0 items-center gap-3 rounded-lg border border-line bg-raised px-2 shadow-(--edge)">
+      <div className="flex w-[200px] min-w-24 shrink items-center gap-2.5">
         <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-white/[0.05]">
           {p.thumb}
         </span>
@@ -227,7 +235,7 @@ function Scrubber({
     setDraft(null);
   };
   return (
-    <div className="flex min-w-24 flex-1 items-center gap-2.5">
+    <div className="flex min-w-60 flex-1 items-center gap-2.5">
       <span className="w-10 shrink-0 text-right font-mono text-[10.5px] text-ink-2 tabular-nums">
         {clock(shown)}
       </span>
@@ -315,7 +323,7 @@ function TargetSwitch({
   onChange: (v: 'video' | 'track') => void;
 }) {
   const options = [
-    { v: 'video', icon: Film, label: 'Control the selected video' },
+    { v: 'video', icon: Film, label: 'Control the selected media' },
     { v: 'track', icon: Music, label: 'Control the background track' },
   ] as const;
   return (

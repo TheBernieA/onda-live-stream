@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { groupVideos, videosOf } from './stageVideos';
 import type { SceneItem } from '../scenes/sceneItems';
 
-const item = (id: string, kind: 'video' | 'image', visible = true) =>
+const item = (id: string, kind: 'video' | 'image' | 'audio', visible = true) =>
   ({
     id,
     type: 'media',
@@ -16,12 +16,15 @@ const item = (id: string, kind: 'video' | 'image', visible = true) =>
   }) as unknown as SceneItem;
 
 describe('stage videos', () => {
-  it('keeps shown videos only', () => {
+  it('keeps shown videos and sounds only', () => {
     expect(
-      videosOf([item('a', 'video'), item('b', 'image'), item('c', 'video', false)]).map(
-        (i) => i.id,
-      ),
-    ).toEqual(['a']);
+      videosOf([
+        item('a', 'video'),
+        item('b', 'image'),
+        item('c', 'video', false),
+        item('d', 'audio'),
+      ]).map((i) => i.id),
+    ).toEqual(['a', 'd']);
   });
 
   it("reads Live's copy for 'out' in studio mode, Preview's scene for 'edit'", () => {

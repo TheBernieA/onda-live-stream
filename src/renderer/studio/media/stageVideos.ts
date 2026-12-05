@@ -3,10 +3,10 @@ import type { MediaSceneItem, SceneItem, SceneItems } from '../scenes/sceneItems
 import type { SceneBackgrounds } from '../backgrounds/sceneBackground';
 import type { PlaybackGroup } from '../state/playback';
 
-/** The videos a picture shows (images and hidden items have nothing to control). */
+/** The videos and sounds a picture plays (pictures and hidden items have nothing to control). */
 export const videosOf = (items: readonly SceneItem[] | undefined): MediaSceneItem[] =>
   (items ?? []).filter(
-    (i): i is MediaSceneItem => i.type === 'media' && i.kind === 'video' && i.visible,
+    (i): i is MediaSceneItem => i.type === 'media' && i.kind !== 'image' && i.visible,
   );
 
 interface Scenes {
@@ -19,7 +19,7 @@ interface Scenes {
 }
 
 /**
- * The videos on each group's picture: 'out' is Live (its copy, in studio mode) or the only
+ * The videos and sounds on each group's picture: 'out' is Live (its copy, in studio mode) or the only
  * picture; 'edit' is Preview, there only in studio mode.
  */
 export function groupVideos(s: Scenes, group: PlaybackGroup): MediaSceneItem[] {
