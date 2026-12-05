@@ -111,11 +111,15 @@ export async function broadcastStats(
 }
 
 const StreamsSchema = z.object({
+  nextPageToken: z.string().optional(),
   items: z
     .array(
       z.object({
         id: z.string(),
-        snippet: z.object({ title: z.string().optional() }).optional(),
+        snippet: z
+          .object({ title: z.string().optional(), publishedAt: z.string().optional() })
+          .optional(),
+        status: z.object({ streamStatus: z.string().optional() }).optional(),
         cdn: z
           .object({ ingestionInfo: z.object({ streamName: z.string().optional() }).optional() })
           .optional(),
@@ -130,23 +134,46 @@ export interface ChannelStream {
   id: string;
   title: string;
   key: string;
+  /** When it was made (ms), if YouTube says. */
+  created?: number;
+  /** Receiving a stream right now. */
+  active?: boolean;
 }
+
+/** Pages of keys read at most (50 each): channels that tools stream to collect hundreds. */
+const STREAM_PAGES = 4;
 
 /**
  * The connected channel's reusable stream keys (main only: they're keys). One-off keys tied to
  * a single scheduled event are left out: they stop working after it.
  */
 export async function channelStreams(get: YouTubeGet): Promise<ChannelStream[]> {
-  const items =
-    StreamsSchema.parse(
+  const items: NonNullable<z.infer<typeof StreamsSchema>['items']> = [];
+  let page: string | undefined;
+  for (let i = 0; i < STREAM_PAGES; i++) {
+    const got = StreamsSchema.parse(
       await get(
-        `${YOUTUBE_API}/liveStreams?part=id,snippet,cdn,contentDetails&mine=true&maxResults=50`,
+        `${YOUTUBE_API}/liveStreams?part=id,snippet,cdn,contentDetails,status&mine=true&maxResults=50` +
+          (page ? `&pageToken=${encodeURIComponent(page)}` : ''),
       ),
-    ).items ?? [];
+    );
+    items.push(...(got.items ?? []));
+    page = got.nextPageToken;
+    if (!page) break;
+  }
   return items.flatMap((s) => {
     const key = s.cdn?.ingestionInfo?.streamName;
     if (!key || s.contentDetails?.isReusable === false) return [];
-    return [{ id: s.id, title: s.snippet?.title?.trim() || 'Stream key', key }];
+    const created = s.snippet?.publishedAt ? Date.parse(s.snippet.publishedAt) : NaN;
+    return [
+      {
+        id: s.id,
+        title: s.snippet?.title?.trim() || 'Stream key',
+        key,
+        ...(Number.isFinite(created) ? { created } : {}),
+        ...(s.status?.streamStatus === 'active' ? { active: true } : {}),
+      },
+    ];
   });
 }
 
