@@ -51,6 +51,10 @@ function failureWords(platform: AccountPlatform, f: Failure): Words {
       title: 'Sign-in timed out',
       body: 'Nothing was connected. Try again when you’re ready.',
     },
+    channelRefused: {
+      title: 'YouTube won’t open this account’s channel',
+      body: 'Google signed you in, but YouTube refused to show the channel. This happens with accounts YouTube restricts: a work or school account whose admin turned YouTube off, a supervised (child) account, or a channel YouTube has suspended. Try another account, or the channel’s Brand Account.',
+    },
     failed: {
       title: 'Couldn’t connect',
       body: `${by} didn’t accept the sign-in to ${name}. Check your connection and try again.`,
