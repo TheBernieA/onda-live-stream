@@ -41,6 +41,8 @@ export class FlvFeed {
   /** A fresh encoder starts with a keyframe: no need to ask. */
   private keyAsked = true;
   private open = false;
+  /** The configuration record the stream was last given. */
+  private config: Uint8Array | null = null;
   private base = 0;
   private started = false;
   /** Video bytes and frames written, and skips to a keyframe (for the logs and the bitrate). */
@@ -54,6 +56,7 @@ export class FlvFeed {
     this.waitForKey = true;
     this.keyAsked = true;
     this.open = false;
+    this.config = null;
     this.base = 0;
     this.started = false;
     this.bytes = 0;
@@ -81,7 +84,13 @@ export class FlvFeed {
       if (!c.config) return NOTHING; // a keyframe without its configuration: wait for the next
       head = Buffer.concat([FLV_HEADER, flvSequenceHeader(c.config)]);
       this.open = true;
+      this.config = c.config;
       this.base = c.ms;
+    } else if (c.key && c.config && !sameBytes(c.config, this.config)) {
+      // The encoder rebuilt its session (a bitrate change can, on some platforms): its picture
+      // parameters may differ, and frames decoded with the old ones come out garbled.
+      head = flvSequenceHeader(c.config, c.ms - this.base);
+      this.config = c.config;
     }
     this.waitForKey = false;
     const first = !this.started;
@@ -100,3 +109,6 @@ export class FlvFeed {
     return { write: head ? Buffer.concat([head, tag]) : tag, askKey: false, first };
   }
 }
+
+const sameBytes = (a: Uint8Array, b: Uint8Array | null): boolean =>
+  b !== null && a.byteLength === b.byteLength && a.every((v, i) => v === b[i]);
