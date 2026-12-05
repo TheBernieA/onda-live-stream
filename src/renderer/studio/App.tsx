@@ -25,6 +25,7 @@ import { followRelief } from './state/relief';
 import { followSession } from './state/session';
 import { startProgramFeed } from './program/feed';
 import { startPlaybackSync } from './media/playbackSync';
+import { startChannelDestinations } from './platforms/channelDestinations';
 
 export function App() {
   const view = useUiStore((s) => s.view);
@@ -36,6 +37,7 @@ export function App() {
   useEffect(() => guardSelection(), []);
   // The stream window is told what Live shows and plays; the session's status comes back.
   useEffect(() => startPlaybackSync(), []);
+  useEffect(() => startChannelDestinations(), []);
   useEffect(() => startProgramFeed(window.onda.program.push), []);
   useEffect(() => followSession(), []);
   useEffect(() => followRelief(), []);

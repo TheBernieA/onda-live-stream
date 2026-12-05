@@ -97,12 +97,18 @@ export class LiveStatsService {
       this.readIngest(),
     ]);
     const live = found.filter((f) => f !== null);
+    const byChannel: NonNullable<LiveStats['byChannel']> = {};
+    ids.forEach((id, i) => {
+      const f = found[i];
+      if (f) byChannel[id] = f;
+    });
     const result: LiveStats = live.length
       ? {
           platform: 'youtube',
           state: 'live',
           viewers: sum(live.map((f) => f.viewers)),
           likes: sum(live.map((f) => f.likes)),
+          byChannel,
         }
       : reading('noBroadcast');
     if (ingest) result.ingest = ingest;

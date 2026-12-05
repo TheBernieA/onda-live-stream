@@ -179,7 +179,14 @@ describe('LiveStatsService', () => {
       },
     );
     t.svc.follow(true);
-    expect(await t.step()).toEqual({ platform: 'youtube', state: 'live', viewers: 7, likes: 1 });
+    expect(await t.step()).toEqual({
+      platform: 'youtube',
+      state: 'live',
+      viewers: 7,
+      likes: 1,
+      // Each channel's own, for its destination.
+      byChannel: { A: { viewers: 3, likes: 1 }, B: { viewers: 4, likes: null } },
+    });
   });
 });
 
