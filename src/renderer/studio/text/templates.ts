@@ -143,6 +143,17 @@ export function marqueeSeconds(text: string, speed: number): number {
   return Math.round(((chars * 0.32) / Math.min(Math.max(speed, 0.25), 4)) * 10) / 10;
 }
 
+/**
+ * How far through its pass scrolling text is (0–1) at wall-clock time `nowMs`: from the clock,
+ * not the page's animation timeline, so it keeps its pace on every computer (an offscreen
+ * stream window can run its animation clock fast or slow) and every window shows it at the same
+ * place. Pure.
+ */
+export function marqueeProgress(nowMs: number, seconds: number): number {
+  const period = Math.max(0.1, seconds) * 1000;
+  return (((nowMs % period) + period) % period) / period;
+}
+
 /** Custom text's lines (blank lines kept, at most MAX_LINES). */
 export function textLines(title: string): string[] {
   return title.split('\n').slice(0, MAX_LINES);

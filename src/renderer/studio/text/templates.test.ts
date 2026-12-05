@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_LINES,
+  marqueeProgress,
   marqueeSeconds,
   TEMPLATES,
   TEXT_TEMPLATES,
@@ -55,5 +56,12 @@ describe('text templates', () => {
       expect(motionAnimation(m, 'in')).toContain(`tx-${m} `);
       expect(motionAnimation(m, 'out')).toContain('reverse');
     }
+  });
+
+  it('scrolls by the wall clock: one pass per period, the same place in every window', () => {
+    expect(marqueeProgress(0, 10)).toBe(0);
+    expect(marqueeProgress(2500, 10)).toBeCloseTo(0.25);
+    expect(marqueeProgress(12_500, 10)).toBeCloseTo(0.25); // the next pass, same place
+    expect(marqueeProgress(1_733_400_000_000, 16.6)).toBeLessThan(1);
   });
 });

@@ -319,15 +319,21 @@ function DestinationFormView({
           />
         )}
 
-        {usesKey && !usesPage && (
+        {usesKey && (
           <StackedField
-            label={channels.length > 0 ? 'Or paste a stream key' : 'Stream key'}
+            label={
+              channels.length > 0 || (platform === 'facebook' && facebookPages.length > 0)
+                ? 'Or paste a stream key'
+                : 'Stream key'
+            }
             hint={
               picked
                 ? `Using ${picked.channelName}’s key. Onda fetches and saves it; you won’t need to copy it.`
-                : editing && hasKey
-                  ? 'A key is saved. Leave this empty to keep it.'
-                  : 'Pasting the whole stream address works too: Onda keeps just the key, and finds its channel.'
+                : usesPage
+                  ? `Not needed while it goes live on ${page?.name ?? 'the Page'}: Onda makes the live video. Paste a key to stream with it instead (a profile, a group, or a Page Onda can’t go live on yet).`
+                  : editing && hasKey
+                    ? 'A key is saved. Leave this empty to keep it.'
+                    : 'Pasting the whole stream address works too: Onda keeps just the key, and finds its channel.'
             }
             error={problems.key}
           >
@@ -339,7 +345,11 @@ function DestinationFormView({
                   value={key}
                   onChange={(e) => {
                     setKey(e.target.value);
-                    if (e.target.value) setPicked(null);
+                    if (e.target.value) {
+                      setPicked(null);
+                      // A pasted key is what it streams with: not the Page as well.
+                      setPage(null);
+                    }
                   }}
                   placeholder={editing && hasKey ? '••••••••••••••••' : 'Paste your stream key'}
                   autoComplete="off"
@@ -363,7 +373,7 @@ function DestinationFormView({
           <KeyChannelLine id={editing.id} />
         )}
 
-        {usesKey && !usesPage && (
+        {usesKey && (
           <div className="flex items-start gap-2.5 rounded-xl bg-accent/[0.07] px-3 py-2.5 text-xs leading-relaxed text-ink-2">
             <KeyRound size={14} className="mt-0.5 shrink-0 text-accent" />
             <span className="flex-1">
