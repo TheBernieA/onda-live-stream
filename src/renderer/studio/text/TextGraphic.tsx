@@ -1,7 +1,13 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { TextSceneItem } from '../scenes/sceneItems';
 import { fontFamily } from './fonts';
-import { customMetrics, marqueeSeconds, textLines, WEIGHT_VALUE } from './templates';
+import {
+  customMetrics,
+  marqueeProgress,
+  marqueeSeconds,
+  textLines,
+  WEIGHT_VALUE,
+} from './templates';
 
 /** What a text graphic is drawn from (an item, or a draft not yet placed). */
 export type TextLike = Pick<
@@ -166,15 +172,31 @@ function CustomText({ item }: { item: TextLike }) {
   );
 }
 
-/** Scrolling text: the words twice in a row, slid left by half, forever (seamless). */
+/** Where a strip of scrolling text is now (its words twice: half its width is one pass). */
+function placeStrip(el: HTMLElement, seconds: number): void {
+  el.style.transform = `translateX(${(-50 * marqueeProgress(Date.now(), seconds)).toFixed(3)}%)`;
+}
+
+/**
+ * Scrolling text: the words twice in a row, slid left by half, forever (seamless). Moved every
+ * frame from the wall clock rather than by a CSS animation: on a Windows laptop the stream
+ * window's animation clock ran fast and the ticker raced on the stream.
+ */
 function Marquee({ item, className }: { item: TextLike; className: string }): ReactNode {
   const seconds = marqueeSeconds(item.title, item.speed);
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let frame = 0;
+    const step = (): void => {
+      if (strip.current) placeStrip(strip.current, seconds);
+      frame = requestAnimationFrame(step);
+    };
+    step();
+    return () => cancelAnimationFrame(frame);
+  }, [seconds]);
   return (
     <div className={`flex min-w-0 flex-1 items-center overflow-hidden ${className}`}>
-      <div
-        className="flex shrink-0 whitespace-nowrap"
-        style={{ animation: `marquee ${seconds}s linear infinite` }}
-      >
+      <div ref={strip} className="flex shrink-0 whitespace-nowrap will-change-transform">
         <span className="pr-[2em] pl-[1em]">{item.title}</span>
         <span className="pr-[2em] pl-[1em]" aria-hidden>
           {item.title}
