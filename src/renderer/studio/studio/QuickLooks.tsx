@@ -3,13 +3,15 @@ import { ArrowRight, Image, Wallpaper } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Popover } from '../components/Popover';
 import { cn } from '../lib/cn';
-import { BackgroundOptions } from '../backgrounds/BackgroundOptions';
 import { LogoControls } from '../overlay/LogoControls';
 import { sceneFor } from '../scenes/sceneModel';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
 
-/** Logo and background, changed right over the picture (the same controls as in Settings). */
+/**
+ * Logo and background from the preview's header: the logo in a popover over the picture, the
+ * background in its panel beside the rail (the same controls as in Settings).
+ */
 export function QuickLooks() {
   const logo = useStudioStore((s) => s.logo);
   // Lit when the scene being edited has a background or a camera with an effect.
@@ -34,9 +36,7 @@ export function QuickLooks() {
       >
         <LogoControls />
       </Quick>
-      <Quick icon={Wallpaper} label="Background" on={background}>
-        <BackgroundOptions />
-      </Quick>
+      <BackgroundButton on={background} />
     </>
   );
 }
@@ -60,21 +60,9 @@ function Quick({
       align="end"
       className="max-h-[70vh] w-80 overflow-y-auto p-0"
       trigger={({ toggle, open }) => (
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={open}
-          className={cn(
-            'flex h-7 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium transition',
-            open
-              ? 'border-accent/50 bg-white/[0.06] text-ink'
-              : 'border-line text-ink-2 hover:bg-white/[0.04] hover:text-ink',
-          )}
-        >
+        <QuickButton open={open} on={on} onClick={toggle} label={label}>
           {thumb ?? <Icon size={13} />}
-          {label}
-          {on && <span className="size-1.5 rounded-full bg-ok" />}
-        </button>
+        </QuickButton>
       )}
     >
       {(close) => (
@@ -93,5 +81,48 @@ function Quick({
         </>
       )}
     </Popover>
+  );
+}
+
+/** Background: opens (or closes) its panel beside the rail. */
+function BackgroundButton({ on }: { on: boolean }) {
+  const open = useUiStore((s) => s.view === 'studio' && s.drawer === 'background');
+  const toggle = useUiStore((s) => s.toggleDrawer);
+  return (
+    <QuickButton open={open} on={on} onClick={() => toggle('background')} label="Background">
+      <Wallpaper size={13} />
+    </QuickButton>
+  );
+}
+
+function QuickButton({
+  open,
+  on,
+  onClick,
+  label,
+  children,
+}: {
+  open: boolean;
+  on: boolean;
+  onClick: () => void;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      className={cn(
+        'flex h-7 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium transition',
+        open
+          ? 'border-accent/50 bg-white/[0.06] text-ink'
+          : 'border-line text-ink-2 hover:bg-white/[0.04] hover:text-ink',
+      )}
+    >
+      {children}
+      {label}
+      {on && <span className="size-1.5 rounded-full bg-ok" />}
+    </button>
   );
 }

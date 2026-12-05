@@ -16,6 +16,7 @@ import {
   type Fetch,
 } from './google';
 import type { Loopback, OpenLoopback } from './loopback';
+import type { FacebookAccounts } from '../facebook/accounts';
 import { authorizeUrl, grantedAll, newPkce } from './oauth';
 
 /** What Accounts needs from the secret store (SecretStore in the app, a map in tests). */
@@ -35,6 +36,8 @@ export interface AccountsDeps {
   focusApp: () => void;
   log: Logger;
   google: { clientId: string; clientSecret: string | undefined };
+  /** Facebook sign-in (its own flow and Pages); absent: not offered. */
+  facebook?: FacebookAccounts;
   /** How long to wait for the browser (default 5 minutes). */
   timeoutMs?: number;
   now?: () => number;
@@ -61,10 +64,14 @@ export class Accounts {
   private writing: Promise<unknown> = Promise.resolve();
   private listeners = new Set<() => void>();
 
-  constructor(private readonly d: AccountsDeps) {}
+  constructor(private readonly d: AccountsDeps) {
+    d.facebook?.onChange(() => this.changed());
+  }
 
   async connect(platform: AccountPlatform): Promise<ConnectResult> {
-    // Only YouTube so far (ACCOUNT_PLATFORMS); each platform gets its own provider module.
+    // Each platform has its own sign-in: Facebook's is Login for Devices (no secret in Onda).
+    if (platform === 'facebook')
+      return this.d.facebook?.connect() ?? { ok: false, reason: 'notConfigured' };
     const { clientId, clientSecret } = this.d.google;
     if (!clientSecret) return { ok: false, reason: 'notConfigured' };
 
@@ -139,18 +146,21 @@ export class Accounts {
   cancel(): void {
     this.pending?.cancel();
     this.pending = null;
+    this.d.facebook?.cancel();
   }
 
   async status(): Promise<AccountStatus> {
-    return { youtube: await this.channels('youtube') };
+    return { youtube: await this.channels('youtube'), facebook: await this.channels('facebook') };
   }
 
-  /** The platform's connected channels, oldest first. */
+  /** The platform's connected channels (Facebook: the people signed in), oldest first. */
   async channels(platform: AccountPlatform): Promise<ConnectedAccount[]> {
+    if (platform === 'facebook') return (await this.d.facebook?.people()) ?? [];
     return (await this.saved(platform)).map(({ id, name }) => ({ id, name }));
   }
 
   async disconnect(platform: AccountPlatform, channelId: string): Promise<void> {
+    if (platform === 'facebook') return this.d.facebook?.disconnect(channelId);
     const saved = (await this.saved(platform)).find((a) => a.id === channelId);
     if (saved) await revoke(this.d.fetch, saved.refreshToken);
     await this.forget(platform, channelId);
@@ -168,6 +178,8 @@ export class Accounts {
    * no longer accepts is forgotten.
    */
   async accessToken(platform: AccountPlatform, channelId?: string): Promise<string | null> {
+    // Facebook's tokens are per Page (FacebookAccounts.pageToken), not per account.
+    if (platform === 'facebook') return null;
     const list = await this.saved(platform);
     const saved = channelId === undefined ? list[0] : list.find((a) => a.id === channelId);
     if (!saved) return null;

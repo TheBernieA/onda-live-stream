@@ -1,6 +1,6 @@
-import { StackedField, TextArea } from '../components/Field';
+import { StackedField, TextArea, TextInput } from '../components/Field';
 import { useEffect, useState } from 'react';
-import { Captions, Check, ImagePlus, LogIn, TriangleAlert, Upload, X } from 'lucide-react';
+import { Captions, Check, ImagePlus, Images, LogIn, TriangleAlert, X } from 'lucide-react';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { PlatformMark } from '../components/PlatformMark';
@@ -10,6 +10,7 @@ import { mediaUrl, type LiveInfoResult } from '../contract';
 import { cn } from '../lib/cn';
 import { PLATFORMS, tightestLimit, titleFits, titleLength } from '../platforms/platforms';
 import { useStreamKeysStore } from '../state/streamKeys';
+import { useAccountsStore } from '../state/accounts';
 import { useLiveInfoStore } from '../state/liveInfo';
 import { useMediaItems, useMediaStore } from '../state/media';
 import { useSessionStore } from '../state/session';
@@ -82,7 +83,11 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
   const results = useLiveInfoStore((s) => s.results);
   const apply = useLiveInfoStore((s) => s.apply);
   const live = useSessionStore((s) => s.status?.streaming ?? false);
-  const canApply = synced.some((d) => PLATFORMS[d.platform].info.signIn === 'youtube');
+  // YouTube channels, and Facebook destinations going live on a Page, can take it from here.
+  const canApply = synced.some(
+    (d) =>
+      PLATFORMS[d.platform].info.signIn === 'youtube' || (d.platform === 'facebook' && !!d.page),
+  );
 
   return (
     <Modal
@@ -98,7 +103,9 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
           <Button
             disabled={!canApply || applying}
             onClick={() => void apply(false)}
-            data-tip={canApply ? undefined : 'Connect a YouTube channel to apply from Onda'}
+            data-tip={
+              canApply ? undefined : 'Connect YouTube or Facebook (with a Page) to apply from Onda'
+            }
           >
             {applying ? 'Applying…' : 'Apply now'}
           </Button>
@@ -116,7 +123,7 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
             aside={limit !== undefined ? `${length}/${limit}` : undefined}
             asideWarn={titleOver}
           >
-            <input
+            <TextInput
               autoFocus
               value={title}
               maxLength={500}
@@ -124,8 +131,8 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
               placeholder="What’s your stream about?"
               aria-label="Title"
               className={cn(
-                'h-9 w-full rounded-lg border bg-bg/70 px-3 text-[13.5px] font-medium outline-none placeholder:font-normal placeholder:text-ink-3 focus:border-accent/60',
-                titleOver ? 'border-warn/60' : 'border-line',
+                'w-full font-medium placeholder:font-normal',
+                titleOver && '!border-warn/60',
               )}
             />
           </StackedField>
@@ -161,7 +168,10 @@ function StreamInfoDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** The 16:9 thumbnail: a picture from Media, or a new one; YouTube shows it at 1280×720. */
+/**
+ * The 16:9 thumbnail: clicking the box picks a picture from the computer (added to Media);
+ * pictures already in Media are one click away under it. YouTube shows it at 1280×720.
+ */
 function Thumbnail() {
   const thumbnailId = useStudioStore((s) => s.thumbnailId);
   const setThumbnail = useStudioStore((s) => s.setThumbnail);
@@ -182,7 +192,8 @@ function Thumbnail() {
       <span className="text-xs font-medium text-ink-2">Thumbnail</span>
       <button
         type="button"
-        onClick={() => setChoosing((c) => !c)}
+        onClick={() => void upload()}
+        aria-label={thumbnailId ? 'Change the thumbnail' : 'Add a thumbnail'}
         className={cn(
           'group relative aspect-video overflow-hidden rounded-lg border transition',
           thumbnailId ? 'border-line' : 'border-dashed border-line-strong hover:border-accent/60',
@@ -203,18 +214,30 @@ function Thumbnail() {
           </span>
         )}
       </button>
-      {thumbnailId && (
-        <button
-          type="button"
-          onClick={() => setThumbnail(null)}
-          className="flex items-center gap-1 self-start text-[11px] text-ink-3 hover:text-live"
-        >
-          <X size={11} /> Remove
-        </button>
-      )}
-      {choosing && (
+      <div className="flex items-center gap-3">
+        {pictures.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setChoosing((c) => !c)}
+            aria-expanded={choosing}
+            className="flex items-center gap-1 text-[11px] text-accent hover:underline"
+          >
+            <Images size={11} /> {choosing ? 'Hide Media' : 'Choose from Media'}
+          </button>
+        )}
+        {thumbnailId && (
+          <button
+            type="button"
+            onClick={() => setThumbnail(null)}
+            className="flex items-center gap-1 text-[11px] text-ink-3 hover:text-live"
+          >
+            <X size={11} /> Remove
+          </button>
+        )}
+      </div>
+      {choosing && pictures.length > 0 && (
         <div className="flex flex-col gap-2 rounded-lg border border-line bg-raised p-2">
-          {pictures.length > 0 && (
+          {
             <ul className="grid max-h-40 grid-cols-3 gap-1.5 overflow-y-auto">
               {pictures.map((m) => (
                 <li key={m.id}>
@@ -238,10 +261,7 @@ function Thumbnail() {
                 </li>
               ))}
             </ul>
-          )}
-          <Button size="sm" icon={Upload} onClick={() => void upload()}>
-            Upload a picture
-          </Button>
+          }
         </div>
       )}
     </div>
@@ -274,10 +294,14 @@ function ChannelRow({
   const signIn = info.info.signIn;
   const channel = keyChannel?.state === 'channel' ? keyChannel : null;
   const connected = signIn === 'youtube' && channel !== null;
+  // Facebook goes through the Page the destination goes live on (a pasted key has none).
+  const page = d.platform === 'facebook' ? (d.page ?? null) : null;
+  const facebookSignedIn = useAccountsStore((s) => (s.accounts.facebook?.length ?? 0) > 0);
   // This destination's channel's outcome (one without a channel: nothing could be applied).
-  const result =
-    results?.find((r) => channel && r.channelId === channel.id) ??
-    results?.find((r) => r.platform === signIn && r.channelId === undefined);
+  const result = page
+    ? results?.find((r) => r.platform === 'facebook' && r.channelId === page.id)
+    : (results?.find((r) => channel && r.channelId === channel.id) ??
+      results?.find((r) => r.platform === signIn && r.channelId === undefined));
 
   const status = !info.hasTitle ? (
     <span className="text-ink-3">Custom servers have no stream info</span>
@@ -295,6 +319,24 @@ function ChannelRow({
         ? 'The key’s channel isn’t connected: connect it to apply'
         : 'Connect YouTube to apply'}
     </button>
+  ) : signIn === 'facebook' && !page ? (
+    <button
+      type="button"
+      onClick={() => {
+        onConnect();
+        openDestination({ id: d.id });
+      }}
+      className="flex items-center gap-1 text-accent hover:underline"
+    >
+      <LogIn size={12} />
+      {facebookSignedIn ? 'Pick the Page it goes live on to apply' : 'Connect Facebook to apply'}
+    </button>
+  ) : signIn === 'facebook' && page ? (
+    result ? (
+      <ResultLine result={result} />
+    ) : (
+      <span className="text-ink-3">Ready: {page.name}</span>
+    )
   ) : signIn !== 'youtube' ? (
     <span className="text-ink-3">{info.name} sign-in is coming: set it there for now</span>
   ) : result ? (

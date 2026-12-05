@@ -28,12 +28,13 @@ function request(what: { stream: boolean; record: boolean }) {
   const p = usePrefsStore.getState();
   return {
     ...what,
-    destinations: destinations.map(({ id, platform, name, url, enabled }) => ({
+    destinations: destinations.map(({ id, platform, name, url, enabled, page }) => ({
       id,
       platform,
       name,
       url,
       enabled,
+      ...(platform === 'facebook' && page ? { page } : {}),
     })),
     settings: StreamSettingsSchema.parse({
       performance: p.performance,

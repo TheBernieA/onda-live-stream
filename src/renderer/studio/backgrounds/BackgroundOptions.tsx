@@ -1,7 +1,6 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ArrowRight, Copy, Webcam } from 'lucide-react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { ArrowRight, Ban, Copy, Droplets, UserRound, Webcam, type LucideIcon } from 'lucide-react';
 import { Button } from '../components/Button';
-import { Segmented } from '../components/Segmented';
 import { Slider } from '../components/Slider';
 import {
   DEFAULT_EFFECT,
@@ -18,33 +17,40 @@ import { useSendLive } from '../scenes/useSendLive';
 import { sceneFor } from '../scenes/sceneModel';
 import { useStudioStore } from '../state/studio';
 import { useUiStore } from '../state/ui';
+import type { MediaItem } from '../contract';
+import { useMediaItems } from '../state/media';
 import { BackgroundGrid } from './BackgroundGrid';
+import { BackgroundView } from './BackgroundView';
+import { useChooseBackground } from './useChooseBackground';
+import { BACKGROUND_PRESETS } from './presets';
 import { NO_BACKGROUND, type SceneBackground } from './sceneBackground';
 import { percent } from '../lib/format';
 import { NO_ITEMS } from '../scenes/sceneItems';
 
 /**
- * Backgrounds: what fills the scene (Onda's, yours, or none), and each camera's background
- * effect (blur, remove, green screen). Works on the scene being edited. Used over the picture
- * (Background button) and in Settings › Logo & background.
+ * Backgrounds, as one decision ("put me in this room"): what's on now at the top, what happens
+ * behind you (off, blur, remove, green screen), then the pictures by tab. Picking a picture while
+ * no camera has an effect removes the background behind the cameras (`autoEffects`), with Undo.
+ * Works on the scene being edited. Used in the Background panel (beside the rail) and in
+ * Settings › Logo & background.
  */
 export function BackgroundOptions({
   sendLive = 'sticky',
 }: {
   /**
-   * Where "Send live" goes: pinned to the bottom of a popover (`sticky`), or as a row at the top
+   * Where "Send live" goes: pinned to the bottom of a panel (`sticky`), or as a row at the top
    * (`top`) on a scrolling page, where a sticky bar would float over the content.
    */
   sendLive?: 'sticky' | 'top';
 }) {
   const sceneId = useStudioStore((s) => sceneFor(s, 'edit'));
-  const sceneName = useStudioStore((s) => s.scenes.find((x) => x.id === sceneId)?.name);
   return (
-    <div className="flex flex-col">
+    <div className="flex min-h-full flex-col">
       {sendLive === 'top' && <SendLive placement="top" />}
-      <div className="flex flex-col gap-5 p-3">
-        <SceneBackgroundPicker sceneId={sceneId} sceneName={sceneName ?? 'this scene'} />
+      <div className="flex flex-1 flex-col gap-5 p-3">
+        <NowShowing sceneId={sceneId} />
         <CameraEffects sceneId={sceneId} />
+        <SceneBackgroundPicker sceneId={sceneId} />
       </div>
       {sendLive === 'sticky' && <SendLive placement="sticky" />}
     </div>
@@ -63,7 +69,7 @@ function SendLive({ placement }: { placement: 'sticky' | 'top' }) {
       className={cn(
         'flex items-center gap-2 px-3 py-2.5',
         placement === 'sticky'
-          ? 'sticky bottom-0 border-t border-line bg-overlay'
+          ? 'sticky bottom-0 border-t border-line bg-panel'
           : 'mx-3 mt-3 rounded-lg border border-line bg-raised',
       )}
     >
@@ -77,21 +83,50 @@ function SendLive({ placement }: { placement: 'sticky' | 'top' }) {
   );
 }
 
-// ——— Scene background ———————————————————————————————————————————————————————————
+// ——— What's on now ——————————————————————————————————————————————————————————————
 
-function SceneBackgroundPicker({ sceneId, sceneName }: { sceneId: string; sceneName: string }) {
+const STATUS: Record<EffectMode, string> = {
+  none: 'Your camera as it is',
+  blur: 'What’s behind you, blurred',
+  remove: 'You, in front of it',
+  chroma: 'Green screen keyed out',
+};
+
+/** The scene's background and what happens behind the camera, at a glance. */
+function NowShowing({ sceneId }: { sceneId: string }) {
   const current = useStudioStore((s) => s.backgrounds[sceneId] ?? NO_BACKGROUND);
-  const setBackground = useStudioStore((s) => s.setBackground);
+  const sceneName = useStudioStore((s) => s.scenes.find((x) => x.id === sceneId)?.name);
+  const mode = useStudioStore(
+    (s) =>
+      (s.items[sceneId] ?? NO_ITEMS).find((i): i is CameraSceneItem => i.type === 'camera')?.effect
+        .mode,
+  );
   const allScenes = useStudioStore((s) => s.scenes);
+  const setBackground = useStudioStore((s) => s.setBackground);
   const notify = useUiStore((s) => s.notify);
-  const choose = (bg: SceneBackground): void => setBackground([sceneId], bg);
+  const media = useMediaItems();
 
   return (
-    <section className="flex flex-col gap-2">
-      <Heading
-        title="Scene background"
-        action={
-          allScenes.length > 1 && (
+    <div className="flex items-center gap-3">
+      <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-md bg-raised ring-1 ring-line">
+        <BackgroundView
+          bg={current}
+          still
+          fallback={
+            <span className="grid size-full place-items-center">
+              <Ban size={15} className="text-ink-3" />
+            </span>
+          }
+        />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[12.5px] font-semibold">{backgroundName(current, media)}</p>
+        <p className="truncate text-[11.5px] text-ink-3">
+          {mode ? STATUS[mode] : 'No camera in this scene'}
+        </p>
+        <p className="mt-0.5 flex items-center gap-2 truncate text-[11px] text-ink-3">
+          <span className="truncate">{sceneName ?? 'This scene'}</span>
+          {allScenes.length > 1 && (
             <button
               type="button"
               data-tip="Give every scene this background (in Preview until sent live)"
@@ -102,31 +137,57 @@ function SceneBackgroundPicker({ sceneId, sceneName }: { sceneId: string; sceneN
                 );
                 notify({ tone: 'info', title: 'Background set on every scene' });
               }}
-              className="flex items-center gap-1 text-[11px] text-ink-3 hover:text-ink"
+              className="flex shrink-0 items-center gap-1 hover:text-ink"
             >
-              <Copy size={11} /> Use on all scenes
+              <Copy size={11} /> Use on all
             </button>
-          )
-        }
-      >
-        For <span className="text-ink-2">{sceneName}</span>
-      </Heading>
-      <BackgroundGrid value={current} onChange={choose} />
-    </section>
+          )}
+        </p>
+      </div>
+    </div>
   );
+}
+
+function backgroundName(bg: SceneBackground, media: readonly MediaItem[]): string {
+  if (bg.kind === 'preset') return BACKGROUND_PRESETS.find((p) => p.id === bg.id)?.name ?? 'None';
+  if (bg.kind === 'media') return media.find((m) => m.id === bg.mediaId)?.name ?? 'Your picture';
+  return 'No background';
+}
+
+// ——— Scene background ———————————————————————————————————————————————————————————
+
+function SceneBackgroundPicker({ sceneId }: { sceneId: string }) {
+  const current = useStudioStore((s) => s.backgrounds[sceneId] ?? NO_BACKGROUND);
+  const choose = useChooseBackground();
+  return <BackgroundGrid value={current} onChange={(bg) => choose(sceneId, bg)} />;
 }
 
 // ——— Camera effects ——————————————————————————————————————————————————————————————
 
 const MODE_LABEL: Record<EffectMode, string> = {
-  none: 'Off',
+  none: 'None',
   blur: 'Blur',
   remove: 'Remove',
-  chroma: 'Green screen',
+  chroma: 'Green',
+};
+
+/** Each option's picture; the green screen shows its key colour instead of an icon. */
+const MODE_ICON: Record<EffectMode, LucideIcon | null> = {
+  none: Ban,
+  blur: Droplets,
+  remove: UserRound,
+  chroma: null,
+};
+
+const RESET_LABEL: Record<EffectMode, string> = {
+  none: '',
+  blur: 'blur',
+  remove: 'edge',
+  chroma: 'green screen',
 };
 
 const MODE_HINT: Record<EffectMode, string> = {
-  none: 'Your camera as it is.',
+  none: 'Your camera as it is: it covers the background where it’s shown.',
   blur: 'Blurs what’s behind you; no green screen needed.',
   remove: 'Shows only you, over the scene background; no green screen needed.',
   chroma: 'Keys out a real green or blue screen; the scene background shows instead.',
@@ -148,13 +209,13 @@ function CameraEffects({ sceneId }: { sceneId: string }) {
 
   return (
     <section className="flex flex-col gap-2.5">
-      <Heading title="Camera background">
-        Blur or remove what’s behind you, or key out a green screen.
-      </Heading>
+      <Heading title="Behind you" />
       {!camera ? (
-        <div className="flex items-center gap-3 rounded-xl border border-dashed border-line-strong px-3 py-3">
+        <div className="flex items-center gap-3 rounded-lg border border-dashed border-line-strong px-3 py-2.5">
           <Webcam size={16} className="shrink-0 text-ink-3" />
-          <span className="flex-1 text-[11.5px] text-ink-3">Add a camera to this scene first.</span>
+          <span className="flex-1 text-[11.5px] text-ink-3">
+            Add a camera to blur or remove what’s behind you.
+          </span>
           <Button size="sm" onClick={() => openDrawer('cameras')}>
             Cameras
           </Button>
@@ -196,13 +257,37 @@ function EffectControls({ camera, sceneId }: { camera: CameraSceneItem; sceneId:
 
   return (
     <div className="flex flex-col gap-3">
-      <Segmented
-        label="Background effect"
-        size="sm"
-        value={effect.mode}
-        onChange={(mode) => set({ mode })}
-        options={EFFECT_MODES.map((m) => ({ value: m, label: MODE_LABEL[m] }))}
-      />
+      <div role="radiogroup" aria-label="Behind you" className="grid grid-cols-4 gap-1.5">
+        {EFFECT_MODES.map((m) => {
+          const Icon = MODE_ICON[m];
+          const on = effect.mode === m;
+          return (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => set({ mode: m })}
+              className={cn(
+                'flex h-14 flex-col items-center justify-center gap-1 rounded-lg border text-[11px] font-medium transition',
+                on
+                  ? 'border-accent bg-accent/15 text-ink'
+                  : 'border-line bg-raised/40 text-ink-3 hover:border-line-strong hover:text-ink',
+              )}
+            >
+              {Icon ? (
+                <Icon size={17} />
+              ) : (
+                <span
+                  className="size-4 rounded-[4px] ring-1 ring-white/20"
+                  style={{ background: effect.key }}
+                />
+              )}
+              {MODE_LABEL[m]}
+            </button>
+          );
+        })}
+      </div>
       <p className="text-[11.5px] leading-relaxed text-ink-3">
         {model === 'loading'
           ? 'Getting ready to find you in the picture…'
@@ -317,7 +402,7 @@ function EffectControls({ camera, sceneId }: { camera: CameraSceneItem; sceneId:
           onClick={() => set({ ...DEFAULT_EFFECT, mode: effect.mode })}
           className="self-start text-[11px] text-ink-3 hover:text-ink"
         >
-          Reset {MODE_LABEL[effect.mode].toLowerCase()} settings
+          Reset {RESET_LABEL[effect.mode]} settings
         </button>
       )}
     </div>
@@ -333,22 +418,6 @@ function useSegmenterState(needed: boolean): SegmenterStatus {
   return needed ? status : 'idle';
 }
 
-function Heading({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <div>
-      <div className="flex items-center justify-between">
-        <h3 className="text-[12.5px] font-semibold">{title}</h3>
-        {action}
-      </div>
-      {children && <p className="mt-0.5 text-[11.5px] text-ink-3">{children}</p>}
-    </div>
-  );
+function Heading({ title }: { title: string }) {
+  return <h3 className="text-[12.5px] font-semibold">{title}</h3>;
 }

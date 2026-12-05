@@ -26,6 +26,8 @@ const DestinationSchema = z.object({
   /** YouTube: who can watch the events Onda makes on this channel, and how far behind live. */
   privacy: z.enum(BROADCAST_PRIVACY).prefault('public'),
   latency: z.enum(BROADCAST_LATENCY).prefault('low'),
+  /** Facebook: the Page Onda makes the live video on (no key needed). */
+  page: z.object({ id: z.string().min(1).max(64), name: z.string().max(200) }).optional(),
 });
 export type Destination = z.infer<typeof DestinationSchema>;
 

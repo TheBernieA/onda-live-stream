@@ -127,7 +127,12 @@ function CoverSettingsPanel() {
 
       <section className="flex flex-col gap-2">
         <SectionLabel as="h4">Picture</SectionLabel>
-        <BackgroundGrid value={s.image} onChange={(image) => set({ image })} noneLabel="Plain" />
+        <BackgroundGrid
+          value={s.image}
+          onChange={(image) => set({ image })}
+          noneLabel="Plain"
+          columns={3}
+        />
       </section>
 
       <section className="flex flex-col gap-2">

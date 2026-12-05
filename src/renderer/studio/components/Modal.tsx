@@ -14,7 +14,8 @@ interface ModalProps {
 
 /**
  * A popup over the studio, on the native <dialog>: focus starts in its first field and stays
- * inside it, Escape closes it, and so does a click on the dimmed backdrop.
+ * inside it, Escape closes it, and so does a click on the dimmed backdrop. Never part of the
+ * window's drag region, wherever it's opened from.
  */
 export function Modal({
   title,
@@ -45,7 +46,9 @@ export function Modal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`animate-pop m-auto max-h-[86vh] max-w-[calc(100vw-48px)] ${width} overflow-hidden rounded-3xl border outline-none border-line-strong bg-panel p-0 text-ink shadow-(--shadow-float) backdrop:bg-black/70`}
+      // no-drag: a popup opened from the top bar (Stream info) sits inside its window-drag
+      // region, which would otherwise swallow clicks on everything that isn't a field or button.
+      className={`no-drag animate-pop m-auto max-h-[86vh] max-w-[calc(100vw-48px)] ${width} overflow-hidden rounded-3xl border outline-none border-line-strong bg-panel p-0 text-ink shadow-(--shadow-float) backdrop:bg-black/70`}
     >
       <div className="flex max-h-[86vh] flex-col">
         <header className="flex items-start gap-3 px-6 pt-5 pb-4">

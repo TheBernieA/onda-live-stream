@@ -2,8 +2,10 @@
  * Which permissions Onda grants, and to whom. Only Onda's own page, and only what its sources
  * need: microphones and cameras (getUserMedia), choosing the output device for monitoring, and
  * display capture, which main answers with the computer's sound only (desktop audio; never the
- * screen: hardening.ts), and the list of installed fonts (the Text panel's font picker: names
- * only, nothing leaves the computer). Everything else is refused.
+ * screen: hardening.ts), the list of installed fonts (the Text panel's font picker: names
+ * only, nothing leaves the computer), and putting text on the clipboard (Copy buttons, such as
+ * Facebook's sign-in code; writing only: reading the clipboard stays refused). Everything else is
+ * refused.
  */
 export interface PermissionAsk {
   permission: string;
@@ -18,7 +20,8 @@ export function grantPermission({ permission, trusted, mediaTypes }: PermissionA
   if (
     permission === 'speaker-selection' ||
     permission === 'display-capture' ||
-    permission === 'local-fonts'
+    permission === 'local-fonts' ||
+    permission === 'clipboard-sanitized-write'
   )
     return true;
   if (permission === 'media')

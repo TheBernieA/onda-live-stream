@@ -1,7 +1,10 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import {
   Channels,
+  type AccountCode,
   type AccountPlatform,
+  type FacebookLiveResult,
+  type FacebookPage,
   type AccountStatus,
   type AppMetrics,
   type ChannelStreamKey,
@@ -102,6 +105,15 @@ const api = {
       ipcRenderer.invoke(Channels.accountDisconnect, { platform, id }) as Promise<boolean | null>,
     /** Told when an account is connected, disconnected or dropped by its platform. */
     onChange: (cb: () => void): (() => void) => listen(Channels.accountsChanged, cb),
+    /** The code to type while a sign-in waits for it (Facebook), or null when it stops. */
+    onCode: (cb: (c: AccountCode | null) => void): (() => void) => listen(Channels.accountCode, cb),
+  },
+  /** Facebook: the Pages a destination can go live on, and what happened on going live. */
+  facebook: {
+    pages: (): Promise<FacebookPage[] | null> =>
+      ipcRenderer.invoke(Channels.facebookPages) as Promise<FacebookPage[] | null>,
+    onLive: (cb: (r: FacebookLiveResult) => void): (() => void) =>
+      listen(Channels.facebookLive, cb),
   },
   /** The stream window: what Live shows and plays, part by part, as it changes. */
   program: {
@@ -130,10 +142,12 @@ const api = {
       info: LiveInfo,
       destinations: string[],
       waitForBroadcast = false,
+      facebook: { id: string; pageId: string }[] = [],
     ): Promise<LiveInfoResult[] | null> =>
       ipcRenderer.invoke(Channels.liveInfoApply, {
         info,
         destinations,
+        facebook,
         waitForBroadcast,
       }) as Promise<LiveInfoResult[] | null>,
   },

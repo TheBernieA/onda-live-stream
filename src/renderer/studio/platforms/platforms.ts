@@ -69,7 +69,8 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
     },
   },
   facebook: {
-    info: { description: true, thumbnail: false, signIn: 'facebook' },
+    info: { description: true, thumbnail: true, signIn: 'facebook' },
+    descriptionLimit: 5000,
     name: 'Facebook',
     color: '#0866ff',
     hasTitle: true,

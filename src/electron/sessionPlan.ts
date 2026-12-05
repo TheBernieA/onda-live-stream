@@ -15,6 +15,8 @@ const SessionDestinationSchema = z.object({
   /** The server (Twitch, Kick, custom) or receiver address (SRT/UDP); '' where Onda knows it. */
   url: z.string().max(500),
   enabled: z.boolean(),
+  /** Facebook: the Page Onda makes the live video on (no key pasted). */
+  page: z.object({ id: z.string().min(1).max(64), name: z.string().max(200) }).optional(),
 });
 export type SessionDestination = z.infer<typeof SessionDestinationSchema>;
 

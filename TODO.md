@@ -119,9 +119,13 @@ _Updated 2026-11-24._
   YouTube, and the dialog was checked in the app, but it has never been run against YouTube.
   Thumbnails need a verified channel.
 - [ ] Twitch sign-in: title + category (Helix), chat.
-- [ ] Facebook sign-in (Meta App Review + business verification): title + description, chat.
-  One sign-in manages several Pages: pick the Page per destination; Onda creates the live video
-  and gets its stream address, so no key to paste (design in docs/backlog.md).
+- [x] Facebook sign-in (Login for Devices, no App Secret) and going live on a Page: the Page per
+  destination, the live video made at go-live with the title and description, ended at the end.
+- [ ] Facebook with a real Meta app: device login granting the Page permissions isn't
+  documented by Meta (only tested against a fake Graph API). If Meta refuses them, the fallback
+  is a small server of ours that holds the App Secret and exchanges the code.
+- [ ] Facebook chat, viewers and likes; the title changed while live; profiles and groups
+  (today: a pasted key).
 - [ ] Kick sign-in: title, chat.
 - [ ] Category/game picker, tags, privacy (public/unlisted), scheduling a broadcast from Onda.
 - [ ] Viewers and likes per channel (slots exist in the channels bar).

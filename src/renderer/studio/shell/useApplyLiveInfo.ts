@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useLiveInfoStore } from '../state/liveInfo';
 import { useSessionStore } from '../state/session';
 import { useUiStore } from '../state/ui';
+import { PLATFORMS } from '../platforms/platforms';
 
 /**
  * When the stream goes live, put the stream info on the channels (once per session), and say
@@ -27,8 +28,8 @@ export function useApplyLiveInfo(): void {
             tone: r.state === 'partly' ? 'info' : 'error',
             title:
               r.state === 'partly'
-                ? 'Stream info partly updated on YouTube'
-                : 'Stream info not updated on YouTube',
+                ? `Stream info partly updated on ${PLATFORMS[r.platform].name}`
+                : `Stream info not updated on ${PLATFORMS[r.platform].name}`,
             body: r.reason ?? 'Open Stream info to try again.',
           });
         }

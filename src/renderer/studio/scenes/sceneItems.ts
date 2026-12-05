@@ -35,7 +35,8 @@ export const MediaSceneItemSchema = z.object({
   ...base,
   type: z.literal('media'),
   mediaId: z.string().min(1).max(64),
-  kind: z.enum(['video', 'image']),
+  /** Audio has no picture: it plays (and goes into the stream) but draws nothing. */
+  kind: z.enum(['video', 'image', 'audio']),
   name: z.string().max(260),
   /** Height / width (updated once the file is loaded). */
   aspect: z.number().positive().max(20),

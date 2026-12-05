@@ -1,19 +1,30 @@
-/** Onda's mark: the wave, monochrome, and the name. */
+/** Onda's mark (build/icon.svg: a wave ending in the live dot) and its name, for the top bar. */
 export function Wordmark() {
   return (
     <div className="flex items-center gap-2">
-      <span className="grid size-7 place-items-center rounded-lg bg-ink text-bg">
-        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden>
+      <svg viewBox="100 100 824 824" width="28" height="28" aria-hidden className="shrink-0">
+        <rect x="100" y="100" width="824" height="824" rx="186" fill="#1a1a1d" />
+        <rect
+          x="100.5"
+          y="100.5"
+          width="823"
+          height="823"
+          rx="185.5"
+          fill="none"
+          stroke="#ffffff"
+          strokeOpacity="0.1"
+        />
+        <g transform="translate(-44 0)">
           <path
-            d="M3 14c2.5 0 2.5-5 5-5s2.5 7 5 7 2.5-9 5-9 2 4 3 4"
+            d="M276 512 A 116 116 0 0 1 508 512 A 116 116 0 0 0 740 512"
             fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
+            stroke="#f2f2f4"
+            strokeWidth="72"
             strokeLinecap="round"
-            strokeLinejoin="round"
           />
-        </svg>
-      </span>
+          <circle cx="840" cy="512" r="46" fill="var(--color-live)" />
+        </g>
+      </svg>
       <span className="text-[15px] font-semibold tracking-tight">onda</span>
     </div>
   );

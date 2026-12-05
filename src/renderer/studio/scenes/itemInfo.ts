@@ -3,6 +3,7 @@ import {
   Eye,
   EyeOff,
   Image,
+  Music,
   Type,
   Video,
   VideoOff,
@@ -36,7 +37,7 @@ export function itemLabel(it: SceneItem): string {
 export function itemIcon(it: SceneItem): LucideIcon {
   switch (it.type) {
     case 'media':
-      return it.kind === 'video' ? Video : Image;
+      return it.kind === 'video' ? Video : it.kind === 'audio' ? Music : Image;
     case 'camera':
       return Webcam;
     case 'text':
@@ -68,8 +69,13 @@ export function itemDetail(it: SceneItem): string {
         .filter(Boolean)
         .join(' · ');
     case 'media':
-      return it.kind === 'video'
-        ? ['Video', it.loop ? 'Loops' : 'Plays once', it.muted ? 'Muted' : '', own ? it.name : '']
+      return it.kind !== 'image'
+        ? [
+            it.kind === 'video' ? 'Video' : 'Audio',
+            it.loop ? 'Loops' : 'Plays once',
+            it.muted ? 'Muted' : '',
+            own ? it.name : '',
+          ]
             .filter(Boolean)
             .join(' · ')
         : ['Picture', own ? it.name : ''].filter(Boolean).join(' · ');
