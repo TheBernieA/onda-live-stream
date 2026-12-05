@@ -90,11 +90,17 @@ export class FacebookStats {
     const found = await Promise.all(videos.map((v) => this.readVideo(v)));
     const read = found.filter((f) => f !== null);
     if (!read.length) return reading('notConnected');
+    const byChannel: NonNullable<LiveStats['byChannel']> = {};
+    videos.forEach((v, i) => {
+      const f = found[i];
+      if (f) byChannel[v.pageId] = f;
+    });
     return {
       platform: 'facebook',
       state: 'live',
       viewers: sum(read.map((f) => f.viewers)),
       likes: sum(read.map((f) => f.likes)),
+      byChannel,
     };
   }
 
