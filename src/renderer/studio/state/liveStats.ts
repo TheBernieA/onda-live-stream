@@ -3,6 +3,7 @@ import type {
   AccountPlatform,
   FacebookLiveResult,
   LiveStats,
+  SilentReason,
   YouTubeEventResult,
 } from '../contract';
 import { useUiStore } from './ui';
@@ -118,10 +119,24 @@ if (import.meta.hot) import.meta.hot.accept(() => location.reload());
 
 const PRIVACY_WORD = { public: 'public', unlisted: 'unlisted', private: 'private' } as const;
 
+/** Why subscribers won't hear about it, and what changes that. */
+const SILENT_WHY: Record<SilentReason, string> = {
+  madeForKids:
+    'YouTube treats it as made for kids, and turns notifications off for that. The channel’s default audience is in YouTube Studio › Settings › Channel › Advanced settings.',
+  unlisted: 'It’s unlisted, and YouTube notifies subscribers only about public streams.',
+  private: 'It’s private, and YouTube notifies subscribers only about public streams.',
+};
+
 /** What to tell the creator about the YouTube event on going live (null: nothing to say). */
-function youtubeEventNotice(
+export function youtubeEventNotice(
   r: YouTubeEventResult,
 ): { tone: 'info' | 'error'; title: string; body: string } | null {
+  if (r.state !== 'failed' && r.silent)
+    return {
+      tone: 'error',
+      title: `Subscribers won’t be notified (${r.channel})`,
+      body: `The stream goes live, but ${SILENT_WHY[r.silent].replace(/^It/, 'it')}`,
+    };
   switch (r.state) {
     case 'created':
       return {

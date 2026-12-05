@@ -10,6 +10,7 @@ export {
   BROADCAST_PRIVACY,
   type BroadcastLatency,
   type BroadcastPrivacy,
+  type SilentReason,
   type YouTubeEventResult,
   type AccountCode,
   type FacebookPage,

@@ -456,7 +456,9 @@ an event if none is bound to it (liveBroadcasts.insert: auto-start, no monitor s
 off; bind; started with a transition if auto-start doesn't take); an event already on the key is
 used as it is. `LiveStatsService.onUnbound` → `heal` (at most every 2 min) remakes one that went
 away mid-stream; the stream ending (`streaming` → false) `finish`es (completes) only the events
-Onda made. Results reach the page as `youtubeEvent` notices (`state/liveStats.ts`).
+Onda made. Each event's own status is read back (`whyNoNotifications`: made for kids, unlisted,
+private); if subscribers won't be told it went live, the `youtubeEvent` carries `silent` and the
+page says why. Results reach the page as `youtubeEvent` notices (`state/liveStats.ts`).
 
 **Reconnecting** is ported (below): a channel that drops after being live, or ffmpeg exiting
 then, goes to `reconnectLater` (status `error: 'reconnecting'`, RECONNECTING pill, notices
