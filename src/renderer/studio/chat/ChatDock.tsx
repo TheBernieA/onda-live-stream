@@ -25,6 +25,7 @@ const STATUS: Record<ChatStatus, { label: string; tone: string }> = {
   offline: { label: 'Waiting for a live broadcast', tone: 'bg-ink-3' },
   live: { label: 'Live chat', tone: 'bg-ok' },
   quota: { label: 'Daily API allowance used up', tone: 'bg-warn' },
+  noPermission: { label: 'Not allowed: connect again and allow comments', tone: 'bg-warn' },
   error: { label: 'Can’t reach it; retrying', tone: 'bg-live' },
 };
 
@@ -64,8 +65,8 @@ export function ChatDock() {
           </Button>
         }
       >
-        Connect a channel’s account and its live chat appears here while you stream. Twitch,
-        Facebook and Kick are next.
+        Connect a channel’s account and its live chat appears here while you stream: YouTube’s chat,
+        and the comments on your Facebook Page’s live video. Twitch and Kick are next.
       </EmptyState>
     );
   }

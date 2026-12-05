@@ -181,6 +181,10 @@ void app.whenReady().then(() => {
     fetch: (input, init) => fetch(input, init),
     post: (e: ChatEvent) => postToPages(Channels.chatEvent, e),
     log: log.child('chat'),
+    facebook: {
+      videos: () => facebookLive.liveVideos(),
+      pageToken: (id) => facebook.pageToken(id).catch(() => null),
+    },
   });
   accounts.onChange(() => postToPages(Channels.accountsChanged));
   const dev = process.env.ELECTRON_RENDERER_URL;

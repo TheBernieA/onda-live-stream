@@ -102,6 +102,13 @@ export class FacebookLive {
     return m?.state === 'live' ? m.key : null;
   }
 
+  /** The live videos being streamed now (their comments are the chat). */
+  liveVideos(): { videoId: string; pageId: string }[] {
+    return [...this.made.values()]
+      .filter((m) => m.state === 'live')
+      .map((m) => ({ videoId: m.videoId, pageId: m.pageId }));
+  }
+
   /** Drafts are waiting (quitting deletes them, so it waits for that). */
   get hasDrafts(): boolean {
     return [...this.made.values()].some((m) => m.state === 'draft');

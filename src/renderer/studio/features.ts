@@ -195,7 +195,7 @@ export const FEATURES = {
   chat: {
     title: 'Unified chat',
     description:
-      'Your live chat in the Chat panel, with Super Chats, new members and moderator deletions, and replies from Onda. YouTube now; Twitch, Facebook and Kick next, then a chat overlay on the picture.',
+      'Your live chat in the Chat panel: YouTube’s (with Super Chats, new members and moderator deletions) and the comments on your Facebook Page’s live video, with replies from Onda to both (on Facebook, as the Page). Twitch and Kick next, then a chat overlay on the picture.',
     icon: MessagesSquare,
     status: 'available',
   },

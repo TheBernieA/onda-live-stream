@@ -231,6 +231,8 @@ export type ChatStatus =
   | 'live'
   /** The platform's API allowance for today is used up. */
   | 'quota'
+  /** The platform refused: a permission wasn't given at sign-in (connect again and allow it). */
+  | 'noPermission'
   | 'error';
 
 export type ChatEvent =

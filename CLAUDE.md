@@ -120,7 +120,10 @@ src/electron/facebook/ Facebook sign-in and live videos. deviceLogin.ts (Login f
                        MAIN_VITE_FACEBOOK_APP_ID / MAIN_VITE_FACEBOOK_CLIENT_TOKEN
 src/electron/chat/     live chat: ChatHub (follows every connected account's chat only while the
                        page watches), PollingProvider (run numbers, one timer), youtubeChat.ts
-                       (find the live broadcast, poll ≥ 5 s, send; readItems maps messages)
+                       (find the live broadcast, poll ≥ 5 s, send; readItems maps messages),
+                       facebookChat.ts (comments on the Page live videos FacebookLive streams to,
+                       `liveVideos()`; Page token; newest 50 every 4 s, each passed on once; replies
+                       as the Page; refused permission → status 'noPermission')
 src/electron/security/ CSP (prod meta tag / dev header), hardened webPreferences, permission policy
                        (permissions.ts: Onda's own page only, microphone + output choice only), trust check
 src/renderer/encoder/  the GPU pipeline's encoder (WebCodecs, in a worker) + the PCM audio tap
