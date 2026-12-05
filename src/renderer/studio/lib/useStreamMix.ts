@@ -1,14 +1,21 @@
 import { useEffect, type RefObject } from 'react';
-import { streamMix } from './streamMix';
+import { inStreamWindow, streamMix } from './streamMix';
+import { studioMix } from './studioMix';
 
 /**
- * In the stream window, a media element's sound goes into the stream mix (it can't be heard
- * otherwise: the window is muted). Elsewhere this does nothing. `remount` changes when the
- * element is replaced.
+ * A media element's sound into the mix: in the stream window, the stream's (it can't be heard
+ * otherwise: the window is muted); in the studio, the Media channel's meter while it's `heard`
+ * (Preview's muted copies aren't). `remount` changes when the element is replaced.
  */
-export function useStreamMix(el: RefObject<HTMLMediaElement | null>, remount?: unknown): void {
+export function useStreamMix(
+  el: RefObject<HTMLMediaElement | null>,
+  remount?: unknown,
+  heard = true,
+): void {
   useEffect(() => {
     const e = el.current;
-    return e ? streamMix()?.attach(e) : undefined;
-  }, [el, remount]);
+    if (!e) return undefined;
+    if (inStreamWindow) return streamMix()?.attach(e);
+    return heard ? studioMix().attachMedia(e) : undefined;
+  }, [el, remount, heard]);
 }

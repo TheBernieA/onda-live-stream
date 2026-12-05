@@ -59,7 +59,8 @@ export interface SourceGroup {
   kinds: readonly SourceKind[];
 }
 
-export const SOURCE_GROUPS: readonly SourceGroup[] = [
+/** Every kind, by where it comes from (the definitions; the picker groups them below). */
+const KINDS_BY_ORIGIN: readonly SourceGroup[] = [
   {
     label: 'Capture',
     kinds: [
@@ -314,7 +315,60 @@ export const SOURCE_GROUPS: readonly SourceGroup[] = [
   },
 ];
 
-export const SOURCE_KINDS: readonly SourceKind[] = SOURCE_GROUPS.flatMap((g) => g.kinds);
+export const SOURCE_KINDS: readonly SourceKind[] = KINDS_BY_ORIGIN.flatMap((g) => g.kinds);
+
+/** Each kind in a few words, under its name on the picker's cards. */
+export const TAGLINE: Readonly<Record<string, string>> = {
+  camera: 'Webcam · capture card',
+  phone: 'Your phone as a camera',
+  guest: 'Someone joining remotely',
+  ndi: 'From your network',
+  'texture-share': 'From another app',
+  screen: 'Full screen',
+  'screen-region': 'Part of the screen',
+  window: 'One app’s window',
+  game: 'Game capture',
+  web: 'A web page',
+  'audio-input': 'Mic · audio interface',
+  'desktop-audio': 'The computer’s sound',
+  'app-audio': 'One app’s sound',
+  playlist: 'Music, one after another',
+  visualizer: 'Bars that move to the sound',
+  video: 'A video or music file',
+  image: 'A picture file',
+  slideshow: 'Pictures in turn',
+  color: 'A solid colour',
+  'background-template': 'Ready-made backgrounds',
+  text: 'Your own words',
+  'text-template': 'Lower thirds · tickers',
+  stickers: 'Stickers · GIFs',
+  'chat-overlay': 'Chat on the picture',
+  clock: 'Time · countdown',
+  goals: 'Viewers · goals',
+};
+
+/** The picker's groups: by what a source is, not where it comes from. */
+const GROUPING: readonly { label: string; ids: readonly string[] }[] = [
+  { label: 'Camera · Video', ids: ['camera', 'phone', 'guest', 'ndi', 'texture-share'] },
+  { label: 'Screen · Window', ids: ['screen', 'screen-region', 'window', 'game', 'web'] },
+  {
+    label: 'Audio · Music',
+    ids: ['audio-input', 'desktop-audio', 'app-audio', 'playlist', 'visualizer'],
+  },
+  {
+    label: 'Image · Video playback',
+    ids: ['video', 'image', 'slideshow', 'color', 'background-template'],
+  },
+  {
+    label: 'Text · Graphics',
+    ids: ['text', 'text-template', 'stickers', 'chat-overlay', 'clock', 'goals'],
+  },
+];
+
+export const SOURCE_GROUPS: readonly SourceGroup[] = GROUPING.map((g) => ({
+  label: g.label,
+  kinds: g.ids.flatMap((id) => SOURCE_KINDS.filter((k) => k.id === id)),
+}));
 
 export const SYSTEMS_LABEL: Record<SourceKind['systems'], string> = {
   both: 'macOS and Windows',

@@ -1,6 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
+  Check,
+  ChevronDown,
   Film,
+  ListMusic,
   Music,
   Pause,
   Play,
@@ -10,7 +13,9 @@ import {
   Volume1,
   Volume2,
   VolumeX,
+  type LucideIcon,
 } from 'lucide-react';
+import { MenuItem, MenuLabel, Popover } from '../components/Popover';
 import { useShallow } from 'zustand/react/shallow';
 import { MediaThumb } from '../components/MediaThumb';
 import { cn } from '../lib/cn';
@@ -25,37 +30,163 @@ import { groupVideos } from './stageVideos';
 /**
  * The media bar under the pictures, like a switcher's: one transport for the media in play.
  * It controls the video or sound last selected (on Live that's what the stream plays; only in
- * Preview, Preview's copy) or the background music (Media › audio › Play as background music). With both, a switch picks which;
- * starting a track or selecting a video turns the bar to it.
+ * Preview, Preview's copy), or the background music (Media › audio › Play as background music).
+ * With more than one playing, the picker at its right moves it to any of them; with nothing
+ * selected it takes Live's first.
  */
 export function MediaControls() {
   const focused = usePlaybackStore((s) => s.focused);
   const target = usePlaybackStore((s) => s.barTarget);
   const setTarget = usePlaybackStore((s) => s.setBarTarget);
+  const focus = usePlaybackStore((s) => s.focus);
   const track = usePlayerStore((s) => s.mediaId);
-  const video = useStudioStore(
-    useShallow((s) => {
-      if (!focused) return null;
-      for (const group of ['out', 'edit'] as const) {
-        const item = groupVideos(s, group).find((i) => i.id === focused);
-        if (item) return { group, item };
-      }
-      return null;
-    }),
-  );
-  if (!video && !track) return null;
-  const showVideo = video && (target === 'video' || !track);
+  const trackName = useMediaStore((s) => s.items.find((m) => m.id === track)?.name);
+  const out = useStudioStore(useShallow((s) => groupVideos(s, 'out')));
+  const edit = useStudioStore(useShallow((s) => groupVideos(s, 'edit')));
+
+  const outIds = new Set(out.map((i) => i.id));
+  const items = [...out, ...edit.filter((i) => !outIds.has(i.id))];
+  const groupOfItem = (id: string): PlaybackGroup => (outIds.has(id) ? 'out' : 'edit');
+  // The selected one, else (no music either) Live's first.
+  const item = items.find((i) => i.id === focused) ?? (!track ? (out[0] ?? edit[0]) : undefined);
+  if (!item && !track) return null;
+  const showItem = item && (target === 'video' || !track);
+
+  const options: SwitchOption[] = [
+    ...items.map((i) => ({
+      id: i.id,
+      name: i.label || i.name,
+      icon: i.kind === 'audio' ? Music : Film,
+      where: groupOfItem(i.id) === 'out' ? ('Live' as const) : ('Preview' as const),
+    })),
+    ...(track
+      ? [
+          {
+            id: TRACK,
+            name: trackName ?? 'Background music',
+            icon: ListMusic,
+            where: 'Background' as const,
+          },
+        ]
+      : []),
+  ];
+  const current = showItem ? item.id : TRACK;
   const picker =
-    video && track ? (
-      <TargetSwitch value={showVideo ? 'video' : 'track'} onChange={setTarget} />
+    options.length > 1 ? (
+      <MediaSwitch
+        options={options}
+        value={current}
+        onChange={(id) => {
+          if (id === TRACK) setTarget('track');
+          else {
+            focus(id);
+            setTarget('video');
+          }
+        }}
+      />
     ) : null;
   return (
     <div className="flex w-full shrink-0 justify-center pt-2.5">
-      {showVideo ? (
-        <VideoBar group={video.group} item={video.item} picker={picker} />
+      {showItem ? (
+        <VideoBar group={groupOfItem(item.id)} item={item} picker={picker} />
       ) : (
         track && <TrackBar mediaId={track} picker={picker} />
       )}
+    </div>
+  );
+}
+
+/** The background music's place among the picker's options. */
+const TRACK = '\u0000track';
+
+interface SwitchOption {
+  id: string;
+  name: string;
+  icon: LucideIcon;
+  where: 'Live' | 'Preview' | 'Background';
+}
+
+/** Up to this many options show as buttons; more open as a list. */
+const BUTTONS_MAX = 4;
+
+/** What the bar controls, among everything playing. */
+function MediaSwitch({
+  options,
+  value,
+  onChange,
+}: {
+  options: SwitchOption[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  if (options.length > BUTTONS_MAX) {
+    const now = options.find((o) => o.id === value);
+    return (
+      <Popover
+        align="end"
+        className="w-72"
+        trigger={({ toggle, open }) => (
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={open}
+            aria-label="Control another media"
+            data-tip="Control another media"
+            className="no-drag flex h-7 shrink-0 items-center gap-1 rounded-md border border-line bg-black/20 px-2 text-[11.5px] text-ink-2 hover:text-ink"
+          >
+            {now && <now.icon size={13} />}
+            {options.length}
+            <ChevronDown size={12} />
+          </button>
+        )}
+      >
+        {(close) => (
+          <>
+            <MenuLabel>Control</MenuLabel>
+            {options.map((o) => (
+              <MenuItem
+                key={o.id}
+                icon={o.icon}
+                label={o.name}
+                hint={o.where}
+                trailing={o.id === value ? <Check size={14} className="text-accent" /> : undefined}
+                onSelect={() => {
+                  onChange(o.id);
+                  close();
+                }}
+              />
+            ))}
+          </>
+        )}
+      </Popover>
+    );
+  }
+  return (
+    <div className="flex shrink-0 rounded-md border border-line bg-black/20 p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          aria-label={`Control ${o.name} (${o.where})`}
+          aria-pressed={o.id === value}
+          data-tip={`${o.name} · ${o.where}`}
+          onClick={() => onChange(o.id)}
+          className={cn(
+            'no-drag relative grid h-6 w-7 place-items-center rounded transition',
+            o.id === value ? 'bg-white/[0.1] text-ink' : 'text-ink-3 hover:text-ink-2',
+          )}
+        >
+          <o.icon size={13} />
+          {o.where !== 'Background' && (
+            <span
+              className={cn(
+                'absolute right-0.5 bottom-0.5 size-1 rounded-full',
+                o.where === 'Live' ? 'bg-live' : 'bg-preview',
+              )}
+            />
+          )}
+        </button>
+      ))}
     </div>
   );
 }
@@ -75,6 +206,11 @@ function VideoBar({
   const seek = usePlaybackStore((s) => s.seek);
   const restart = usePlaybackStore((s) => s.restart);
   const media = useMediaStore((s) => s.items.find((m) => m.id === item.mediaId));
+  // The scene the item is in on this picture (Live's, or Preview's).
+  const sceneId = useStudioStore((s) =>
+    group === 'out' ? (s.live?.sceneId ?? s.activeSceneId) : s.previewSceneId,
+  );
+  const updateItem = useStudioStore((s) => s.updateItem);
   if (!playback) return null;
   return (
     <Bar
@@ -96,6 +232,14 @@ function VideoBar({
       onToggle={() => toggle(group, item.id, item.loop)}
       onSeek={(t) => seek(group, item.id, t)}
       onRestart={() => restart(group, item.id)}
+      end={
+        <ToolButton
+          icon={Repeat}
+          label={item.loop ? 'Repeat: on' : 'Repeat: off'}
+          active={item.loop}
+          onClick={() => updateItem(sceneId, item.id, { loop: !item.loop })}
+        />
+      }
     />
   );
 }
@@ -129,7 +273,7 @@ function TrackBar({ mediaId, picker }: { mediaId: string; picker: ReactNode }) {
         <>
           <ToolButton
             icon={Repeat}
-            label={loop ? 'Loop: on' : 'Loop: off'}
+            label={loop ? 'Repeat: on' : 'Repeat: off'}
             active={loop}
             onClick={() => setLoop(!loop)}
           />
@@ -310,40 +454,6 @@ function TrackVolume() {
         }}
         className="no-drag h-1 w-16 cursor-pointer appearance-none rounded-full [&::-webkit-slider-thumb]:size-2.5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white"
       />
-    </div>
-  );
-}
-
-/** Video or background track, when both are there. */
-function TargetSwitch({
-  value,
-  onChange,
-}: {
-  value: 'video' | 'track';
-  onChange: (v: 'video' | 'track') => void;
-}) {
-  const options = [
-    { v: 'video', icon: Film, label: 'Control the selected media' },
-    { v: 'track', icon: Music, label: 'Control the background track' },
-  ] as const;
-  return (
-    <div className="flex shrink-0 rounded-md border border-line bg-black/20 p-0.5">
-      {options.map(({ v, icon: Icon, label }) => (
-        <button
-          key={v}
-          type="button"
-          aria-label={label}
-          aria-pressed={value === v}
-          data-tip={label}
-          onClick={() => onChange(v)}
-          className={cn(
-            'no-drag grid h-6 w-7 place-items-center rounded transition',
-            value === v ? 'bg-white/[0.1] text-ink' : 'text-ink-3 hover:text-ink-2',
-          )}
-        >
-          <Icon size={13} />
-        </button>
-      ))}
     </div>
   );
 }

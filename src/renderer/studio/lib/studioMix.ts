@@ -16,6 +16,11 @@ class StudioMix {
   readonly master = this.ctx.createGain();
   /** Bus A: your headphones. Silent unless Listen is on. */
   readonly monitor = this.ctx.createGain();
+  /**
+   * The media the studio plays (videos, sounds, music), for the Media channel's meter only: you
+   * already hear them from their own players, so this never reaches the headphones.
+   */
+  readonly mediaIn = this.ctx.createGain();
   readonly masterMeter: MeterTap;
   private readonly taps = new Map<string, MeterTap>();
   /** Each sounding channel's strip (the channel window reads its spectrum and compressor). */
@@ -30,6 +35,31 @@ class StudioMix {
     split.connect(this.masterMeter.right, 1);
     this.monitor.gain.value = 0;
     this.monitor.connect(this.ctx.destination);
+  }
+
+  /**
+   * A player's sound into `mediaIn`, as it is (a captured stream ignores the player's volume: the
+   * Media strip applies the fader, as in the stream). Returns the detach.
+   */
+  attachMedia(el: HTMLMediaElement): () => void {
+    const capture = (el as HTMLMediaElement & { captureStream?: () => MediaStream }).captureStream;
+    if (!capture) return () => undefined;
+    const stream = capture.call(el);
+    const sources = new Map<string, MediaStreamAudioSourceNode>();
+    const add = (t: MediaStreamTrack): void => {
+      if (t.kind !== 'audio' || sources.has(t.id)) return;
+      const node = this.ctx.createMediaStreamSource(new MediaStream([t]));
+      node.connect(this.mediaIn);
+      sources.set(t.id, node);
+    };
+    const added = (e: MediaStreamTrackEvent): void => add(e.track);
+    for (const t of stream.getAudioTracks()) add(t);
+    stream.addEventListener('addtrack', added);
+    return () => {
+      stream.removeEventListener('addtrack', added);
+      for (const n of sources.values()) n.disconnect();
+      for (const t of stream.getTracks()) t.stop();
+    };
   }
 
   meter(id: string): MeterTap | undefined {

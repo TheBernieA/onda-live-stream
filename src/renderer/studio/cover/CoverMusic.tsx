@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useMediaLevel } from '../lib/useMediaLevel';
 import { mediaUrl } from '../contract';
 import { useCoverStore } from '../state/cover';
 import { useMonitorSink } from '../lib/useMonitorSink';
@@ -15,6 +16,7 @@ export function CoverMusic() {
   const on = useCoverStore((s) => s.on);
   const musicId = useCoverStore((s) => s.musicId);
   const volume = useCoverStore((s) => s.volume);
+  const level = useMediaLevel();
   const fadeMs = useCoverStore((s) => s.fadeMs);
   const el = useRef<HTMLAudioElement>(null);
   useMonitorSink(el, true, musicId);
@@ -29,7 +31,7 @@ export function CoverMusic() {
       void a.play().catch(() => undefined);
     }
     const from = a.volume;
-    const to = on ? volume : 0;
+    const to = on ? volume * level : 0;
     const start = performance.now();
     let frame = 0;
     const step = (): void => {
@@ -40,7 +42,7 @@ export function CoverMusic() {
     };
     step();
     return () => cancelAnimationFrame(frame);
-  }, [on, volume, fadeMs, musicId]);
+  }, [on, volume, level, fadeMs, musicId]);
 
   if (!musicId) return null;
   return <audio ref={el} {...streamMediaProps} src={mediaUrl(musicId)} loop preload="auto" />;
