@@ -75,6 +75,11 @@ function VideoBar({
   const seek = usePlaybackStore((s) => s.seek);
   const restart = usePlaybackStore((s) => s.restart);
   const media = useMediaStore((s) => s.items.find((m) => m.id === item.mediaId));
+  // The scene the item is in on this picture (Live's, or Preview's).
+  const sceneId = useStudioStore((s) =>
+    group === 'out' ? (s.live?.sceneId ?? s.activeSceneId) : s.previewSceneId,
+  );
+  const updateItem = useStudioStore((s) => s.updateItem);
   if (!playback) return null;
   return (
     <Bar
@@ -96,6 +101,14 @@ function VideoBar({
       onToggle={() => toggle(group, item.id, item.loop)}
       onSeek={(t) => seek(group, item.id, t)}
       onRestart={() => restart(group, item.id)}
+      end={
+        <ToolButton
+          icon={Repeat}
+          label={item.loop ? 'Repeat: on' : 'Repeat: off'}
+          active={item.loop}
+          onClick={() => updateItem(sceneId, item.id, { loop: !item.loop })}
+        />
+      }
     />
   );
 }
@@ -129,7 +142,7 @@ function TrackBar({ mediaId, picker }: { mediaId: string; picker: ReactNode }) {
         <>
           <ToolButton
             icon={Repeat}
-            label={loop ? 'Loop: on' : 'Loop: off'}
+            label={loop ? 'Repeat: on' : 'Repeat: off'}
             active={loop}
             onClick={() => setLoop(!loop)}
           />

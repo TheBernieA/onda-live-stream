@@ -31,10 +31,11 @@ export function removeSceneItem(sceneId: string, itemId: string): Promise<void> 
   const item = s.items[sceneId]?.find((i) => i.id === itemId);
   if (!item) return Promise.resolve();
   const scene = s.scenes.find((x) => x.id === sceneId)?.name ?? 'this scene';
+  const onLive = s.live?.sceneId === sceneId && s.live.items.some((i) => i.id === itemId);
   return confirmThen(
     {
       title: `Remove “${itemLabel(item)}”?`,
-      body: `It leaves ${scene}.${item.type === 'media' ? ' The file stays in Media.' : ''}`,
+      body: `It leaves ${scene}${onLive ? ', and Live too' : ''}.${item.type === 'media' ? ' The file stays in Media.' : ''}`,
       action: 'Remove',
     },
     () => {

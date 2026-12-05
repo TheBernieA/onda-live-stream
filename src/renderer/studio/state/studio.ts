@@ -219,7 +219,16 @@ export const useStudioStore = create<StudioState>()(
           items: items.updateItem(s.items, sceneId, id, patch),
           live: liveView.followFact(s.live, sceneId, id, patch),
         })),
-      removeItem: (sceneId, id) => set((s) => ({ items: items.removeItem(s.items, sceneId, id) })),
+      // Off Live too when Live shows that scene: a removed sound kept playing on Live (and in the
+      // stream) with no row left in Sources to stop it.
+      removeItem: (sceneId, id) =>
+        set((s) => ({
+          items: items.removeItem(s.items, sceneId, id),
+          live:
+            s.live?.sceneId === sceneId && s.live.items.some((i) => i.id === id)
+              ? { ...s.live, items: s.live.items.filter((i) => i.id !== id) }
+              : s.live,
+        })),
       raiseItem: (sceneId, id) => set((s) => ({ items: items.raiseItem(s.items, sceneId, id) })),
       lowerItem: (sceneId, id) => set((s) => ({ items: items.lowerItem(s.items, sceneId, id) })),
       moveItem: (sceneId, id, index) =>

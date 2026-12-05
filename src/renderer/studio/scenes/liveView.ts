@@ -77,12 +77,12 @@ export function putOnLive(
 }
 
 /** Changes that aren't to the picture: Live takes them at once, so they never count as unsent. */
-const FACTS = new Set(['aspect', 'locked', 'label']);
+const FACTS = new Set(['aspect', 'locked', 'label', 'loop']);
 
 /**
- * A change Live must follow at once: what the camera or file turned out to be (its shape), or
- * how it's kept in lists (lock, name), not an edit. Edits (place, size, text…) wait for the
- * next send.
+ * A change Live must follow at once: what the camera or file turned out to be (its shape), how
+ * it's kept in lists (lock, name), or how it plays (repeat, from the media bar), not an edit.
+ * Edits (place, size, text…) wait for the next send.
  */
 export function followFact(
   live: LiveView | null,

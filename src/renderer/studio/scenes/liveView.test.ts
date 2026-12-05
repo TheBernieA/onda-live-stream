@@ -66,6 +66,12 @@ describe('live view', () => {
     ).toMatchObject({ aspect: 0.75 });
   });
 
+  it('repeat (from the media bar) reaches Live at once', () => {
+    const clip = { ...text('1'), type: 'media', loop: false } as never;
+    const live = { sceneId: 'a', items: [clip], background: null, take: 1 };
+    expect(followFact(live, 'a', '1', { loop: true })?.items[0]).toMatchObject({ loop: true });
+  });
+
   it('a removed file leaves Live too', () => {
     const live = {
       sceneId: 'a',
