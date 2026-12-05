@@ -183,6 +183,8 @@ export class ChannelStrip {
   dispose(): void {
     this.watch(false);
     for (const n of this.nodes) n.disconnect();
+    // Lets the gate's processor end (else it stays alive on the audio thread for the context's life).
+    this.gate.port.postMessage({ dispose: true });
   }
 }
 

@@ -57,7 +57,20 @@ export interface ProgramFrame {
  * studio's own Picture, sent what to show by the studio) and mixes the stream's sound. Its
  * newest frame and its sound go to the session. Its sound never plays on the speakers.
  */
+/** Crashes this close together count as a run (reopens wait 1, 2, 4… s, at most 30 s). */
+const CRASH_WINDOW_MS = 5 * 60_000;
+const CRASH_WAIT_MAX_MS = 30_000;
+/** The same console message is logged at most this often. */
+const CONSOLE_EVERY_MS = 10_000;
+
 export class ProgramWindow {
+  /** Recent crashes (their times), for waiting longer between reopens. */
+  private crashes: number[] = [];
+  /** Counts starts and closes: a delayed reopen goes ahead only if nothing happened since. */
+  private opens = 0;
+  /** Console messages logged lately, and how often each repeated since. */
+  private readonly consoleSeen = new Map<string, { at: number; repeats: number }>();
+
   private win: BrowserWindow | null = null;
   /** The newest of each part, so a (re)loaded window starts on what Live shows now. */
   private parts = new Map<string, unknown>();
@@ -228,6 +241,7 @@ export class ProgramWindow {
    * change mid-stream mustn't restart its videos, music or camera effects).
    */
   start(o: { width: number; height: number; fps: number; gpu?: boolean }): void {
+    this.opens++;
     const gpu = o.gpu ?? false;
     // The other pipeline: a window can't change how it paints, so it's reopened.
     if (this.open && gpu !== this.gpu) {
@@ -335,17 +349,45 @@ export class ProgramWindow {
       if (this.win === win) this.ready = false;
     });
     win.webContents.on('render-process-gone', (_e, details) => {
-      this.d.log.warn('stream window crashed; reopening', { reason: details.reason });
       // At its current size and rate (a mode change since resized it, without reopening).
       const now = { ...this.size, fps: this.fps, gpu: this.gpu };
+      // Crashing again and again (a page that runs out of memory after hours): wait longer
+      // between reopens instead of churning main and ffmpeg in a loop.
+      const at = Date.now();
+      this.crashes = [...this.crashes.filter((t) => at - t < CRASH_WINDOW_MS), at];
+      const wait = Math.min(CRASH_WAIT_MAX_MS, 1000 * 2 ** (this.crashes.length - 2));
+      this.d.log.warn('stream window crashed; reopening', {
+        reason: details.reason,
+        inSeconds: this.crashes.length > 1 ? wait / 1000 : 0,
+      });
       this.close();
-      this.start(now);
-      this.reopenListener?.();
+      const opened = this.opens;
+      const reopen = (): void => {
+        if (this.opens !== opened) return; // started or closed since: not ours to reopen
+        this.start(now);
+        this.reopenListener?.();
+      };
+      if (this.crashes.length > 1) setTimeout(reopen, wait);
+      else reopen();
     });
-    // Problems inside the stream page (it has no screen to show them) go to the log.
+    // Problems inside the stream page (it has no screen to show them) go to the log, each
+    // message at most once per CONSOLE_EVERY_MS (one repeating every frame flooded the log).
     win.webContents.on('console-message', (ev) => {
-      if (ev.level === 'warning' || ev.level === 'error')
-        this.d.log.warn('stream page', { level: ev.level, message: ev.message.slice(0, 400) });
+      if (ev.level !== 'warning' && ev.level !== 'error') return;
+      const message = ev.message.slice(0, 400);
+      const now = Date.now();
+      const seen = this.consoleSeen.get(message);
+      if (seen && now - seen.at < CONSOLE_EVERY_MS) {
+        seen.repeats++;
+        return;
+      }
+      if (this.consoleSeen.size > 200) this.consoleSeen.clear();
+      this.consoleSeen.set(message, { at: now, repeats: 0 });
+      this.d.log.warn('stream page', {
+        level: ev.level,
+        message,
+        ...(seen?.repeats ? { repeatedSince: seen.repeats } : {}),
+      });
     });
     win.on('closed', () => {
       if (this.win === win) this.win = null;
@@ -359,6 +401,7 @@ export class ProgramWindow {
   }
 
   close(): void {
+    this.opens++;
     const win = this.win;
     this.win = null;
     this.frame = null;

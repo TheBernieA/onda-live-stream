@@ -35,6 +35,9 @@ const toMs = (bytes: number): number => Math.round((bytes / BYTES_PER_SECOND) * 
  * and a batch that arrives after its gap was filled is dropped (or every hiccup would push the
  * sound later for the rest of the stream).
  */
+/** One second of silence, shared and never written to (top-ups send slices of it). */
+const SILENCE = Buffer.alloc(BYTES_PER_SECOND);
+
 export class AudioClock {
   private startedAt = 0;
   private written = 0;
@@ -85,6 +88,7 @@ export class AudioClock {
     // way this batch is lost, and counted, so the log tells the truth about gaps in the sound.
     if (
       (this.started && this.written - this.dueBytes() > SLACK_BYTES) ||
+      !this.taking() ||
       !this.send(this.followClock(chunk))
     ) {
       this.dropped += chunk.length;
@@ -111,18 +115,32 @@ export class AudioClock {
       : Buffer.concat([chunk, chunk.subarray(chunk.length - FRAME_BYTES)]);
   }
 
-  /** Fill with silence once the sound is well behind the clock. */
+  /**
+   * Fill with silence once the sound is well behind the clock: slices of one shared second of
+   * silence, only while ffmpeg is taking sound. (It used to allocate the whole gap on every tick
+   * and then find ffmpeg not reading: ~180 MB/s of garbage on main during an upload stall.)
+   */
   topUp(): void {
     const behind = this.dueBytes() - this.written;
     if (behind <= SLACK_BYTES) return;
-    const bytes = Math.floor(behind / FRAME_BYTES) * FRAME_BYTES;
-    if (this.send(Buffer.alloc(bytes))) this.padded += bytes;
+    let bytes = Math.floor(behind / FRAME_BYTES) * FRAME_BYTES;
+    while (bytes > 0 && this.taking()) {
+      const n = Math.min(bytes, SILENCE.length);
+      this.send(SILENCE.subarray(0, n));
+      this.padded += n;
+      bytes -= n;
+    }
+  }
+
+  /** ffmpeg is taking sound (not more than MAX_WAITING_BYTES waiting for it). */
+  private taking(): boolean {
+    const out = this.out();
+    return !!out?.writable && out.writableLength <= MAX_WAITING_BYTES;
   }
 
   private send(chunk: Buffer): boolean {
-    const out = this.out();
-    if (!out?.writable || out.writableLength > MAX_WAITING_BYTES) return false;
-    out.write(chunk);
+    if (!this.taking()) return false;
+    this.out()?.write(chunk);
     this.written += chunk.length;
     return true;
   }

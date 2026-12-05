@@ -31,6 +31,9 @@ export const sharedTexturesAvailable = (): boolean => !!sharedTexture;
  * only skips its own frames, and the encoder always gets the newest picture.
  */
 export class TextureRelay {
+  /** Counts the encoding page's windows: sends to one that has gone are left to settle alone. */
+  private pageRun = 0;
+
   /** Receivers with a frame on its way. */
   private readonly pending = new Set<number>();
   /** The newest picture waiting for the stream page (one at most). */
@@ -84,10 +87,16 @@ export class TextureRelay {
     }
   }
 
-  /** The window is closing: let go of the picture that was waiting for it. */
+  /**
+   * The window is closing: let go of the picture that was waiting for it, and of the send still
+   * in flight to it (it may never settle once its page is gone; until it did, every new picture
+   * waited behind it and the next window's encoder got nothing).
+   */
   release(): void {
     this.held?.done();
     this.held = null;
+    this.pageRun++;
+    this.pending.delete(ENCODER_TARGET);
   }
 
   /** The consoles whose next frame is due (each marked as sent now). */
@@ -112,8 +121,10 @@ export class TextureRelay {
     const frame = this.d.pageFrame();
     if (!frame) return p.done();
     this.stats.toEncoder += 1;
+    const run = this.pageRun;
     this.send(ENCODER_TARGET, frame, p.imported, () => {
       p.done();
+      if (run !== this.pageRun) return; // to a window that has gone since
       const next = this.held;
       this.held = null;
       if (next) this.sendToPage(next);
@@ -127,6 +138,7 @@ export class TextureRelay {
     done: () => void,
   ): void {
     this.pending.add(id);
+    const run = this.pageRun;
     this.stats.sent += 1;
     void sharedTexture
       .sendSharedTexture({ frame, importedSharedTexture: imported })
@@ -138,7 +150,8 @@ export class TextureRelay {
         },
       )
       .finally(() => {
-        this.pending.delete(id);
+        // A send to a window that has gone mustn't clear the slot of the window after it.
+        if (id !== ENCODER_TARGET || run === this.pageRun) this.pending.delete(id);
         done();
       });
   }

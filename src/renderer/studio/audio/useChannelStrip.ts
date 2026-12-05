@@ -46,8 +46,10 @@ export function useChannelStrip(
   }, [sig]);
 }
 
-/** Waits before capturing again after a capture was lost (then every 30 s). */
-const RETRY_MS = [2000, 5000, 10_000, 30_000];
+/** Waits before capturing again after a capture was lost (then every 5 minutes). */
+const RETRY_MS = [2000, 5000, 10_000, 30_000, 60_000, 120_000, 300_000];
+/** A capture that lasted this long was working: the next loss starts the waits over. */
+const WORKED_MS = 60_000;
 
 /**
  * Captures that come back by themselves: `attempt` goes into the strip's key, and `lost()`
@@ -59,13 +61,18 @@ export function useRecapture(): { attempt: number; lost: () => void } {
   const [attempt, setAttempt] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tries = useRef(0);
+  const since = useRef(0);
   const again = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
+    since.current = Date.now();
     setAttempt((n) => n + 1);
   }, []);
   const lost = useCallback(() => {
     if (timer.current) return;
+    // A mic that worked for a while and blipped is retried quickly again, not after the longest
+    // wait a refused capture (desktop audio without permission) has grown to.
+    if (since.current && Date.now() - since.current > WORKED_MS) tries.current = 0;
     const wait = RETRY_MS[Math.min(tries.current, RETRY_MS.length - 1)] ?? 30_000;
     tries.current += 1;
     timer.current = setTimeout(again, wait);

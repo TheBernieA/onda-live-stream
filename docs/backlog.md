@@ -132,6 +132,9 @@ Roadmap order lives in `docs/roadmap.md`; this file is the complete list.
 | CPU pipeline judder (paint vs pump clocks) | Measure | The window paints at fps and `FramePump` samples on its own clock: a beat can drop/duplicate a frame. Paint at 2× or align phases. |
 | Recording frozen by upload stalls | Investigate | Stream outputs block the whole tee when their 4 s queue fills; a recording then gets repeated frames. `drop_pkts_on_overflow` on stream outputs, or recording on its own path. |
 | Stream window: smaller costs | Investigate | Skip persistence there (`lib/persisted.ts`), throttle the mixer part to ~30 Hz while a fader drags, visualizer draws only on change, `EffectCanvas` shows the processor's canvas when it's the only view, cameras at the stream's fps (asked for 30). |
+| Media file streams on aborted requests | Measure | `media/fileResponse.ts` streams a file per range request; if Electron doesn't cancel the body when Chromium aborts one, a looping/seeking video holds a file descriptor per loop. Check with `lsof -p <main>` after 30 min of a looping video; destroy the stream on abort if so. |
+| `ONDA_PROFILE_MAIN` over hours | Investigate | Developers only: one profile for the whole session at 1 ms sampling; a 6-hour session's `JSON.stringify` at the end would stall main. Rotate every 10–15 min. |
+| A lone 374 ms main stall | Measure | Seen once in a 15-minute soak (no GC, app-metrics 20 ms before it); padded 333 ms of sound. Watch `main stalled` lines on real streams. |
 
 ## Shipping and platforms
 

@@ -117,11 +117,20 @@ export class EffectProcessor {
   }
 
   dispose(): void {
+    this.halt();
+    this.renderer.dispose();
+  }
+
+  /**
+   * Stop the per-frame work (the camera's frames, its segmentation): the GPU context was lost and
+   * the stage shows the plain camera now. It ran on every camera frame until the item left the
+   * picture otherwise, for nothing.
+   */
+  halt(): void {
     this.listeners.clear();
     this.frames.dispose();
     this.mask?.release();
     this.mask = null;
-    this.renderer.dispose();
   }
 
   /** Take the camera's mask source while the effect needs one; let it go when it doesn't. */
@@ -174,6 +183,7 @@ export function useEffectProcessor(
           new EffectProcessor(stream, latest.current, () => {
             failed.add(key);
             processors.evict(key, lease.value);
+            lease.value.halt();
           }),
       );
       return lease.release;

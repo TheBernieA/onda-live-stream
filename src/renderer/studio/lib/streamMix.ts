@@ -29,7 +29,6 @@ class StreamMix {
   private readonly safety = this.ctx.createWaveShaper();
   /** Media (videos, background track, cover music) comes in here, to the Media channel's strip. */
   readonly media = this.ctx.createGain();
-  private readonly sources = new WeakMap<HTMLMediaElement, MediaElementAudioSourceNode>();
   /** Each channel's output (after its strip), for the visualizer. */
   private readonly outs = new Map<string, AudioNode>();
   private readonly analysers = new WeakMap<AudioNode, AnalyserNode>();
@@ -74,20 +73,49 @@ class StreamMix {
   }
 
   /**
-   * Take a media element's sound into the mix (its volume and mute apply); returns the detach.
-   * An element has one source for life (WebAudio allows no second), kept weakly: detached it's
-   * only disconnected, so a gone video's element and decoder can be freed (they stayed wired
-   * into the mix for the whole session), and the same element can come back.
+   * Take a media element's sound into the mix; returns the detach. Through `captureStream`, not
+   * `createMediaElementSource`: the latter ties an element to the audio context for good, so
+   * every video that ever left Live stayed in memory with its decoder (measured: 148 nodes per
+   * video, never freed, even disconnected and emptied). A captured stream ignores the element's
+   * volume and mute, so a gain follows them; its audio track arrives once the file loads (and
+   * changes with the file), so tracks are taken as they come.
    */
   attach(el: HTMLMediaElement): () => void {
-    let src = this.sources.get(el);
-    if (!src) {
-      src = this.ctx.createMediaElementSource(el);
-      this.sources.set(el, src);
-    }
-    const node = src;
-    node.connect(this.media);
-    return () => node.disconnect();
+    const capture = (el as HTMLMediaElement & { captureStream?: () => MediaStream }).captureStream;
+    if (!capture) return () => undefined;
+    const stream = capture.call(el);
+    const gain = this.ctx.createGain();
+    gain.connect(this.media);
+    const level = (): void => {
+      gain.gain.setTargetAtTime(el.muted ? 0 : el.volume, this.ctx.currentTime, 0.01);
+    };
+    gain.gain.value = el.muted ? 0 : el.volume;
+    el.addEventListener('volumechange', level);
+    const sources = new Map<string, MediaStreamAudioSourceNode>();
+    const add = (t: MediaStreamTrack): void => {
+      if (t.kind !== 'audio' || sources.has(t.id)) return;
+      const node = this.ctx.createMediaStreamSource(new MediaStream([t]));
+      node.connect(gain);
+      sources.set(t.id, node);
+    };
+    const drop = (t: MediaStreamTrack): void => {
+      sources.get(t.id)?.disconnect();
+      sources.delete(t.id);
+    };
+    const added = (e: MediaStreamTrackEvent): void => add(e.track);
+    const removed = (e: MediaStreamTrackEvent): void => drop(e.track);
+    for (const t of stream.getAudioTracks()) add(t);
+    stream.addEventListener('addtrack', added);
+    stream.addEventListener('removetrack', removed);
+    return () => {
+      el.removeEventListener('volumechange', level);
+      stream.removeEventListener('addtrack', added);
+      stream.removeEventListener('removetrack', removed);
+      for (const n of sources.values()) n.disconnect();
+      sources.clear();
+      for (const t of stream.getTracks()) t.stop();
+      gain.disconnect();
+    };
   }
 }
 

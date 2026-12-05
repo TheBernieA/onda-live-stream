@@ -30,6 +30,14 @@ import { APP_ORIGIN, handleAppScheme, registerSchemes } from './appProtocol';
 import { handleMediaScheme } from './media/mediaProtocol';
 import { SecretStore } from './secretStore';
 import { installDevCsp, installGuards, secureWebPreferences } from './security/hardening';
+
+/** Platform calls give up after this long (a hung request would stall its poller for minutes). */
+const FETCH_TIMEOUT_MS = 20_000;
+const timedFetch = ((input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+  fetch(input, {
+    ...init,
+    signal: init?.signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  })) as typeof fetch;
 import { isTrustedPageUrl } from './security/trust';
 
 /** The top bar's height; the page draws its own title bar to match (see TopBar.tsx). */
@@ -133,7 +141,7 @@ void app.whenReady().then(() => {
   const fbClientToken = import.meta.env.MAIN_VITE_FACEBOOK_CLIENT_TOKEN?.trim();
   const facebook = new FacebookAccounts({
     secrets,
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     app: fbAppId && fbClientToken ? { appId: fbAppId, clientToken: fbClientToken } : null,
     openBrowser: (url) => shell.openExternal(url),
     onCode: (c) => postToPages(Channels.accountCode, c),
@@ -141,13 +149,13 @@ void app.whenReady().then(() => {
   });
   const facebookLive = new FacebookLive({
     pageToken: (id) => facebook.pageToken(id).catch(() => null),
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     post: (r) => postToPages(Channels.facebookLive, r),
     log: log.child('facebook-live'),
   });
   const accounts = new Accounts({
     secrets,
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     openLoopback,
     openBrowser: (url) => shell.openExternal(url),
     focusApp,
@@ -164,7 +172,7 @@ void app.whenReady().then(() => {
     dropToken: (id) => accounts.dropAccess('youtube', id),
     getKey: (id) => secrets.get(streamKeyName(id)),
     saveKey: (id, key) => secrets.set(streamKeyName(id), key),
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     log: log.child('key-channels'),
   });
   accounts.onChange(() => keyChannels.invalidate());
@@ -179,7 +187,7 @@ void app.whenReady().then(() => {
   const chat = new ChatHub({
     channelFor: (_platform, ids) => channelOfFirst(ids),
     accounts,
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     post: (e: ChatEvent) => postToPages(Channels.chatEvent, e),
     log: log.child('chat'),
     facebook: {
@@ -202,7 +210,7 @@ void app.whenReady().then(() => {
         ids.map((id) => keyChannels.ofDestination(id).catch(() => ({ state: 'unknown' as const }))),
       ),
     accessToken: (id) => accounts.accessToken('youtube', id),
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     post: (r) => postToPages(Channels.youtubeEvent, r),
     log: log.child('youtube-event'),
   });
@@ -212,7 +220,7 @@ void app.whenReady().then(() => {
   const facebookStats = new FacebookStats({
     videos: () => facebookLive.liveVideos(),
     pageToken: (id) => facebook.pageToken(id).catch(() => null),
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     post: (s) => postToPages(Channels.liveStats, s),
     log: log.child('facebook-stats'),
   });
@@ -226,7 +234,7 @@ void app.whenReady().then(() => {
       ),
     accessToken: (id) => accounts.accessToken('youtube', id),
     dropToken: (id) => accounts.dropAccess('youtube', id),
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     post: (s) => postToPages(Channels.liveStats, s),
     log: log.child('live-stats'),
   });
@@ -285,7 +293,7 @@ void app.whenReady().then(() => {
         ids.map((id) => keyChannels.ofDestination(id).catch(() => ({ state: 'unknown' as const }))),
       ),
     accessToken: (id) => accounts.accessToken('youtube', id),
-    fetch: (input, init) => fetch(input, init),
+    fetch: timedFetch,
     thumbnail: async (id) => {
       const found = await media.resolve(id);
       return found ? thumbnailFrom(found.path) : null;
