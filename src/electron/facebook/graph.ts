@@ -19,9 +19,16 @@ export class GraphError extends Error {
     readonly code: number,
     readonly subcode: number,
     readonly type: string,
+    /**
+     * Facebook's own explanation, for the log (codes alone don't say "the Page needs 100
+     * followers"). Onda's requests carry no secret in what Facebook could quote (tokens go in
+     * the header); it's cut short, and log lines go through redactKeys besides.
+     */
+    readonly said = '',
   ) {
-    // Facebook's own message can quote parts of the request: it's never kept or logged.
-    super(`Facebook ${status} ${type} ${code}${subcode ? `/${subcode}` : ''}`);
+    super(
+      `Facebook ${status} ${type} ${code}${subcode ? `/${subcode}` : ''}${said ? `: ${said}` : ''}`,
+    );
   }
 
   /** The token is no longer accepted (expired, password changed, Onda removed in settings). */
@@ -37,6 +44,7 @@ export class GraphError extends Error {
 
 const ErrorSchema = z.object({
   error: z.object({
+    message: z.string().optional(),
     code: z.number().optional(),
     error_subcode: z.number().optional(),
     type: z.string().optional(),
@@ -46,7 +54,8 @@ const ErrorSchema = z.object({
 async function errorOf(res: Response): Promise<GraphError> {
   const parsed = ErrorSchema.safeParse(await res.json().catch(() => ({})));
   const e = parsed.success ? parsed.data.error : {};
-  return new GraphError(res.status, e.code ?? 0, e.error_subcode ?? 0, e.type ?? '');
+  const said = (('message' in e ? e.message : '') ?? '').slice(0, 300);
+  return new GraphError(res.status, e.code ?? 0, e.error_subcode ?? 0, e.type ?? '', said);
 }
 
 /**

@@ -91,7 +91,9 @@ describe('FacebookLive', () => {
   it('says why a Page could not go live, and leaves it without a key', async () => {
     const { live, posted } = setup(() => ({
       status: 403,
-      body: { error: { code: 200, type: 'OAuthException', message: 'secret details' } },
+      body: {
+        error: { code: 200, type: 'OAuthException', message: 'The Page needs 100 followers' },
+      },
     }));
     await live.prepare(
       [
@@ -104,7 +106,11 @@ describe('FacebookLive', () => {
     expect(posted.map((p) => p.state)).toEqual(['failed', 'failed']);
     expect(posted[0]?.state === 'failed' && posted[0].reason).toMatch(/permission/);
     expect(posted[1]?.state === 'failed' && posted[1].reason).toMatch(/Connect Facebook again/);
-    expect(lines.join('\n')).not.toContain('secret details');
+    // Facebook's explanation is in the log (codes alone don't say why), never a token; the page
+    // gets Onda's own words.
+    expect(lines.join('\n')).toContain('The Page needs 100 followers');
+    expect(lines.join('\n')).not.toContain('page-token');
+    expect(posted[0]?.state === 'failed' && posted[0].reason).not.toContain('100 followers');
   });
 });
 
@@ -112,6 +118,14 @@ describe('FacebookLive.update (stream info)', () => {
   const info = { title: 'Sunday', description: 'Join us', thumbnailId: 'pic' };
   const image = () => Promise.resolve({ bytes: Buffer.from([1, 2, 3]), mime: 'image/jpeg' });
   const target = [{ destinationId: 'd1', pageId: 'p1' }];
+
+  it('live, but Facebook refused the live video: says so, not "when you go live"', async () => {
+    const { live } = setup(() => ({ status: 403, body: { error: { code: 200 } } }));
+    await live.prepare([{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }], info);
+    const [r] = await live.update(target, info, image);
+    expect(r).toMatchObject({ state: 'failed' });
+    expect(r?.reason).toMatch(/refused to make the Page’s live video/);
+  });
 
   it('before going live, says it is applied when the stream starts', async () => {
     const { live, calls } = setup(made);

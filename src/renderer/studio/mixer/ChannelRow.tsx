@@ -1,5 +1,5 @@
 import { openChannel } from '../state/channelWindow';
-import type { ReactNode } from 'react';
+import type { DragEvent, ReactNode } from 'react';
 import {
   Disc3,
   Headphones,
@@ -13,6 +13,7 @@ import {
   Volume2,
   VolumeX,
   type LucideIcon,
+  GripVertical,
 } from 'lucide-react';
 import { formatDb } from '../audio/levels';
 import { BUS_INFO, BUSES, type Channel, type InputKind } from '../audio/mixerModel';
@@ -34,14 +35,82 @@ const FX: { key: 'eq' | 'comp' | 'gate'; short: string; name: string }[] = [
 ];
 
 /** One input as a row: name and level, then mute, solo, fader over meter, and buses. */
-export function ChannelRow({ ch }: { ch: Channel }) {
+/** Dragging rows into another order (MixerDock). */
+export interface RowDrag {
+  dragging: boolean;
+  /** A drop line above (true) or below (false) this row; null: none. */
+  dropLine: boolean | null;
+  onDragStart: () => void;
+  onDragOver: (above: boolean) => void;
+  onDrop: (above: boolean) => void;
+  onDragEnd: () => void;
+}
+
+const isAbove = (e: DragEvent<HTMLElement>): boolean => {
+  const r = e.currentTarget.getBoundingClientRect();
+  return e.clientY < r.top + r.height / 2;
+};
+
+export function ChannelRow({ ch, drag }: { ch: Channel; drag?: RowDrag }) {
   const update = useMixerStore((s) => s.update);
   const Icon = KIND_ICON[ch.kind];
   return (
     // A container: in a narrow mixer the quick effect toggles step aside (they're also in
     // the processing popup), so the fader and buses always fit.
-    <div className="surface-raised @container flex flex-col gap-1.5 rounded-xl px-2.5 py-2">
+    <div
+      onDragOver={
+        drag
+          ? (e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              drag.onDragOver(isAbove(e));
+            }
+          : undefined
+      }
+      onDrop={
+        drag
+          ? (e) => {
+              e.preventDefault();
+              drag.onDrop(isAbove(e));
+            }
+          : undefined
+      }
+      className={cn(
+        'surface-raised @container relative flex flex-col gap-1.5 rounded-xl px-2.5 py-2 transition-opacity',
+        drag?.dragging && 'opacity-40',
+      )}
+    >
+      {drag?.dropLine != null && (
+        <span
+          aria-hidden
+          className={cn(
+            'pointer-events-none absolute inset-x-2 h-0.5 rounded-full bg-accent',
+            drag.dropLine ? '-top-1' : '-bottom-1',
+          )}
+        />
+      )}
       <div className="flex items-center gap-2">
+        {drag && (
+          // Only the grip drags: dragging a fader must stay a fader move.
+          <span
+            draggable
+            role="button"
+            tabIndex={-1}
+            aria-label={`Drag ${ch.name} to reorder`}
+            data-tip="Drag to reorder"
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', ch.id);
+              const row = e.currentTarget.closest('.surface-raised');
+              if (row instanceof HTMLElement) e.dataTransfer.setDragImage(row, 16, 16);
+              drag.onDragStart();
+            }}
+            onDragEnd={drag.onDragEnd}
+            className="-ml-1 grid h-5 w-3.5 shrink-0 cursor-grab place-items-center text-ink-3 hover:text-ink-2 active:cursor-grabbing"
+          >
+            <GripVertical size={13} />
+          </span>
+        )}
         <Icon size={13} className="shrink-0 text-ink-3" />
         <span className="min-w-0 truncate text-[12.5px] font-medium">{ch.name}</span>
         <span

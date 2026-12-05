@@ -4,6 +4,7 @@ import { persist } from 'zustand/middleware';
 import {
   ChannelSchema,
   MasterSchema,
+  moveChannel,
   newChannel,
   setSlotDevice,
   type Channel,
@@ -26,6 +27,8 @@ interface MixerState {
   listening: boolean;
   setListening: (on: boolean) => void;
   update: (id: string, patch: Partial<Omit<Channel, 'id'>>) => void;
+  /** Move a channel to `index` among the others (the mixer's order). */
+  moveChannel: (id: string, index: number) => void;
   updateMaster: (patch: Partial<Master>) => void;
   edit: (id: string | null) => void;
   /** Why desktop audio is silent (null: it's sounding, or not tried yet). Not saved. */
@@ -54,6 +57,7 @@ export const useMixerStore = create<MixerState>()(
       update: (id, patch) =>
         set((s) => ({ channels: s.channels.map((c) => (c.id === id ? { ...c, ...patch } : c)) })),
       updateMaster: (patch) => set((s) => ({ master: { ...s.master, ...patch } })),
+      moveChannel: (id, index) => set((s) => ({ channels: moveChannel(s.channels, id, index) })),
       edit: (editing) => set({ editing }),
       lockAll: (locked) =>
         set((s) => ({
