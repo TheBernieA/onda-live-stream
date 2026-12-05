@@ -43,6 +43,7 @@ export const useMixerStore = create<MixerState>()(
       channels: [
         newChannel('mic', 'Microphone', 'mic'),
         newChannel('desktop', 'Desktop audio', 'desktop'),
+        newChannel('media', 'Media', 'media'),
       ],
       master: { volumeDb: 0, muted: false, locked: false, limiter: { on: true, ceilingDb: -1 } },
       editing: null,
@@ -67,10 +68,19 @@ export const useMixerStore = create<MixerState>()(
           return { channels, editing };
         }),
     }),
-    persisted<MixerState, typeof MixerSchema>('mixer', MixerSchema, (s) => ({
-      channels: s.channels,
-      master: s.master,
-    })),
+    persisted<MixerState, typeof MixerSchema>(
+      'mixer',
+      MixerSchema,
+      (s) => ({ channels: s.channels, master: s.master }),
+      // A mixer saved without a Media channel gets one: videos, scene sounds and music had no
+      // fader of their own (and the studio's faders didn't reach them).
+      (saved) => ({
+        ...saved,
+        channels: saved.channels.some((c) => c.kind === 'media')
+          ? saved.channels
+          : [...saved.channels, newChannel('media', 'Media', 'media')],
+      }),
+    ),
   ),
 );
 

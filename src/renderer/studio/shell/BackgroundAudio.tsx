@@ -4,6 +4,7 @@ import { usePlayerStore } from '../state/player';
 import { useMonitorSink } from '../lib/useMonitorSink';
 import { streamMediaProps } from '../lib/streamMix';
 import { useStreamMix } from '../lib/useStreamMix';
+import { useMediaLevel } from '../lib/useMediaLevel';
 import { followPlayback, useFollowPlayback } from '../media/useFollowPlayback';
 
 /**
@@ -28,11 +29,12 @@ export function BackgroundAudio() {
   );
   useFollowPlayback(el, playback, loop);
 
+  const level = useMediaLevel();
   useEffect(() => {
     const a = el.current;
     if (!a) return;
-    a.volume = volume;
-  }, [volume, mediaId]); // a new track's element starts at full volume otherwise
+    a.volume = Math.min(1, volume * level);
+  }, [volume, level, mediaId]); // a new track's element starts at full volume otherwise
 
   if (!mediaId) return null;
   return (
