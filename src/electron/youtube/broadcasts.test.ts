@@ -83,6 +83,29 @@ describe('readings', () => {
       { id: 's3', title: 'Stream key', key: 'efgh' },
     ]);
   });
+
+  it('reads every page of keys, with when each was made and whether it’s live', async () => {
+    const asked: string[] = [];
+    const page = (n: number, next?: string) => ({
+      ...(next ? { nextPageToken: next } : {}),
+      items: [
+        {
+          id: `k${n}`,
+          snippet: { title: `key ${n}`, publishedAt: `2026-0${n}-01T00:00:00Z` },
+          status: { streamStatus: n === 2 ? 'active' : 'ready' },
+          cdn: { ingestionInfo: { streamName: `secret-${n}` } },
+        },
+      ],
+    });
+    const get: YouTubeGet = (url) => {
+      asked.push(url);
+      return Promise.resolve(url.includes('pageToken=p2') ? page(2) : page(1, 'p2'));
+    };
+    const keys = await channelStreams(get);
+    expect(asked).toHaveLength(2);
+    expect(keys.map((k) => k.id)).toEqual(['k1', 'k2']);
+    expect(keys[1]).toMatchObject({ active: true, created: Date.UTC(2026, 1, 1) });
+  });
 });
 
 const quiet: Logger = {

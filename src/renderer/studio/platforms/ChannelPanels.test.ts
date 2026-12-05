@@ -10,4 +10,14 @@ describe('a channel’s keys', () => {
     ];
     expect(sortKeys(keys).map((k) => k.id)).toEqual(['2', '1', '3']);
   });
+
+  it('then a key that’s live, then the newest', () => {
+    const keys = [
+      { id: 'old', title: 'a', created: 1 },
+      { id: 'new', title: 'b', created: 5 },
+      { id: 'live', title: 'c', created: 2, active: true },
+      { id: 'def', title: 'Default stream key', created: 0 },
+    ];
+    expect(sortKeys(keys).map((k) => k.id)).toEqual(['def', 'live', 'new', 'old']);
+  });
 });

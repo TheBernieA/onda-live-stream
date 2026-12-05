@@ -159,6 +159,10 @@ export type KeyChannel =
 export interface ChannelStreamKey {
   id: string;
   title: string;
+  /** When YouTube made it (ms). */
+  created?: number;
+  /** Receiving a stream right now. */
+  active?: boolean;
 }
 
 /**
