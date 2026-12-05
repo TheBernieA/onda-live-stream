@@ -50,7 +50,7 @@ export function MediaControls() {
       <TargetSwitch value={showVideo ? 'video' : 'track'} onChange={setTarget} />
     ) : null;
   return (
-    <div className="w-full shrink-0 pt-2.5">
+    <div className="flex w-full shrink-0 justify-center pt-2.5">
       {showVideo ? (
         <VideoBar group={video.group} item={video.item} picker={picker} />
       ) : (
@@ -157,8 +157,8 @@ interface BarProps {
 function Bar(p: BarProps) {
   const tag = TAGS[p.tag];
   return (
-    <div className="flex h-12 min-w-0 items-center gap-3 rounded-lg border border-line bg-raised px-2 shadow-(--edge)">
-      <div className="flex w-[min(30%,240px)] min-w-0 shrink-0 items-center gap-2.5">
+    <div className="flex h-12 w-full max-w-[640px] min-w-0 items-center gap-3 rounded-lg border border-line bg-raised px-2 shadow-(--edge)">
+      <div className="flex w-[min(30%,200px)] min-w-0 shrink-0 items-center gap-2.5">
         <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-white/[0.05]">
           {p.thumb}
         </span>
