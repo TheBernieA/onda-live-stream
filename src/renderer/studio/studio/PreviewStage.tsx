@@ -257,8 +257,6 @@ function Stage({
     const c = stageContent(s, sceneId, isLive);
     return !c.background && !c.items?.some((i) => i.visible);
   });
-  // Each send to Live plays the transition, even of the scene already live.
-  const take = useStudioStore((s) => (isLive && s.live?.sceneId === sceneId ? s.live.take : 0));
   const select = useUiStore((s) => s.select);
   const logo = useStudioStore((s) => s.logo);
   const placeLogo = useStudioStore((s) => s.placeLogo);
@@ -291,7 +289,6 @@ function Stage({
           editable={editable}
           audible={audible}
           fadeMs={fadeMs}
-          take={take}
           logoDrag={{ live: drag, onPointerDown: onMove }}
           under={empty && <EmptyPicture caption={caption} />}
           over={(guides || drag) && <Guides />}

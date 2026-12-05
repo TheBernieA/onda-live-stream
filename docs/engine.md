@@ -124,12 +124,20 @@ to the next keyframe (the picture jumps; the stream doesn't fall behind live for
 asking for one keyframe, only once under **0.3 s** is waiting.
 
 **Adaptive bitrate (GPU pipeline)** — `bitrate.ts`. Once a second, from ffmpeg's progress, it
-reads how far behind live the stream leaves. Past 1.2 s it lowers the hardware encoder's bitrate
-on the fly (WebCodecs `configure`, from a keyframe, no restart) to 60 % of what was actually sent.
-After 10 s live it climbs back ×1.25 every 10 s. Choking again within two minutes sets a 5-minute
-ceiling at 85 % of the rate that choked. Still over 3 s behind after lowering: reconnect
-(rate-limited) to throw the OS-buffered backlog away — but only if the servers answer. Held at half
-the mode's bitrate or less for 30 s → suggest Light (540p looks better than 1080p at ~1 Mb/s).
+reads how far behind live the stream leaves. A real dip (past 1.2 s twice in a row, past 2 s, or
+the delay climbing ≥ 0.4 s/s from an already-late reading) lowers the hardware encoder's bitrate on
+the fly (WebCodecs `configure`, from a keyframe, no restart) to 75 % of the rate it's set to (60 %
+when the delay climbs ≥ 0.5 s/s), again every 4 s while still behind and not falling. A single
+spike changes nothing. It never works from one second's byte count: that reads low mid-dip (the
+feed holds frames back) and on a still picture (the encoder sends far under its rate). Measured on
+a ~2.8 Mb/s home upload, the old rule (60 % of that count, no ceiling) ran a sawtooth 500 ↔ 3500
+kb/s every two minutes; replayed on the same pattern, this stays between ~1800 and ~3000. Live
+again: climbs ×1.15 every 10 s. Choking within 45 s of a raise caps climbing at the rate before that
+raise for 5 minutes, then it probes above in steps of 5 % of the target every 30 s; choking at a
+rate held for a while (a network dip) climbs straight back to it. Over 3 s behind for 3 readings
+after lowering, and not draining fast enough to clear within 15 s: reconnect (rate-limited, a step
+lower) to throw the OS-buffered backlog away — but only if the servers answer. Held at half the
+mode's bitrate or less for 30 s → suggest Light (540p looks better than 1080p at ~1 Mb/s).
 Measured on a 1 Mb/s link at 1080p30: without it, 17 s behind in a minute and 39 s of sound lost;
 with it, live again within ~25 s, sound intact and in sync within 35 ms.
 

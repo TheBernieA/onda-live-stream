@@ -11,6 +11,11 @@ interface MediaState {
   items: MediaItem[];
   loaded: boolean;
   load: () => Promise<void>;
+  /**
+   * Reads the library again (a file this page doesn't know yet: the stream window loads the list
+   * once and lives for the whole session, so a file imported mid-stream was missing there).
+   */
+  refresh: () => Promise<void>;
   /** The system's file picker; what it added. */
   pick: () => Promise<MediaItem[]>;
   /** Files dropped on the page. */
@@ -36,6 +41,9 @@ export function useMediaItems(): MediaItem[] {
 /** Bumped by every change to the library, so a list read while one happened is read again. */
 let version = 0;
 
+/** A reload in flight (one at a time). */
+let refreshing: Promise<void> | null = null;
+
 export const useMediaStore = create<MediaState>()((set, get) => {
   const took = (added: MediaItem[] | null, offered: number): void => {
     if (added) set((s) => ({ items: merge(s.items, added) }));
@@ -58,6 +66,15 @@ export const useMediaStore = create<MediaState>()((set, get) => {
       // Added to or removed from meanwhile: this list may be out of date.
       if (at !== version) items = await window.onda.media.list();
       set({ items: items ?? [], loaded: true });
+    },
+    refresh: async () => {
+      refreshing ??= window.onda.media
+        .list()
+        .then((items) => set({ items: items ?? get().items, loaded: true }))
+        .finally(() => {
+          refreshing = null;
+        });
+      return refreshing;
     },
     pick: async () => {
       const added = (await window.onda.media.pick()) ?? [];

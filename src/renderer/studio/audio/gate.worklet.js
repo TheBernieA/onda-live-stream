@@ -26,9 +26,16 @@ class OndaGate extends AudioWorkletProcessor {
     this.openRate = 1 - Math.exp(-1 / (0.002 * sampleRate));
     this.closeRate = 1 - Math.exp(-1 / (0.15 * sampleRate));
     this.holdSamples = Math.round(0.15 * sampleRate);
+    // The strip was disposed: stop (a processor that keeps returning true is never freed, so
+    // every rebuilt strip used to leave its gate running on the audio thread).
+    this.done = false;
+    this.port.onmessage = (e) => {
+      if (e.data && e.data.dispose) this.done = true;
+    };
   }
 
   process(inputs, outputs, parameters) {
+    if (this.done) return false;
     const input = inputs[0];
     const output = outputs[0];
     if (!input || input.length === 0) return true;

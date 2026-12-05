@@ -111,7 +111,7 @@ export const FEATURES = {
   accounts: {
     title: 'Connect your channels',
     description:
-      'Sign in to YouTube or Facebook from a destination, in your browser; Onda keeps the access in your system’s keychain and never sees your password. YouTube gives Onda its chat, stream info, and viewers and likes while you’re live; on Facebook, pick a Page and Onda makes the live video, so there’s no key to copy. Twitch and Kick next.',
+      'Sign in to YouTube or Facebook from a destination, in your browser; Onda keeps the access in your system’s keychain and never sees your password. YouTube gives Onda its chat, stream info, and viewers and likes while you’re live; on Facebook, pick a Page and Onda makes the live video, so there’s no key to copy, and brings its comments, viewers and reactions. Twitch and Kick next.',
     icon: LogIn,
     status: 'preview',
   },
@@ -195,7 +195,7 @@ export const FEATURES = {
   chat: {
     title: 'Unified chat',
     description:
-      'Your live chat in the Chat panel, with Super Chats, new members and moderator deletions, and replies from Onda. YouTube now; Twitch, Facebook and Kick next, then a chat overlay on the picture.',
+      'Your live chat in the Chat panel: YouTube’s (with Super Chats, new members and moderator deletions) and the comments on your Facebook Page’s live video, with replies from Onda to both (on Facebook, as the Page). Twitch and Kick next, then a chat overlay on the picture.',
     icon: MessagesSquare,
     status: 'available',
   },

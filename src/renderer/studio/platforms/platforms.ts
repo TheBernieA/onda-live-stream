@@ -71,6 +71,8 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
   facebook: {
     info: { description: true, thumbnail: true, signIn: 'facebook' },
     descriptionLimit: 5000,
+    // Meta: "The title of the live video. Maximum 254 characters."
+    titleLimit: 254,
     name: 'Facebook',
     color: '#0866ff',
     hasTitle: true,
@@ -121,6 +123,15 @@ export interface TitleFit {
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /** Characters as people count them (an emoji, even a family or a flag, is one). */
+/**
+ * Whether a destination needs a stream key saved: not a direct link (its address is all), and not
+ * a Facebook destination going live on a Page (Onda makes the live video and gets its key).
+ */
+export function needsStreamKey(d: { platform: PlatformId; page?: unknown }): boolean {
+  if (PLATFORMS[d.platform].server === 'address') return false;
+  return !(d.platform === 'facebook' && d.page);
+}
+
 export function titleLength(title: string): number {
   return Array.from(graphemes.segment(title.trim())).length;
 }

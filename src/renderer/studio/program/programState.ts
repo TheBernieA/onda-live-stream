@@ -20,10 +20,12 @@ export const ProgramPartSchema = z.discriminatedUnion('part', [
       background: SceneBackgroundSchema.nullable(),
       take: z.number().int().min(0),
     }),
-    logo: LogoSchema,
+    /** The logo's place and look; its picture comes in its own part (it can be 2 MB). */
+    logo: LogoSchema.omit({ src: true }),
     /** A scene coming in fades over this long (0 = cut). */
     fadeMs: z.number().int().min(0).max(3000),
   }),
+  z.object({ part: z.literal('logoImage'), src: LogoSchema.shape.src }),
   z.object({
     part: z.literal('cover'),
     settings: CoverSettingsSchema,

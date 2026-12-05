@@ -52,4 +52,17 @@ describe('FlvFeed', () => {
     expect(step.first).toBe(true);
     expect(step.write?.subarray(0, 3).toString()).toBe('FLV');
   });
+
+  it('gives the stream the new configuration when the encoder changes it, and only then', () => {
+    const f = new FlvFeed();
+    f.push(chunk(0, true, cfg), 0);
+    const same = f.push(chunk(2000, true, cfg), 0).write;
+    expect(same?.[0]).toBe(9);
+    expect(same?.[11]).toBe(0x17);
+    expect(same?.[12]).toBe(1); // a frame, no sequence header before it
+    const other = new Uint8Array([1, 0x64, 0, 0x28, 0xff, 0xe1, 0, 0]);
+    const changed = f.push(chunk(4000, true, other), 0).write;
+    expect(changed?.[12]).toBe(0); // a sequence header first…
+    expect(changed?.readUIntBE(4, 3)).toBe(4000); // …at that frame's time
+  });
 });

@@ -112,13 +112,21 @@ src/electron/facebook/ Facebook sign-in and live videos. deviceLogin.ts (Login f
                        the page gets ids and names), liveVideos.ts (FacebookLive: at go-live, before
                        ffmpeg, POST /{page}/live_videos status=LIVE_NOW; the key in its
                        secure_stream_url is the destination's key for the session (getKey), never
-                       saved; end_live_video when the stream ends), graph.ts (Graph v27.0, token in the
+                       saved; end_live_video when the stream ends; Apply before going live makes it
+                       an UNPUBLISHED draft (title, description, thumbnail, read back; a permalink
+                       to check it) that going live publishes, and quitting deletes if unused;
+                       `liveVideos()` feeds chat and readings), liveStats.ts (FacebookStats: every
+                       15 s while streaming to a Page, `live_views` + the reactions total on the
+                       video behind it, summed over Pages, posted as LiveStats 'facebook'), graph.ts (Graph v27.0, token in the
                        Authorization header, GraphError, facebookFailure). A destination's `page`
                        (DestinationDialog's "Go live on") replaces its key. App ID / client token from
                        MAIN_VITE_FACEBOOK_APP_ID / MAIN_VITE_FACEBOOK_CLIENT_TOKEN
 src/electron/chat/     live chat: ChatHub (follows every connected account's chat only while the
                        page watches), PollingProvider (run numbers, one timer), youtubeChat.ts
-                       (find the live broadcast, poll ≥ 5 s, send; readItems maps messages)
+                       (find the live broadcast, poll ≥ 5 s, send; readItems maps messages),
+                       facebookChat.ts (comments on the Page live videos FacebookLive streams to,
+                       `liveVideos()`; Page token; newest 50 every 4 s, each passed on once; replies
+                       as the Page; refused permission → status 'noPermission')
 src/electron/security/ CSP (prod meta tag / dev header), hardened webPreferences, permission policy
                        (permissions.ts: Onda's own page only, microphone + output choice only), trust check
 src/renderer/encoder/  the GPU pipeline's encoder (WebCodecs, in a worker) + the PCM audio tap

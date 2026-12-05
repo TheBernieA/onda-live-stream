@@ -5,6 +5,7 @@ import { cn } from '../lib/cn';
 import { logoBox, type LogoPlacement } from '../overlay/logoPlacement';
 import { useCoverStore } from '../state/cover';
 import { useStudioStore } from '../state/studio';
+import { stageContent } from '../scenes/liveView';
 import type { StageKey } from '../state/ui';
 import { StageItems } from './StageItems';
 import { AnchorBadge } from './usePlacementDrag';
@@ -21,7 +22,6 @@ export function Picture({
   editable = false,
   audible = false,
   fadeMs = 0,
-  take = 0,
   under,
   over,
   logoDrag,
@@ -35,8 +35,6 @@ export function Picture({
   audible?: boolean;
   /** A scene coming in fades over this long (Live's transition). */
   fadeMs?: number;
-  /** Counts sends to Live, so a re-sent scene fades in again. */
-  take?: number;
   /** Drawn over the background, under the items (the empty-scene placeholder). */
   under?: ReactNode;
   /** Drawn over everything but the logo (guides). */
@@ -50,11 +48,17 @@ export function Picture({
   // A covered Live is silent too (its videos), not just hidden.
   const covered = useCoverStore((s) => s.on);
   const isLive = stageKey !== 'edit';
+  // What the backdrop shows: re-sending the same scene and background keeps it as it is (a video
+  // background carries on instead of restarting from its first frame with a black flash).
+  const look = useStudioStore((s) => {
+    const bg = stageContent(s, sceneId, stageKey === 'live').background;
+    return !bg || bg.kind === 'none' ? 'none' : bg.kind === 'preset' ? bg.id : bg.mediaId;
+  });
   return (
     <>
-      {/* Keyed by scene: a new scene on Live fades in over the transition's length. */}
+      {/* Keyed by scene and background: a new one on Live fades in over the transition. */}
       <div
-        key={`${sceneId}:${take}`}
+        key={`${sceneId}:${look}`}
         className="absolute inset-0"
         style={fadeMs ? { animation: `stage-in ${fadeMs}ms ease-out both` } : undefined}
       >

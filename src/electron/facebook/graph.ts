@@ -78,6 +78,14 @@ export async function graphPost(
   return res.json();
 }
 
+export async function graphDelete(fetchFn: Fetch, token: string, path: string): Promise<void> {
+  const res = await fetchFn(`${GRAPH_API}${path}`, {
+    method: 'DELETE',
+    headers: authorised(token),
+  });
+  if (!res.ok) throw await errorOf(res);
+}
+
 /** Why a Facebook call failed, in words for the creator. */
 export function facebookFailure(err: unknown): string {
   if (!(err instanceof GraphError)) return 'Facebook couldn’t be reached. Check your connection.';

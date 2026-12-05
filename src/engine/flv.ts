@@ -20,9 +20,12 @@ function tag(timestampMs: number, body: Buffer): Buffer {
   return Buffer.concat([head, body, tail]);
 }
 
-/** The AVC sequence header (the encoder's avcC record: picture size, profile), sent first. */
-export function flvSequenceHeader(avcC: Uint8Array): Buffer {
-  return tag(0, Buffer.concat([Buffer.from([0x17, 0, 0, 0, 0]), avcC]));
+/**
+ * The AVC sequence header (the encoder's avcC record: picture size, profile), sent first, and
+ * again (at that frame's time) whenever the encoder's record changes.
+ */
+export function flvSequenceHeader(avcC: Uint8Array, timestampMs = 0): Buffer {
+  return tag(timestampMs, Buffer.concat([Buffer.from([0x17, 0, 0, 0, 0]), avcC]));
 }
 
 /** One encoded frame (AVCC: length-prefixed NAL units, as WebCodecs gives them). */

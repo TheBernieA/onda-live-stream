@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { offBy } from './useFollowPlayback';
+import { aheadBy, catchUpRate, offBy } from './useFollowPlayback';
 import { clock, hasEnded, pause, positionAt, resume, seek, startedAt } from './playback';
 
 describe('playback', () => {
@@ -48,5 +48,19 @@ describe('playback', () => {
     expect(offBy(39.9, 0.1, 40)).toBeCloseTo(0.2);
     expect(offBy(39.9, 0.1, null)).toBeCloseTo(39.8);
     expect(offBy(10, 12, 40)).toBe(2);
+  });
+
+  it('knows which way a player is off, round a loop the short way', () => {
+    expect(aheadBy(39.9, 0.1, 40)).toBeCloseTo(0.2);
+    expect(aheadBy(0.1, 39.9, 40)).toBeCloseTo(-0.2);
+    expect(aheadBy(10, 9, null)).toBe(-1);
+  });
+
+  it('eases small drift away with the speed, gently and within bounds', () => {
+    expect(catchUpRate(0.01)).toBe(1);
+    expect(catchUpRate(0.3)).toBeCloseTo(1.03);
+    expect(catchUpRate(-0.3)).toBeCloseTo(0.97);
+    expect(catchUpRate(1.4)).toBe(1.05);
+    expect(catchUpRate(-1.4)).toBe(0.95);
   });
 });

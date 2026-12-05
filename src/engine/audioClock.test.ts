@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import type { Writable } from 'node:stream';
+import { describe, expect, it, vi } from 'vitest';
+import { Writable } from 'node:stream';
 import { AudioClock, BYTES_PER_SECOND } from './audioClock';
 
 function setup(): {
@@ -134,5 +134,25 @@ describe('the stream sound clock', () => {
     const r = clock.report();
     expect(Math.abs(r.audioLeadMs)).toBeLessThanOrEqual(10);
     expect(r.audioDroppedMs).toBe(0);
+  });
+
+  it('allocates nothing while ffmpeg isn’t reading sound, and never sends more than it takes', () => {
+    // ffmpeg blocked on a stalled output: fd 3 never drains.
+    const out = new Writable({ highWaterMark: 1 << 30, write: () => undefined });
+    let t = 0;
+    const clock = new AudioClock(
+      () => out,
+      () => t,
+    );
+    clock.begin();
+    const alloc = vi.spyOn(Buffer, 'alloc');
+    try {
+      for (t = 1; t <= 15_000; t += 20) clock.topUp();
+    } finally {
+      alloc.mockRestore();
+    }
+    expect(alloc).not.toHaveBeenCalled();
+    // About the 3 s cap of silence, sent in slices of one shared second.
+    expect(out.writableLength).toBeLessThanOrEqual(BYTES_PER_SECOND * 4);
   });
 });

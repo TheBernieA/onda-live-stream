@@ -40,6 +40,7 @@ import { useStreamMix } from '../lib/useStreamMix';
 import { ItemToolbar } from './ItemToolbar';
 import { cued, groupOf, usePlaybackStore } from '../state/playback';
 import { followPlayback, useFollowPlayback } from '../media/useFollowPlayback';
+import { useReleaseMedia } from '../lib/useReleaseMedia';
 
 /**
  * A scene's items on a stage, back to front. On an editable stage they can be selected, dragged
@@ -325,7 +326,9 @@ function FollowFrame({
         className="size-full"
         style={{
           transform,
-          transition: 'transform 240ms ease-out',
+          // Linear, a little longer than the ~125 ms between framings: one even glide. An ease-out
+          // restarted 8×/s surged and settled each time (a visible pulse on the stream).
+          transition: 'transform 160ms linear',
           willChange: view ? 'transform' : undefined,
         }}
       >
@@ -351,6 +354,7 @@ function SceneAudio({
   stageKey: StageKey;
 }) {
   const el = useRef<HTMLAudioElement>(null);
+  useReleaseMedia(el);
   const group = groupOf(stageKey);
   const heard = usePlaybackStore((s) => audible || (group === 'edit' && cued(s, item.id)));
   useMonitorSink(el, heard);
@@ -386,6 +390,7 @@ function MediaView({
   stageKey: StageKey;
 }) {
   const video = useRef<HTMLVideoElement>(null);
+  useReleaseMedia(video);
   const learnAspect = useLearnAspect(sceneId, item);
   // Where the media controls say it is (Live's is shared with the stream window).
   const group = groupOf(stageKey);

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { mediaUrl } from '../contract';
-import { useMediaItems } from '../state/media';
+import { useMediaItems, useMediaStore } from '../state/media';
 import { BACKGROUND_PRESETS } from './presets';
 import type { SceneBackground } from './sceneBackground';
 
@@ -21,6 +21,12 @@ export function BackgroundView({
 }) {
   const items = useMediaItems();
   const item = bg.kind === 'media' ? items.find((m) => m.id === bg.mediaId) : undefined;
+  // A file this page hasn't heard of (imported since it loaded the library): read it again.
+  const unknownId = bg.kind === 'media' && !item ? bg.mediaId : null;
+  const loaded = useMediaStore((s) => s.loaded);
+  useEffect(() => {
+    if (unknownId && loaded) void useMediaStore.getState().refresh();
+  }, [unknownId, loaded]);
 
   const cover = 'absolute inset-0 size-full object-cover select-none';
   if (bg.kind === 'preset') {

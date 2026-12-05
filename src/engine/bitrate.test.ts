@@ -1,6 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import { BitrateController } from './bitrate';
 
+/**
+ * A link for the controller to drive, once a second: the encoder sends `use` × its set rate
+ * (a still picture sends far under it), the upload carries `capacity(t)`, and what doesn't get
+ * through waits (the delay). The delay reads 40 ms at best, as on a real stream.
+ */
+function simulate(
+  c: BitrateController,
+  seconds: number,
+  capacity: (t: number) => number,
+  use: (t: number) => number = () => 0.95,
+): { rates: number[]; reconnects: number; maxDelay: number } {
+  let waitingKb = 0;
+  let reconnects = 0;
+  let maxDelay = 0;
+  const rates: number[] = [];
+  for (let t = 0; t < seconds; t++) {
+    const sent = c.current * use(t);
+    waitingKb = Math.max(0, waitingKb + sent - capacity(t));
+    const delayMs = 40 + (waitingKb / Math.max(sent, 1)) * 1000;
+    maxDelay = Math.max(maxDelay, delayMs);
+    const a = c.next({ delayMs, sentKbps: sent, at: t * 1000 });
+    if (a?.kind === 'reconnect') {
+      reconnects++;
+      waitingKb = 0;
+      c.reconnected(t * 1000);
+    }
+    rates.push(c.current);
+  }
+  return { rates, reconnects, maxDelay };
+}
+
 describe('adaptive bitrate', () => {
   it('stays put while the stream is live', () => {
     const c = new BitrateController(6000);
@@ -9,37 +40,63 @@ describe('adaptive bitrate', () => {
     expect(c.current).toBe(6000);
   });
 
-  it('drops well under what was getting through when the stream falls behind', () => {
-    const c = new BitrateController(6000);
-    // Asked for 6000, actually sending 1700 (the encoder undershoots), and falling behind.
-    expect(c.next({ delayMs: 2000, sentKbps: 1700, at: 0 })).toEqual({
+  it('ignores one short spike', () => {
+    const c = new BitrateController(3500);
+    c.next({ delayMs: 50, sentKbps: 3400, at: 0 });
+    expect(c.next({ delayMs: 1876, sentKbps: 700, at: 1000 })).toBeNull();
+    expect(c.next({ delayMs: 900, sentKbps: 3300, at: 2000 })).toBeNull();
+    expect(c.current).toBe(3500);
+  });
+
+  it('lowers from the rate it is set to, not from one low byte count', () => {
+    // Measured: behind twice in a row while the feed held frames back and the reading said 700.
+    const c = new BitrateController(3500);
+    c.next({ delayMs: 1300, sentKbps: 2000, at: 0 });
+    expect(c.next({ delayMs: 1500, sentKbps: 700, at: 1000 })).toEqual({
       kind: 'set',
-      kbps: 1020,
+      kbps: 2625,
       reason: 'congested',
     });
+  });
+
+  it('cuts deeper when the delay climbs fast, and again while still behind', () => {
+    const c = new BitrateController(3500);
+    c.next({ delayMs: 1100, sentKbps: 3400, at: 0 });
+    expect(c.next({ delayMs: 1900, sentKbps: 3400, at: 1000 })).toMatchObject({ kbps: 2100 });
     // The change needs a moment to arrive before judging again.
-    expect(c.next({ delayMs: 2500, sentKbps: 1600, at: 1000 })).toBeNull();
-    // 60% of 1000 is 600, but a 6000 target never goes below 720 (12%).
-    expect(c.next({ delayMs: 2600, sentKbps: 1000, at: 5000 })).toEqual({
-      kind: 'set',
-      kbps: 720,
-      reason: 'congested',
-    });
+    expect(c.next({ delayMs: 2300, sentKbps: 2000, at: 2000 })).toBeNull();
+    expect(c.next({ delayMs: 2600, sentKbps: 2000, at: 5100 })).toMatchObject({ kbps: 1575 });
   });
 
-  it('never goes below its floor', () => {
-    const c = new BitrateController(3000);
-    for (let t = 0; t < 60_000; t += 5000) c.next({ delayMs: 2000, sentKbps: 100, at: t });
-    expect(c.current).toBe(500);
+  it('leaves a delay that is draining fast enough alone', () => {
+    const c = new BitrateController(3500);
+    c.next({ delayMs: 1300, sentKbps: 3000, at: 0 });
+    c.next({ delayMs: 1500, sentKbps: 3000, at: 1000 }); // → 2625
+    for (const [delayMs, at] of [
+      [2000, 2000],
+      [2900, 3000],
+      [3600, 4000],
+      [3300, 5000],
+      [2700, 6000],
+      [2200, 7000],
+      [1700, 8000],
+    ] as const)
+      expect(c.next({ delayMs, sentKbps: 2600, at })?.kind).not.toBe('reconnect');
+    expect(c.current).toBe(2625);
   });
 
-  it('reconnects once a backlog has built up that lowering cannot drain', () => {
-    const c = new BitrateController(6000);
-    c.next({ delayMs: 2000, sentKbps: 2000, at: 0 });
-    expect(c.next({ delayMs: 3500, sentKbps: 1100, at: 5000 })).toEqual({ kind: 'reconnect' });
-    c.reconnected(5000);
+  it('reconnects when the backlog keeps building after lowering', () => {
+    const c = new BitrateController(3500);
+    c.next({ delayMs: 1300, sentKbps: 3000, at: 0 });
+    c.next({ delayMs: 1500, sentKbps: 3000, at: 1000 }); // → 2625
+    c.next({ delayMs: 3200, sentKbps: 2600, at: 5100 }); // → lower again
+    c.next({ delayMs: 3600, sentKbps: 2000, at: 6100 });
+    c.next({ delayMs: 4000, sentKbps: 2000, at: 7100 });
+    c.next({ delayMs: 4400, sentKbps: 2000, at: 8100 });
+    expect(c.next({ delayMs: 4800, sentKbps: 2000, at: 9200 })).toEqual({ kind: 'reconnect' });
+    c.reconnected(9200);
     // Not again straight away.
-    expect(c.next({ delayMs: 6000, sentKbps: 1100, at: 10_000 })?.kind).not.toBe('reconnect');
+    expect(c.next({ delayMs: 6000, sentKbps: 1100, at: 10_200 })?.kind).not.toBe('reconnect');
   });
 
   it('does not reconnect before it has tried lowering', () => {
@@ -47,83 +104,65 @@ describe('adaptive bitrate', () => {
     expect(c.next({ delayMs: 9000, sentKbps: 3000, at: 0 })?.kind).toBe('set');
   });
 
-  it('creeps back up once the stream has been live and steady', () => {
-    const c = new BitrateController(4000);
-    c.next({ delayMs: 2000, sentKbps: 4000, at: 0 }); // → 2400
-    let t = 1000;
-    const ups: number[] = [];
-    for (; t < 600_000; t += 1000) {
-      const a = c.next({ delayMs: 100, sentKbps: c.current, at: t });
-      if (a?.kind === 'set') ups.push(a.kbps);
-    }
-    expect(ups[0]).toBe(3000);
-    expect(c.current).toBe(4000); // back to the target (once the ceiling fades), and no higher
-    expect(ups.at(-1)).toBe(4000);
+  it('never goes below its floor', () => {
+    const c = new BitrateController(3000);
+    for (let t = 0; t < 120_000; t += 5000) c.next({ delayMs: 2000 + t, sentKbps: 100, at: t });
+    expect(c.current).toBe(500);
   });
 
-  it('does not climb back to a rate that choked the upload twice (for a while)', () => {
-    const c = new BitrateController(6000);
-    c.next({ delayMs: 2000, sentKbps: 1700, at: 0 }); // → 1020
-    let t = 1000;
-    for (; t < 60_000; t += 1000) c.next({ delayMs: 100, sentKbps: c.current, at: t });
-    const climbed = c.current;
-    // Chokes again at what it climbed to: that rate is too much for this upload.
-    c.next({ delayMs: 2000, sentKbps: climbed, at: t });
-    const ceiling = Math.round(climbed * 0.85);
-    for (t += 1000; t < 180_000; t += 1000) c.next({ delayMs: 100, sentKbps: c.current, at: t });
-    expect(c.current).toBeLessThanOrEqual(ceiling);
-    // After five minutes it may try higher again.
-    for (; t < 700_000; t += 1000) c.next({ delayMs: 100, sentKbps: c.current, at: t });
-    expect(c.current).toBe(6000);
-  });
-
-  it('recovers fully after a one-off stall (no ceiling)', () => {
-    const c = new BitrateController(6000);
-    c.next({ delayMs: 1500, sentKbps: 1700, at: 0 });
-    for (let t = 1000; t < 200_000; t += 1000) c.next({ delayMs: 100, sentKbps: c.current, at: t });
-    expect(c.current).toBe(6000);
-  });
-
-  it('sets no ceiling when a dip hits well under what the upload had been carrying', () => {
-    // A real stream (720p30, a still picture, 3500 target): dips at 1817 and, 2 minutes later,
-    // at 866, while the upload carried 2600 in between. The second dip held it at 736 for five
-    // minutes; it should climb straight back instead.
+  it('settles under a ~2.8 Mb/s upload instead of a sawtooth (the measured home stream)', () => {
+    // 3500 target; the upload carries 2800 with a short dip to 900 every two minutes.
     const c = new BitrateController(3500);
-    let t = 0;
-    for (; t < 60_000; t += 1000) c.next({ delayMs: 45, sentKbps: 2600, at: t });
-    c.next({ delayMs: 1267, sentKbps: 1817, at: t });
-    for (t += 1000; t < 170_000; t += 1000)
-      c.next({ delayMs: 45, sentKbps: Math.min(c.current * 0.8, 2600), at: t });
-    expect(c.current).toBe(3500);
-    c.next({ delayMs: 1203, sentKbps: 866, at: t });
-    expect(c.current).toBeLessThan(866);
-    for (t += 1000; t < 300_000; t += 1000)
-      c.next({ delayMs: 45, sentKbps: Math.min(c.current * 0.8, 2600), at: t });
-    expect(c.current).toBe(3500);
+    const capacity = (t: number) => (t % 120 < 2 && t > 30 ? 900 : 2800);
+    const { rates, reconnects } = simulate(c, 1200, capacity);
+    const later = rates.slice(300);
+    expect(Math.min(...rates)).toBeGreaterThanOrEqual(1500); // the old rule went to 500
+    expect(Math.max(...later)).toBeLessThanOrEqual(3150);
+    expect(reconnects).toBe(0);
   });
 
-  it('climbs back to just under the rate that choked, even when it hit the floor on the way', () => {
-    // A real stream (1080p30 to YouTube over a ~1.1 Mb/s upload): choked at 1116, recovered,
-    // choked again at 1103, and was still behind 4 s later while a still slide sent 484.
+  it('finds a slow upload quickly and keeps viewers close to live', () => {
+    // A real stream: 1080p30 to YouTube over a ~1.1 Mb/s upload, 4500 target.
     const c = new BitrateController(4500);
-    c.next({ delayMs: 1277, sentKbps: 1116, at: 0 });
-    for (let t = 1000; t < 37_000; t += 1000) c.next({ delayMs: 50, sentKbps: 500, at: t });
-    c.next({ delayMs: 1322, sentKbps: 1103, at: 37_000 });
-    c.next({ delayMs: 2003, sentKbps: 484, at: 41_000 });
-    expect(c.current).toBe(662); // 60% of the 1103 that choked, not of the 484 sent later
-    for (let t = 42_000; t < 120_000; t += 1000) c.next({ delayMs: 50, sentKbps: 400, at: t });
-    // 85% of the 1103 that choked; not stuck at the floor under a ceiling below it.
-    expect(c.current).toBe(938);
+    const { rates, maxDelay, reconnects } = simulate(c, 600, () => 1100);
+    const after = rates.slice(60);
+    expect(Math.max(...after)).toBeLessThanOrEqual(1400); // probes a little above, backs off
+    expect(Math.min(...after)).toBeGreaterThan(800); // never parked at the floor (540)
+    expect(maxDelay).toBeLessThan(6000);
+    expect(reconnects).toBeLessThanOrEqual(1);
+  });
+
+  it('copes with a still picture that sends far under its rate', () => {
+    const c = new BitrateController(3500);
+    const { rates } = simulate(
+      c,
+      600,
+      (t) => (t > 60 && t < 63 ? 300 : 2800),
+      () => 0.25,
+    );
+    expect(Math.min(...rates)).toBeGreaterThanOrEqual(1500);
+    expect(rates.at(-1)).toBe(3500);
+  });
+
+  it('climbs back to the target after a one-off dip once the ceiling has passed', () => {
+    const c = new BitrateController(4000);
+    const { rates } = simulate(c, 900, (t) => (t > 10 && t < 15 ? 1000 : 6000));
+    expect(rates[30]).toBeLessThan(4000);
+    expect(rates.at(-1)).toBe(4000);
+  });
+
+  it('does not say "upload too slow" after one dip', () => {
+    const c = new BitrateController(3500);
+    simulate(c, 200, (t) => (t > 10 && t < 14 ? 900 : 2800));
+    for (let t = 0; t < 200; t++) expect(c.starved(t * 1000)).toBe(false);
   });
 
   it('says when the upload has held the bitrate well under the target for a while', () => {
     const c = new BitrateController(4500);
-    c.next({ delayMs: 2000, sentKbps: 1100, at: 0 }); // → 660
-    expect(c.starved(10_000)).toBe(false);
-    for (let t = 1000; t < 40_000; t += 1000) c.next({ delayMs: 2000, sentKbps: 600, at: t });
-    expect(c.starved(40_000)).toBe(true);
+    simulate(c, 120, () => 900);
+    expect(c.starved(120_000)).toBe(true);
     c.reset(4500);
-    expect(c.starved(40_000)).toBe(false);
+    expect(c.starved(120_000)).toBe(false);
   });
 
   it('can start a new target lower, and climbs back from there once steady', () => {
@@ -133,7 +172,7 @@ describe('adaptive bitrate', () => {
     let action = null;
     for (let t = 0; t <= 12_000 && !action; t += 1000)
       action = c.next({ delayMs: 100, sentKbps: 2500, at: t });
-    expect(action).toEqual({ kind: 'set', kbps: 3125, reason: 'recovered' });
+    expect(action).toEqual({ kind: 'set', kbps: 2875, reason: 'recovered' });
     c.reset(4000, 9000);
     expect(c.current).toBe(4000);
   });
@@ -141,11 +180,8 @@ describe('adaptive bitrate', () => {
   it('takes its floor from each new target', () => {
     const c = new BitrateController(3500);
     c.reset(9000);
-    let kbps = c.current;
-    for (let t = 0; t < 60_000; t += 1000) {
-      const a = c.next({ delayMs: 2000, sentKbps: 100, at: t });
-      if (a?.kind === 'set') kbps = a.kbps;
-    }
-    expect(kbps).toBe(1080);
+    for (let t = 0; t < 200_000; t += 1000)
+      c.next({ delayMs: 2000 + t / 10, sentKbps: 100, at: t });
+    expect(c.current).toBe(1080);
   });
 });

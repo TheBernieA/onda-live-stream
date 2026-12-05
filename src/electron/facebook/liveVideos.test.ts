@@ -13,22 +13,25 @@ const log = {
 
 interface Call {
   url: string;
+  method: string;
   auth: string | null;
   body: string;
 }
 
-function setup(reply: (url: string) => { status: number; body: unknown }) {
+function setup(reply: (url: string, method: string) => { status: number; body: unknown }) {
   const calls: Call[] = [];
   const posted: FacebookLiveResult[] = [];
   const live = new FacebookLive({
     pageToken: (id) => Promise.resolve(id === 'gone' ? null : `page-token-${id}`),
     fetch: (url, init) => {
+      const method = init?.method ?? 'GET';
       calls.push({
         url,
+        method,
         auth: new Headers(init?.headers).get('Authorization'),
         body: typeof init?.body === 'string' ? init.body : '',
       });
-      const r = reply(url);
+      const r = reply(url, method);
       return Promise.resolve(new Response(JSON.stringify(r.body), { status: r.status }));
     },
     post: (r) => posted.push(r),
@@ -118,37 +121,158 @@ describe('FacebookLive.update (stream info)', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('while live, sets title and description, and the thumbnail on the video behind it', async () => {
-    const { live, calls } = setup((url) =>
+  /** Facebook, as far as these tests go: it keeps what it's sent unless told otherwise. */
+  const facebook =
+    (o: { title?: string; preferred?: boolean; thumbnails?: number } = {}) =>
+    (url: string) =>
       url.endsWith('/p1/live_videos')
         ? made()
-        : url.endsWith('?fields=video')
-          ? { status: 200, body: { video: { id: 'vod-9' } } }
-          : { status: 200, body: { success: true } },
-    );
+        : url.includes('?fields=title,description,video')
+          ? {
+              status: 200,
+              body: {
+                title: o.title ?? 'Sunday',
+                description: 'Join us',
+                video: { id: 'vod-9' },
+              },
+            }
+          : url.includes('/thumbnails?fields=')
+            ? { status: 200, body: { data: [{ is_preferred: o.preferred ?? true }] } }
+            : url.endsWith('/thumbnails') && o.thumbnails
+              ? { status: o.thumbnails, body: { error: { code: 200, type: 'OAuthException' } } }
+              : { status: 200, body: { success: true } };
+
+  it('while live, sets title and description, and the thumbnail on the video behind it, and checks Facebook kept them', async () => {
+    const { live, calls } = setup(facebook());
     await live.prepare([{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }], info);
     const [r] = await live.update(target, info, image);
     expect(r).toMatchObject({ state: 'applied', applied: ['title', 'description', 'thumbnail'] });
     expect(calls[1]?.url).toBe(`${GRAPH_API}/video-1`);
     expect(new URLSearchParams(calls[1]?.body).get('title')).toBe('Sunday');
-    expect(calls[2]?.url).toBe(`${GRAPH_API}/video-1?fields=video`);
+    expect(calls[2]?.url).toBe(`${GRAPH_API}/video-1?fields=title,description,video`);
     expect(calls[3]?.url).toBe(`${GRAPH_API}/vod-9/thumbnails`);
     expect(calls[3]?.auth).toBe('Bearer page-token-p1');
+    expect(calls[4]?.url).toBe(`${GRAPH_API}/vod-9/thumbnails?fields=is_preferred`);
   });
 
   it('a thumbnail Facebook refuses still leaves title and description applied', async () => {
-    const { live } = setup((url) =>
-      url.endsWith('/p1/live_videos')
-        ? made()
-        : url.endsWith('/thumbnails')
-          ? { status: 403, body: { error: { code: 200, type: 'OAuthException' } } }
-          : url.endsWith('?fields=video')
-            ? { status: 200, body: { video: { id: 'vod-9' } } }
-            : { status: 200, body: { success: true } },
-    );
+    const { live } = setup(facebook({ thumbnails: 403 }));
     await live.prepare([{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }], info);
     const [r] = await live.update(target, info, image);
     expect(r).toMatchObject({ state: 'partly', applied: ['title', 'description'] });
     expect(r?.reason).toMatch(/thumbnail/);
+  });
+
+  it('says so when Facebook did not keep the title', async () => {
+    const { live } = setup(facebook({ title: 'Old title' }));
+    await live.prepare([{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }], info);
+    const [r] = await live.update(target, info, image);
+    expect(r).toMatchObject({ state: 'partly', applied: ['description', 'thumbnail'] });
+    expect(r?.reason).toContain('Old title');
+  });
+
+  it('says so when the thumbnail went up but is not the one shown', async () => {
+    const { live } = setup(facebook({ preferred: false }));
+    await live.prepare([{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }], info);
+    const [r] = await live.update(target, info, image);
+    expect(r).toMatchObject({ state: 'partly', applied: ['title', 'description'] });
+    expect(r?.reason).toMatch(/isn’t showing it/);
+  });
+
+  it('cuts a title to the 254 characters Facebook takes', async () => {
+    const { live, calls } = setup(made);
+    await live.prepare([{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }], {
+      title: 'x'.repeat(300),
+      description: '',
+    });
+    expect(new URLSearchParams(calls[0]?.body).get('title')).toHaveLength(254);
+  });
+});
+
+describe('FacebookLive drafts (checking before going live)', () => {
+  const info = { title: 'Sunday', description: 'Join us', thumbnailId: null };
+  const target = [{ destinationId: 'd1', pageId: 'p1' }];
+  const page = [{ destinationId: 'd1', pageId: 'p1', pageName: 'Grace' }];
+  const noImage = () => Promise.resolve(null);
+  /** Facebook: makes video-1 (then video-2), keeps what it's sent, gives a permalink. */
+  const facebook = (o: { publish?: number } = {}) => {
+    let n = 0;
+    return (url: string, method: string) => {
+      if (url.endsWith('/live_videos')) {
+        n += 1;
+        return {
+          status: 200,
+          body: {
+            id: `video-${n}`,
+            secure_stream_url: `rtmps://live-api-s.facebook.com:443/rtmp/${KEY}`,
+          },
+        };
+      }
+      if (url.includes('?fields=permalink_url'))
+        return { status: 200, body: { permalink_url: '/GracePage/videos/123/' } };
+      if (url.includes('?fields=title,description,video'))
+        return { status: 200, body: { title: 'Sunday', description: 'Join us' } };
+      if (method === 'POST' && url.endsWith('/video-1') && o.publish)
+        return { status: o.publish, body: { error: { code: 100 } } };
+      return { status: 200, body: { success: true } };
+    };
+  };
+  const bodyOf = (c: Call | undefined) => Object.fromEntries(new URLSearchParams(c?.body));
+
+  it('Apply before going live makes an unpublished draft with the info, and says where to see it', async () => {
+    const { live, calls } = setup(facebook());
+    const [r] = await live.update(target, info, noImage, { draft: true });
+    expect(calls[0]?.url).toBe(`${GRAPH_API}/p1/live_videos`);
+    expect(bodyOf(calls[0])).toMatchObject({ status: 'UNPUBLISHED', title: 'Sunday' });
+    expect(r).toMatchObject({
+      state: 'applied',
+      applied: ['title', 'description'],
+      draft: { link: 'https://www.facebook.com/GracePage/videos/123/' },
+    });
+    // A draft's key is never streamed to.
+    expect(live.keyFor('d1')).toBeNull();
+    expect(live.hasDrafts).toBe(true);
+    // Applying again updates the same draft.
+    await live.update(target, info, noImage, { draft: true });
+    expect(calls.filter((c) => c.url.endsWith('/live_videos'))).toHaveLength(1);
+  });
+
+  it('going live publishes the same draft (what was checked is what goes out)', async () => {
+    const { live, calls } = setup(facebook());
+    await live.update(target, info, noImage, { draft: true });
+    await live.prepare(page, { title: 'Sunday service', description: 'Join us' });
+    const publish = calls.at(-1);
+    expect(publish?.url).toBe(`${GRAPH_API}/video-1`);
+    expect(bodyOf(publish)).toMatchObject({ status: 'LIVE_NOW', title: 'Sunday service' });
+    expect(calls.filter((c) => c.url.endsWith('/live_videos'))).toHaveLength(1);
+    expect(live.keyFor('d1')).toBe(KEY);
+    expect(live.hasDrafts).toBe(false);
+  });
+
+  it('a draft Facebook won’t publish is deleted and a new live video made', async () => {
+    const { live, calls } = setup(facebook({ publish: 400 }));
+    await live.update(target, info, noImage, { draft: true });
+    await live.prepare(page, info);
+    expect(calls.some((c) => c.method === 'DELETE' && c.url === `${GRAPH_API}/video-1`)).toBe(true);
+    expect(bodyOf(calls.at(-1))).toMatchObject({ status: 'LIVE_NOW' });
+    expect(live.keyFor('d1')).toBe(KEY);
+  });
+
+  it('ending a stream keeps unused drafts; quitting deletes them', async () => {
+    const { live, calls } = setup(facebook());
+    await live.update(target, info, noImage, { draft: true });
+    await live.finish();
+    expect(live.hasDrafts).toBe(true);
+    await live.discardDrafts();
+    expect(live.hasDrafts).toBe(false);
+    expect(calls.at(-1)).toMatchObject({ method: 'DELETE', url: `${GRAPH_API}/video-1` });
+  });
+
+  it('a destination moved to another Page gets a new draft there', async () => {
+    const { live, calls } = setup(facebook());
+    await live.update(target, info, noImage, { draft: true });
+    await live.update([{ destinationId: 'd1', pageId: 'p2' }], info, noImage, { draft: true });
+    expect(calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/video-1'))).toBe(true);
+    expect(calls.some((c) => c.url === `${GRAPH_API}/p2/live_videos`)).toBe(true);
   });
 });
