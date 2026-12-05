@@ -311,6 +311,7 @@ function ChannelRow({
   // Facebook goes through the Page the destination goes live on (a pasted key has none).
   const page = d.platform === 'facebook' ? (d.page ?? null) : null;
   const facebookSignedIn = useAccountsStore((s) => (s.accounts.facebook?.length ?? 0) > 0);
+  const keySaved = useStreamKeysStore((s) => s.saved[d.id] === true);
   // This destination's channel's outcome (one without a channel: nothing could be applied).
   const result = page
     ? results?.find((r) => r.platform === 'facebook' && r.channelId === page.id)
@@ -333,6 +334,20 @@ function ChannelRow({
         ? 'The key’s channel isn’t connected: connect it to apply'
         : 'Connect YouTube to apply'}
     </button>
+  ) : signIn === 'facebook' && !page && keySaved ? (
+    // A pasted key reaches Facebook's server, not the live video: Onda can't set its details.
+    <span className="text-ink-3">
+      Streams with a stream key, so set these in{' '}
+      <a
+        href="https://www.facebook.com/live/producer"
+        target="_blank"
+        rel="noreferrer"
+        className="text-accent hover:underline"
+      >
+        Facebook Live Producer
+      </a>
+      , or pick its Page to apply here
+    </span>
   ) : signIn === 'facebook' && !page ? (
     <button
       type="button"

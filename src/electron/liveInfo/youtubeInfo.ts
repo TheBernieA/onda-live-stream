@@ -40,15 +40,23 @@ const VideoSnippetSchema = z.object({
     .array(
       z.object({
         id: z.string(),
-        snippet: z.looseObject({ categoryId: z.string().optional(), title: z.string().optional() }),
+        snippet: z.object({
+          categoryId: z.string().optional(),
+          title: z.string().optional(),
+          tags: z.array(z.string()).optional(),
+          defaultLanguage: z.string().optional(),
+          defaultAudioLanguage: z.string().optional(),
+        }),
       }),
     )
     .optional(),
 });
 
 /**
- * Set the video's title and description, keeping the rest of its snippet (category, tags…). An
- * empty title keeps the one it has (YouTube needs one).
+ * Set the video's title and description, keeping what else it has that can be set (category,
+ * tags, languages). Only those go back: the read-only parts of a snippet (channel, thumbnails,
+ * localized text, publish time…) can make YouTube refuse it (invalidVideoMetadata). An empty
+ * title keeps the one it has (YouTube needs one).
  */
 export async function updateVideo(
   fetchFn: Fetch,
@@ -65,11 +73,15 @@ export async function updateVideo(
   await youtubeSend(fetchFn, token)(`${YOUTUBE_API}/videos?part=snippet`, 'PUT', {
     id: videoId,
     snippet: {
-      ...current,
       // videos.update needs a category; '22' (People & Blogs) is YouTube's own default.
       categoryId: current.categoryId ?? '22',
       title: forYouTube(info.title, YOUTUBE_TITLE_MAX) || current.title,
       description: forYouTube(info.description, YOUTUBE_DESCRIPTION_MAX),
+      ...(current.tags?.length && { tags: current.tags }),
+      ...(current.defaultLanguage && { defaultLanguage: current.defaultLanguage }),
+      ...(current.defaultAudioLanguage && {
+        defaultAudioLanguage: current.defaultAudioLanguage,
+      }),
     },
   });
 }
