@@ -119,7 +119,6 @@ const StreamsSchema = z.object({
         snippet: z
           .object({ title: z.string().optional(), publishedAt: z.string().optional() })
           .optional(),
-        status: z.object({ streamStatus: z.string().optional() }).optional(),
         cdn: z
           .object({ ingestionInfo: z.object({ streamName: z.string().optional() }).optional() })
           .optional(),
@@ -136,8 +135,6 @@ export interface ChannelStream {
   key: string;
   /** When it was made (ms), if YouTube says. */
   created?: number;
-  /** Receiving a stream right now. */
-  active?: boolean;
 }
 
 /** Pages of keys read at most (50 each): channels that tools stream to collect hundreds. */
@@ -150,13 +147,21 @@ const STREAM_PAGES = 4;
 export async function channelStreams(get: YouTubeGet): Promise<ChannelStream[]> {
   const items: NonNullable<z.infer<typeof StreamsSchema>['items']> = [];
   let page: string | undefined;
+  // No `status` part: asked for it, YouTube answered 500 backendError on every read of a
+  // channel with 50+ keys (measured on Windows); without it the same channel read fine.
   for (let i = 0; i < STREAM_PAGES; i++) {
-    const got = StreamsSchema.parse(
-      await get(
-        `${YOUTUBE_API}/liveStreams?part=id,snippet,cdn,contentDetails,status&mine=true&maxResults=50` +
-          (page ? `&pageToken=${encodeURIComponent(page)}` : ''),
-      ),
-    );
+    let got: z.infer<typeof StreamsSchema>;
+    try {
+      got = StreamsSchema.parse(
+        await get(
+          `${YOUTUBE_API}/liveStreams?part=id,snippet,cdn,contentDetails&mine=true&maxResults=50` +
+            (page ? `&pageToken=${encodeURIComponent(page)}` : ''),
+        ),
+      );
+    } catch (err) {
+      if (i === 0) throw err;
+      break; // a later page failing keeps what the first ones gave
+    }
     items.push(...(got.items ?? []));
     page = got.nextPageToken;
     if (!page) break;
@@ -171,7 +176,6 @@ export async function channelStreams(get: YouTubeGet): Promise<ChannelStream[]> 
         title: s.snippet?.title?.trim() || 'Stream key',
         key,
         ...(Number.isFinite(created) ? { created } : {}),
-        ...(s.status?.streamStatus === 'active' ? { active: true } : {}),
       },
     ];
   });

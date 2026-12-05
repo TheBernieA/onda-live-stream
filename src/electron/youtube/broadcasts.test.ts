@@ -84,7 +84,7 @@ describe('readings', () => {
     ]);
   });
 
-  it('reads every page of keys, with when each was made and whether it’s live', async () => {
+  it('reads every page of keys, with when each was made, and keeps them if a later page fails', async () => {
     const asked: string[] = [];
     const page = (n: number, next?: string) => ({
       ...(next ? { nextPageToken: next } : {}),
@@ -92,7 +92,6 @@ describe('readings', () => {
         {
           id: `k${n}`,
           snippet: { title: `key ${n}`, publishedAt: `2026-0${n}-01T00:00:00Z` },
-          status: { streamStatus: n === 2 ? 'active' : 'ready' },
           cdn: { ingestionInfo: { streamName: `secret-${n}` } },
         },
       ],
@@ -103,8 +102,15 @@ describe('readings', () => {
     };
     const keys = await channelStreams(get);
     expect(asked).toHaveLength(2);
+    expect(asked[0]).not.toContain('status');
     expect(keys.map((k) => k.id)).toEqual(['k1', 'k2']);
-    expect(keys[1]).toMatchObject({ active: true, created: Date.UTC(2026, 1, 1) });
+    expect(keys[1]).toMatchObject({ created: Date.UTC(2026, 1, 1) });
+    // YouTube failing on a later page: the first page's keys still come back.
+    const failing: YouTubeGet = (url) =>
+      url.includes('pageToken')
+        ? Promise.reject(new Error('backendError'))
+        : Promise.resolve(page(1, 'p2'));
+    expect((await channelStreams(failing)).map((k) => k.id)).toEqual(['k1']);
   });
 });
 
