@@ -16,6 +16,12 @@ describe('permissions', () => {
     expect(ask('local-fonts')).toBe(true);
   });
 
+  it('lets Onda’s page put text on the clipboard, but never read it', () => {
+    expect(ask('clipboard-sanitized-write')).toBe(true);
+    expect(ask('clipboard-read')).toBe(false);
+    expect(ask('clipboard-sanitized-write', [], false)).toBe(false);
+  });
+
   it('refuses screen media and an empty ask', () => {
     expect(ask('media', [])).toBe(false);
     expect(ask('media', ['screen'])).toBe(false);

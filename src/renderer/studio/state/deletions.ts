@@ -130,7 +130,10 @@ export function disconnectAccount(
   return confirmThen(
     {
       title: `Disconnect ${channel.name}?`,
-      body: `Onda stops reading this ${name} channel’s chat and gives back its access. Saved stream keys stay; the channel and its videos aren’t affected, and you can connect it again any time.`,
+      body:
+        platform === 'facebook'
+          ? 'Onda gives back its access to this Facebook account, and its Pages leave the destinations’ list (a destination set to one of them needs a Page or a key again). Your Pages and videos aren’t affected, and you can connect again any time.'
+          : `Onda stops reading this ${name} channel’s chat and gives back its access. Saved stream keys stay; the channel and its videos aren’t affected, and you can connect it again any time.`,
       action: 'Disconnect',
     },
     () => useAccountsStore.getState().disconnect(platform, channel.id),

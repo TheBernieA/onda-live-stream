@@ -80,7 +80,7 @@ export function ItemToolbar({
           <Divider className="mx-0.5" />
         </>
       )}
-      {item.type === 'media' && item.kind === 'video' && (
+      {item.type === 'media' && item.kind !== 'image' && (
         <>
           <IconButton
             size="sm"

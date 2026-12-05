@@ -30,6 +30,9 @@ jobs:
       HAS_MAC_SIGNING: ${{ secrets.CSC_LINK != '' && secrets.APPLE_ID != '' }}
       # Google sign-in (YouTube): the desktop client's secret, baked into the build.
       MAIN_VITE_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      # Facebook sign-in: the app ID and client token (never the App Secret).
+      MAIN_VITE_FACEBOOK_APP_ID: ${{ secrets.FACEBOOK_APP_ID }}
+      MAIN_VITE_FACEBOOK_CLIENT_TOKEN: ${{ secrets.FACEBOOK_CLIENT_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

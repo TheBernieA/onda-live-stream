@@ -3,8 +3,14 @@ import { devCsp, isSafeExternalUrl } from './csp';
 import { grantPermission } from './permissions';
 import type { Logger } from '../../engine/logger';
 
-/** Hardened webPreferences for every window (ported from Lampstand). */
-export function secureWebPreferences(preload: string): WebPreferences {
+/**
+ * Hardened webPreferences for every window (ported from Lampstand). `preload: null` for a page
+ * that needs none (the splash); `extra` adds to them (e.g. no JavaScript at all).
+ */
+export function secureWebPreferences(
+  preload: string | null,
+  extra: Partial<WebPreferences> = {},
+): WebPreferences {
   return {
     contextIsolation: true,
     nodeIntegration: false,
@@ -17,7 +23,8 @@ export function secureWebPreferences(preload: string): WebPreferences {
     spellcheck: false,
     webviewTag: false,
     navigateOnDragDrop: false,
-    preload,
+    ...(preload ? { preload } : {}),
+    ...extra,
   };
 }
 

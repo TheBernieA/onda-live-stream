@@ -70,7 +70,8 @@ describe('scene items', () => {
   it('checks saved items', () => {
     expect(SceneItemSchema.safeParse(txt).success).toBe(true);
     expect(SceneItemSchema.safeParse({ ...txt, template: 'nope' }).success).toBe(false);
-    expect(SceneItemSchema.safeParse({ ...pic, kind: 'audio' }).success).toBe(false);
+    expect(SceneItemSchema.safeParse({ ...pic, kind: 'audio' }).success).toBe(true);
+    expect(SceneItemSchema.safeParse({ ...pic, kind: 'sound' }).success).toBe(false);
   });
 });
 

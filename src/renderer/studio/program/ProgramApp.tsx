@@ -4,6 +4,7 @@ import { useMixerStore } from '../state/mixer';
 import { usePlayerStore } from '../state/player';
 import { useStudioStore } from '../state/studio';
 import { useCameraViewsStore } from '../state/cameraViews';
+import { usePlaybackStore } from '../state/playback';
 import { Picture } from '../studio/Picture';
 import { ProgramPartSchema, type ProgramPart } from './programState';
 import { ProgramSound } from './ProgramSound';
@@ -28,9 +29,14 @@ function apply(p: ProgramPart): void {
       usePlayerStore.setState({
         mediaId: p.mediaId,
         playing: p.playing,
+        position: p.position,
+        at: p.at,
         loop: p.loop,
         volume: p.volume,
       });
+      return;
+    case 'playback':
+      usePlaybackStore.setState({ out: p.items });
       return;
     case 'mixer':
       useMixerStore.setState(p.mixer);

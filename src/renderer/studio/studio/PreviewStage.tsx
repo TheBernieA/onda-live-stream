@@ -14,6 +14,7 @@ import { usePrefsStore } from '../state/prefs';
 import { previewPaused, useReliefStore } from '../state/relief';
 import { useStudioStore } from '../state/studio';
 import { Divider } from '../components/Divider';
+import { MediaControls } from '../media/MediaControls';
 
 /**
  * The picture. Normally one stage: what's live. In studio mode two: Preview, where the next
@@ -62,8 +63,11 @@ export function PreviewStage() {
       {studioMode ? (
         <EditLive guides={guides} />
       ) : (
-        <div className="grid min-h-0 flex-1 place-items-center p-3 [container-type:size]">
-          <Stage guides={guides} editable sceneId={live?.id ?? ''} stageKey="single" audible />
+        <div className="flex min-h-0 flex-1 flex-col p-3">
+          <div className="grid min-h-0 flex-1 place-items-center [container-type:size]">
+            <Stage guides={guides} editable sceneId={live?.id ?? ''} stageKey="single" audible />
+          </div>
+          <MediaControls />
         </div>
       )}
     </section>
@@ -147,6 +151,7 @@ function EditLive({ guides }: { guides: boolean }) {
           />
         </Pane>
       </div>
+      <MediaControls />
     </div>
   );
 }

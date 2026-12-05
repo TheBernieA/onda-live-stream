@@ -17,13 +17,14 @@ import { useUiStore } from './state/ui';
 import { Workspace } from './studio/Workspace';
 import { guardSelection } from './state/selectionGuard';
 import { showCameraOnOpen } from './scenes/showCameraOnOpen';
-import { followLiveStats, followYouTubeEvents } from './state/liveStats';
+import { followFacebookLive, followLiveStats, followYouTubeEvents } from './state/liveStats';
 import { startFollowRunner } from './follow/runner';
 import { useApplyLiveInfo } from './shell/useApplyLiveInfo';
 import { useSessionProblems, useYouTubeProblems } from './shell/useSessionProblems';
 import { followRelief } from './state/relief';
 import { followSession } from './state/session';
 import { startProgramFeed } from './program/feed';
+import { startPlaybackSync } from './media/playbackSync';
 
 export function App() {
   const view = useUiStore((s) => s.view);
@@ -34,11 +35,13 @@ export function App() {
   }, [accent]);
   useEffect(() => guardSelection(), []);
   // The stream window is told what Live shows and plays; the session's status comes back.
+  useEffect(() => startPlaybackSync(), []);
   useEffect(() => startProgramFeed(window.onda.program.push), []);
   useEffect(() => followSession(), []);
   useEffect(() => followRelief(), []);
   useEffect(() => followLiveStats(), []);
   useEffect(() => followYouTubeEvents(), []);
+  useEffect(() => followFacebookLive(), []);
   // Follow me: studio only (the stream window just shows the framing it sends).
   useEffect(() => startFollowRunner(), []);
   useEffect(() => void showCameraOnOpen(), []);

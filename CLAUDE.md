@@ -102,7 +102,20 @@ src/electron/accounts/ platform sign-in: oauth.ts (PKCE, callback parsing), loop
                        accounts.ts (connect/status/disconnect; several channels per platform, one
                        sign-in each (Brand Accounts); a JSON list of refresh tokens in SecretStore as
                        account:<platform>; the page gets channel ids and names). Client secret from
-                       MAIN_VITE_GOOGLE_CLIENT_SECRET in .env.local (see .env.example; never committed)
+                       MAIN_VITE_GOOGLE_CLIENT_SECRET in .env.local (see .env.example; never committed).
+                       Facebook routes to src/electron/facebook/ (below)
+src/electron/facebook/ Facebook sign-in and live videos. deviceLogin.ts (Login for Devices: a code the
+                       person types at facebook.com/device; the app ID + client token only, never the
+                       App Secret); FACEBOOK_SCOPES are required (pages_show_list, pages_read_engagement,
+                       pages_manage_posts), FACEBOOK_OPTIONAL_SCOPES only for thumbnails, accounts.ts (FacebookAccounts: people signed in, ~60-day tokens in
+                       SecretStore as account:facebook, their Pages and Page tokens from /me/accounts;
+                       the page gets ids and names), liveVideos.ts (FacebookLive: at go-live, before
+                       ffmpeg, POST /{page}/live_videos status=LIVE_NOW; the key in its
+                       secure_stream_url is the destination's key for the session (getKey), never
+                       saved; end_live_video when the stream ends), graph.ts (Graph v27.0, token in the
+                       Authorization header, GraphError, facebookFailure). A destination's `page`
+                       (DestinationDialog's "Go live on") replaces its key. App ID / client token from
+                       MAIN_VITE_FACEBOOK_APP_ID / MAIN_VITE_FACEBOOK_CLIENT_TOKEN
 src/electron/chat/     live chat: ChatHub (follows every connected account's chat only while the
                        page watches), PollingProvider (run numbers, one timer), youtubeChat.ts
                        (find the live broadcast, poll ≥ 5 s, send; readItems maps messages)
@@ -165,6 +178,22 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   while it plays out, `useLeaving`), and saved styles (`state/textStyles.ts`; delete via
   `deleteTextStyle`). Leaving the Text panel lets go of the selection (`ui.ts` `leaveText`).
   The compositor draws these into the stream later (status: preview).
+- **Media bar** (`media/MediaControls`, one under the pictures in `PreviewStage`): controls the
+  video last selected (`state/playback.ts` `focused`, set by `media/playbackSync.ts` from the
+  selection and kept after clicking away until another video is picked or it leaves the
+  pictures): thumbnail, name and a Live/Preview tag, back to start, a round play/pause, elapsed,
+  a seek bar (seeks on release), time left. On Live it drives the stream; only in Preview,
+  Preview's copy, heard by the creator only (`cued`: the bar controls it and Live doesn't play
+  the same item; like a desk's cue, never in the stream). Audio is a scene media kind too (`kind: 'audio'`): `StageItems` gives it a
+  hidden `SceneAudio` player (no box on the picture; chosen in Sources). The background music
+  (Media › audio › Play as background music, one track across scenes; no sidebar player) has the
+  same bar plus stop, loop and volume with mute; with a video chosen and a track playing, a switch at
+  the right picks one (`barTarget`: selecting a video or starting a track turns the bar to it). Playback is `{playing, position, at}` (`media/playback.ts`, pure, tested):
+  every window works out the same moment from it. Groups `out` (Live/single, sent to the stream
+  window as program part 'playback') and `edit` (Preview, local); every shown video gets an entry
+  (`stageVideos.groupVideos`). `useFollowPlayback` makes `MediaView` and `BackgroundAudio`
+  follow it at once and re-check every second (seek past 0.5 s off, loop-aware `offBy`; resume a
+  player that stopped by itself). The background player store (`state/player.ts`) is a Playback too.
 - **Sources** (`sources/`): `catalog.ts` lists every kind of source (capture, media, Onda's own)
   with what each does; Sources › + (or a quick button) opens `AddSourceDialog`. All are "soon"
   until the compositor; add a source kind here and it appears in the picker. `SourcesDock` lists
@@ -207,7 +236,13 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   microphones and cameras. Scene items of type `camera`; `scenes/itemInfo.ts` holds each item
   kind's label, icon and aspect; `scenes/usePlaceItem.ts` + `PlaceButtons` add any item to Edit
   or Live; `sceneFor(s, 'edit' | 'live')` picks the scene. Side panels: `drawers/drawers.ts`.
-- **Backgrounds** (`backgrounds/`, Background button and Settings › Logo & background): each scene
+- **Backgrounds** (`backgrounds/`; the preview's Background button opens the `background` drawer,
+  `drawers/BackgroundPanel`; also Settings › Logo & background): `BackgroundOptions` shows what's on
+  now, "Behind you" (the camera effect), then the pictures by tab (`BackgroundGrid`: Rooms, Scenery,
+  Graphics, Yours; the cover's picker shares it). Picking a picture while no camera has an effect
+  sets Remove (`autoEffect.ts`, tested), with Undo; None turns Remove off (`useChooseBackground`,
+  shared with Media, whose picture/video cards have Preview, Live and Background on hover and a
+  Background tag on the one in use). Each scene
   has a background (`sceneBackground.ts`: none, a preset from `presets.ts` = SVGs in
   `assets/backgrounds/`, or a media-library picture/video), drawn by `SceneBackdrop`. Camera items
   carry an `effect` (`effects/effect.ts`: none, blur, remove, chroma). `effects/processor.ts` runs
@@ -267,7 +302,7 @@ reference/lampstand/   Lampstand code to port from (controller, stream window/pa
   memory, `lib/useAppMetrics.ts`, polled every 2 s while visible, that opens the Health panel).
 - **Logo and background** aren't docks: Settings › Logo & background, and the Logo / Background
   buttons in the preview header (`studio/QuickLooks.tsx`) open the same controls
-  (`overlay/LogoControls.tsx`, `overlay/BackgroundOptions.tsx`) over the picture.
+  (`overlay/LogoControls.tsx` in a popover, `backgrounds/BackgroundOptions.tsx` in its side panel).
 - **Where shared things live** (use these, don't redeclare): `studio/contract.ts` (every type and
   constant the page shares with main: IPC payloads, `mediaUrl`, `ACCOUNT_PLATFORMS`…; page code
   never imports src/electron directly), `lib/format.ts` (`percent`, `seconds`, `fileSize`, `streamMode`),

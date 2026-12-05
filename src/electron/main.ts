@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { showSplash } from './splash';
 import { cleanupTempFiles } from './atomic';
 import { DeskLink } from './desk/deskLink';
 import { app, BrowserWindow, powerSaveBlocker, shell } from 'electron';
@@ -18,6 +20,8 @@ import { ProgramWindow } from './programWindow';
 import { Session } from './session';
 import { LiveStatsService } from './youtube/liveStats';
 import { AutoBroadcast } from './youtube/autoBroadcast';
+import { FacebookAccounts } from './facebook/accounts';
+import { FacebookLive } from './facebook/liveVideos';
 import { registerIpc, streamKeyName } from './ipc';
 import { Channels, type ChatEvent } from './ipcContract';
 import { MediaLibrary } from './media/mediaLibrary';
@@ -98,6 +102,13 @@ registerSchemes();
 // on Windows, lower its process priority (backgroundThrottling covers its timers, not that).
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 void app.whenReady().then(() => {
+  // Running from the source (pnpm dev): the Dock would show Electron's icon, since ours is only
+  // built into the installed app. Show Onda's.
+  const devIcon = join(app.getAppPath(), 'build', 'icon.png');
+  if (!app.isPackaged && process.platform === 'darwin' && existsSync(devIcon))
+    app.dock?.setIcon(devIcon);
+  // First thing on screen: the splash, until the studio shows.
+  const splash = showSplash();
   // Half-written settings files from a crash mid-write.
   void cleanupTempFiles(app.getPath('userData'));
   log.info('Onda started', {
@@ -116,6 +127,23 @@ void app.whenReady().then(() => {
   const media = new MediaLibrary(join(app.getPath('userData'), 'media-library.json'));
   handleMediaScheme(media, (origin) => isOurPage(`${origin}/`));
   const secrets = new SecretStore(join(app.getPath('userData'), 'secrets.json'));
+  // Facebook: Login for Devices with the app's ID and client token (never the App Secret).
+  const fbAppId = import.meta.env.MAIN_VITE_FACEBOOK_APP_ID?.trim();
+  const fbClientToken = import.meta.env.MAIN_VITE_FACEBOOK_CLIENT_TOKEN?.trim();
+  const facebook = new FacebookAccounts({
+    secrets,
+    fetch: (input, init) => fetch(input, init),
+    app: fbAppId && fbClientToken ? { appId: fbAppId, clientToken: fbClientToken } : null,
+    openBrowser: (url) => shell.openExternal(url),
+    onCode: (c) => postToPages(Channels.accountCode, c),
+    log: log.child('facebook'),
+  });
+  const facebookLive = new FacebookLive({
+    pageToken: (id) => facebook.pageToken(id).catch(() => null),
+    fetch: (input, init) => fetch(input, init),
+    post: (r) => postToPages(Channels.facebookLive, r),
+    log: log.child('facebook-live'),
+  });
   const accounts = new Accounts({
     secrets,
     fetch: (input, init) => fetch(input, init),
@@ -127,6 +155,7 @@ void app.whenReady().then(() => {
       clientId: GOOGLE.clientId,
       clientSecret: import.meta.env.MAIN_VITE_GOOGLE_CLIENT_SECRET,
     },
+    facebook,
   });
   const keyChannels = new KeyChannels({
     channels: () => accounts.channels('youtube'),
@@ -172,7 +201,8 @@ void app.whenReady().then(() => {
     post: (r) => postToPages(Channels.youtubeEvent, r),
     log: log.child('youtube-event'),
   });
-  endYouTubeEvents = () => autoBroadcast.finish();
+  endYouTubeEvents = () =>
+    Promise.all([autoBroadcast.finish(), facebookLive.finish()]).then(() => undefined);
   const liveStats = new LiveStatsService({
     onUnbound: (channel, streamId) => autoBroadcast.heal(channel, streamId),
     channels: () =>
@@ -209,7 +239,8 @@ void app.whenReady().then(() => {
   let wasStreaming = false;
   session = new Session({
     program,
-    getKey: (id) => secrets.get(streamKeyName(id)),
+    // A Facebook Page's live video brings its own key (this session only); else the saved key.
+    getKey: async (id) => facebookLive.keyFor(id) ?? (await secrets.get(streamKeyName(id))),
     videosDir: app.getPath('videos'),
     post: (status) => {
       if (status.state === 'idle') {
@@ -223,7 +254,10 @@ void app.whenReady().then(() => {
       }
       postToPages(Channels.sessionStatus, status);
       // The stream ended (not a restart or reconnect): end the YouTube events Onda made for it.
-      if (wasStreaming && !status.streaming) void autoBroadcast.finish();
+      if (wasStreaming && !status.streaming) {
+        void autoBroadcast.finish();
+        void facebookLive.finish();
+      }
       wasStreaming = status.streaming;
       // Through a restart ('starting' again) too, so the readings don't blink off.
       const onAir = status.streaming && (status.state === 'live' || status.state === 'starting');
@@ -256,6 +290,8 @@ void app.whenReady().then(() => {
     keyChannels,
     session,
     autoBroadcast,
+    facebook,
+    facebookLive,
     liveInfo,
     desk,
     log: log.child('ipc'),
@@ -273,6 +309,7 @@ void app.whenReady().then(() => {
     });
   };
   openStudio();
+  if (studioWin) splash.closeWhenShown(studioWin);
   app.on('activate', () => {
     if (!studioWin) openStudio();
   });

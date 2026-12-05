@@ -38,6 +38,8 @@ import { NO_ITEMS } from '../scenes/sceneItems';
 import { streamMediaProps } from '../lib/streamMix';
 import { useStreamMix } from '../lib/useStreamMix';
 import { ItemToolbar } from './ItemToolbar';
+import { cued, groupOf, usePlaybackStore } from '../state/playback';
+import { followPlayback, useFollowPlayback } from '../media/useFollowPlayback';
 
 /**
  * A scene's items on a stage, back to front. On an editable stage they can be selected, dragged
@@ -64,17 +66,21 @@ export function StageItems({
   const leaving = useLeaving(shown);
   return (
     <>
-      {shown.map((it) => (
-        <StageItem
-          key={it.id}
-          item={it}
-          sceneId={sceneId}
-          stage={stage}
-          stageKey={stageKey}
-          editable={editable}
-          audible={audible}
-        />
-      ))}
+      {shown.map((it) =>
+        it.type === 'media' && it.kind === 'audio' ? (
+          <SceneAudio key={it.id} item={it} audible={audible} stageKey={stageKey} />
+        ) : (
+          <StageItem
+            key={it.id}
+            item={it}
+            sceneId={sceneId}
+            stage={stage}
+            stageKey={stageKey}
+            editable={editable}
+            audible={audible}
+          />
+        ),
+      )}
       {leaving.map((it) => (
         <StageItem
           key={`leaving:${it.id}`}
@@ -255,7 +261,7 @@ function ItemView({
 }) {
   switch (item.type) {
     case 'media':
-      return <MediaView item={item} sceneId={sceneId} audible={audible} />;
+      return <MediaView item={item} sceneId={sceneId} audible={audible} stageKey={stageKey} />;
     case 'camera':
       return <CameraView item={item} sceneId={sceneId} stageKey={stageKey} />;
     case 'text':
@@ -330,19 +336,65 @@ function FollowFrame({
 }
 
 /** Pictures and videos from the library, in their box. */
+/**
+ * A sound on the scene: nothing on the picture, just a player that follows the media bar,
+ * heard on the monitoring device where the picture is audible and mixed into the stream (in the
+ * stream window). It's chosen in Sources, not on the picture.
+ */
+function SceneAudio({
+  item,
+  audible,
+  stageKey,
+}: {
+  item: MediaSceneItem;
+  audible: boolean;
+  stageKey: StageKey;
+}) {
+  const el = useRef<HTMLAudioElement>(null);
+  const group = groupOf(stageKey);
+  const heard = usePlaybackStore((s) => audible || (group === 'edit' && cued(s, item.id)));
+  useMonitorSink(el, heard);
+  useStreamMix(el);
+  const playback = usePlaybackStore((s) => s[group][item.id]);
+  const setDuration = usePlaybackStore((s) => s.setDuration);
+  useFollowPlayback(el, playback, item.loop);
+  return (
+    <audio
+      ref={el}
+      {...streamMediaProps}
+      src={mediaUrl(item.mediaId)}
+      autoPlay={!playback || playback.playing}
+      loop={item.loop}
+      muted={!heard || item.muted}
+      onLoadedMetadata={(e) => {
+        setDuration(group, item.id, e.currentTarget.duration);
+        if (playback) followPlayback(e.currentTarget, playback, item.loop);
+      }}
+    />
+  );
+}
+
 function MediaView({
   item,
   sceneId,
   audible,
+  stageKey,
 }: {
   item: MediaSceneItem;
   sceneId: string;
   audible: boolean;
+  stageKey: StageKey;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const learnAspect = useLearnAspect(sceneId, item);
-  useMonitorSink(video, audible);
+  // Where the media controls say it is (Live's is shared with the stream window).
+  const group = groupOf(stageKey);
+  const heard = usePlaybackStore((s) => audible || (group === 'edit' && cued(s, item.id)));
+  useMonitorSink(video, heard);
   useStreamMix(video);
+  const playback = usePlaybackStore((s) => s[group][item.id]);
+  const setDuration = usePlaybackStore((s) => s.setDuration);
+  useFollowPlayback(video, playback, item.loop);
   const src = mediaUrl(item.mediaId);
   return item.kind === 'image' ? (
     <img
@@ -357,14 +409,16 @@ function MediaView({
       ref={video}
       {...streamMediaProps}
       src={src}
-      autoPlay
+      autoPlay={!playback || playback.playing}
       playsInline
       loop={item.loop}
-      muted={!audible || item.muted}
+      muted={!heard || item.muted}
       className="size-full object-contain"
-      onLoadedMetadata={(e) =>
-        learnAspect(e.currentTarget.videoHeight / e.currentTarget.videoWidth)
-      }
+      onLoadedMetadata={(e) => {
+        learnAspect(e.currentTarget.videoHeight / e.currentTarget.videoWidth);
+        setDuration(group, item.id, e.currentTarget.duration);
+        if (playback) followPlayback(e.currentTarget, playback, item.loop);
+      }}
     />
   );
 }

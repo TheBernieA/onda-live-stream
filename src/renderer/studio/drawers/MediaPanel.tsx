@@ -1,11 +1,22 @@
-import { useState, type DragEvent, type ReactNode } from 'react';
-import { Eye, Pause, Play, Plus, Radio, Repeat, Square, Trash, Upload } from 'lucide-react';
+import { useState, type DragEvent } from 'react';
+import {
+  Eye,
+  Pause,
+  Music,
+  Plus,
+  Radio,
+  Trash,
+  Upload,
+  Wallpaper,
+  type LucideIcon,
+} from 'lucide-react';
+import { useChooseBackground } from '../backgrounds/useChooseBackground';
 import { type MediaItem, type MediaKind } from '../contract';
 import { IconButton } from '../components/Button';
 import { Segmented } from '../components/Segmented';
 import { cn } from '../lib/cn';
 import { cornerPlacement, type MediaSceneItem } from '../scenes/sceneItems';
-import { type StageTarget } from '../scenes/sceneModel';
+import { sceneFor, type StageTarget } from '../scenes/sceneModel';
 import { usePlaceItem } from '../scenes/usePlaceItem';
 import { removeMediaFile } from '../state/deletions';
 import { useMediaItems, useMediaStore } from '../state/media';
@@ -17,7 +28,10 @@ import { MediaThumb } from '../components/MediaThumb';
 
 type Filter = 'all' | MediaKind;
 
-/** Media: the creator's videos, sounds and pictures, ready to preview or send live. */
+/**
+ * Media: the creator's videos, sounds and pictures, ready to preview, send live, or use as the
+ * background of the scene being edited.
+ */
 export function MediaPanel() {
   const items = useMediaItems();
   const pick = useMediaStore((s) => s.pick);
@@ -36,7 +50,6 @@ export function MediaPanel() {
     <DrawerFrame
       title="Media"
       actions={<IconButton icon={Plus} label="Add media" size="sm" onClick={() => void pick()} />}
-      footer={<NowPlaying />}
     >
       <div
         className={cn('flex min-h-full flex-col gap-3 p-3 transition', over && 'bg-accent/[0.06]')}
@@ -100,10 +113,21 @@ function MediaCard({ m }: { m: MediaItem }) {
   const placeItem = usePlaceItem();
   const play = usePlayerStore((s) => s.play);
   const playing = usePlayerStore((s) => s.mediaId === m.id && s.playing);
+  const editScene = useStudioStore((s) => sceneFor(s, 'edit'));
+  const isBackground = useStudioStore((s) => {
+    const bg = s.backgrounds[sceneFor(s, 'edit')];
+    return bg?.kind === 'media' && bg.mediaId === m.id;
+  });
+  const chooseBackground = useChooseBackground();
+  const toggleBackground = (): void =>
+    chooseBackground(
+      editScene,
+      isBackground ? { kind: 'none' } : { kind: 'media', mediaId: m.id },
+      true,
+    );
 
   const place = (to: StageTarget): void => {
     const kind = m.kind;
-    if (kind === 'audio') return;
     placeItem(to, (inScene) => {
       const item: MediaSceneItem = {
         id: crypto.randomUUID(),
@@ -111,7 +135,7 @@ function MediaCard({ m }: { m: MediaItem }) {
         mediaId: m.id,
         kind,
         name: m.name,
-        aspect: kind === 'video' ? 9 / 16 : 0.75,
+        aspect: kind === 'video' ? 9 / 16 : kind === 'audio' ? 1 : 0.75,
         loop: true,
         muted: false,
         visible: true,
@@ -128,25 +152,43 @@ function MediaCard({ m }: { m: MediaItem }) {
         <span className="absolute top-1 left-1 rounded-[5px] bg-black/60 px-1 py-px text-[9.5px] font-semibold text-ink-2">
           {KIND_BADGE[m.kind]}
         </span>
+        {isBackground && (
+          <span className="absolute bottom-1 left-1 flex items-center gap-1 rounded-[5px] bg-accent px-1 py-px text-[9.5px] font-semibold text-(--accent-ink)">
+            <Wallpaper size={9} /> Background
+          </span>
+        )}
         <div className="absolute inset-0 flex items-center justify-center gap-1.5 bg-black/55 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+          {studioMode && <CardAction icon={Eye} label="Preview" onClick={() => place('edit')} />}
+          <CardAction
+            icon={Radio}
+            label={
+              studioMode
+                ? 'Send live'
+                : m.kind === 'audio'
+                  ? 'Add to the scene'
+                  : 'Add to the picture'
+            }
+            onClick={() => place('live')}
+            tone="live"
+          />
           {m.kind === 'audio' ? (
-            <CardButton
-              label={playing ? 'Pause' : 'Play in the background'}
+            // Background music: one track across every scene (the media bar controls it).
+            <CardAction
+              icon={playing ? Pause : Music}
+              label={playing ? 'Pause the background music' : 'Play as background music'}
               onClick={() => play(m.id)}
-              primary
-            >
-              {playing ? <Pause size={14} /> : <Play size={14} />}
-            </CardButton>
+              tone={playing ? 'on' : 'plain'}
+            />
           ) : (
             <>
-              {studioMode && (
-                <CardButton label="Preview" onClick={() => place('edit')}>
-                  <Eye size={14} />
-                </CardButton>
-              )}
-              <CardButton label="Send live" onClick={() => place('live')} primary>
-                <Radio size={14} />
-              </CardButton>
+              <CardAction
+                icon={Wallpaper}
+                label={
+                  isBackground ? 'Clear the scene’s background' : 'Use as the scene’s background'
+                }
+                onClick={toggleBackground}
+                tone={isBackground ? 'on' : 'plain'}
+              />
             </>
           )}
         </div>
@@ -171,16 +213,17 @@ function MediaCard({ m }: { m: MediaItem }) {
   );
 }
 
-function CardButton({
+/** An action over a card's picture (on hover): an icon, its label as the tooltip. */
+function CardAction({
+  icon: Icon,
   label,
   onClick,
-  primary,
-  children,
+  tone = 'plain',
 }: {
+  icon: LucideIcon;
   label: string;
   onClick: () => void;
-  primary?: boolean;
-  children: ReactNode;
+  tone?: 'plain' | 'live' | 'on';
 }) {
   return (
     <button
@@ -190,61 +233,13 @@ function CardButton({
       onClick={onClick}
       className={cn(
         'grid size-8 place-items-center rounded-lg shadow transition',
-        primary
-          ? 'bg-live text-white hover:brightness-110'
-          : 'bg-white/90 text-black hover:bg-white',
+        tone === 'live' && 'bg-live text-white hover:bg-live-hover',
+        tone === 'on' && 'bg-accent text-(--accent-ink) hover:brightness-110',
+        tone === 'plain' && 'bg-white/90 text-black hover:bg-white',
       )}
     >
-      {children}
+      <Icon size={14} />
     </button>
-  );
-}
-
-/** The background track: what's playing, play/pause, loop, volume, stop. */
-function NowPlaying() {
-  const mediaId = usePlayerStore((s) => s.mediaId);
-  const playing = usePlayerStore((s) => s.playing);
-  const loop = usePlayerStore((s) => s.loop);
-  const volume = usePlayerStore((s) => s.volume);
-  const toggle = usePlayerStore((s) => s.toggle);
-  const stop = usePlayerStore((s) => s.stop);
-  const setLoop = usePlayerStore((s) => s.setLoop);
-  const setVolume = usePlayerStore((s) => s.setVolume);
-  const name = useMediaStore((s) => s.items.find((i) => i.id === mediaId)?.name);
-  if (!mediaId) return null;
-  return (
-    <div className="shrink-0 border-t border-line bg-black/20 px-3 py-2.5">
-      <div className="mb-2 flex items-center gap-2">
-        <span className={cn('size-1.5 rounded-full', playing ? 'bg-ok' : 'bg-ink-3')} />
-        <span className="truncate text-[12px] font-medium">{name ?? 'Background audio'}</span>
-      </div>
-      <div className="flex items-center gap-1">
-        <IconButton
-          icon={playing ? Pause : Play}
-          label={playing ? 'Pause' : 'Play'}
-          size="sm"
-          onClick={toggle}
-        />
-        <IconButton icon={Square} label="Stop" size="sm" onClick={stop} />
-        <IconButton
-          icon={Repeat}
-          label={loop ? 'Loop: on' : 'Loop: off'}
-          size="sm"
-          active={loop}
-          onClick={() => setLoop(!loop)}
-        />
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.01}
-          value={volume}
-          aria-label="Background volume"
-          onChange={(e) => setVolume(Number(e.target.value))}
-          className="ml-1 h-1 flex-1 cursor-pointer appearance-none rounded-full bg-white/10 accent-(--accent)"
-        />
-      </div>
-    </div>
   );
 }
 

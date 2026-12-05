@@ -1,3 +1,4 @@
+import { thumbnailFrom } from './liveInfo/thumbnail';
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { cpus } from 'node:os';
 import { z } from 'zod';
@@ -11,6 +12,8 @@ import type { ChatHub } from './chat/chatHub';
 import type { LiveInfoService } from './liveInfo/liveInfo';
 import type { KeyChannels } from './youtube/keyChannels';
 import type { AutoBroadcast } from './youtube/autoBroadcast';
+import type { FacebookAccounts } from './facebook/accounts';
+import type { FacebookLive } from './facebook/liveVideos';
 import type { Session } from './session';
 import { noteActivity } from './stallWatch';
 import { SessionRequestSchema, SessionStopSchema } from './sessionPlan';
@@ -117,6 +120,8 @@ interface IpcDeps {
   chat: ChatHub;
   keyChannels: KeyChannels;
   autoBroadcast: AutoBroadcast;
+  facebook: FacebookAccounts;
+  facebookLive: FacebookLive;
   session: Session;
   liveInfo: LiveInfoService;
   desk: DeskLink;
@@ -140,6 +145,8 @@ export function registerIpc({
   chat,
   keyChannels,
   autoBroadcast,
+  facebook,
+  facebookLive,
   session,
   liveInfo,
   desk,
@@ -148,7 +155,8 @@ export function registerIpc({
   const handle = <S extends z.ZodType, R>(
     channel: string,
     schema: S,
-    fn: (args: z.infer<S>) => Promise<R>,
+    /** `e`: who asked (pickers open over the window the click came from). */
+    fn: (args: z.infer<S>, e: IpcMainInvokeEvent) => Promise<R>,
   ): void => {
     ipcMain.handle(channel, async (e: IpcMainInvokeEvent, raw: unknown) => {
       noteActivity(channel);
@@ -158,7 +166,7 @@ export function registerIpc({
       // A handler that throws gives the page null (like a refusal) and the log the reason,
       // never Node's raw error (it can carry file paths).
       try {
-        return await fn(args.data);
+        return await fn(args.data, e);
       } catch (err) {
         log.warn('ipc handler failed', { channel, reason: String(err) });
         return null;
@@ -166,12 +174,20 @@ export function registerIpc({
     });
   };
 
+  /**
+   * The window a request came from: pickers open as its sheet, on top of it. The focused window
+   * isn't reliable (none may count as focused, and the picker then opens loose, often behind).
+   */
+  const windowOf = (e: IpcMainInvokeEvent): BrowserWindow | null =>
+    BrowserWindow.fromWebContents(e.sender) ?? BrowserWindow.getFocusedWindow();
+
   /** One file the creator picks (its path stays in main). */
   const pickFile = async (
+    e: IpcMainInvokeEvent,
     title: string,
     filters: Electron.FileFilter[],
   ): Promise<string | null> => {
-    const win = BrowserWindow.getFocusedWindow();
+    const win = windowOf(e);
     const options: Electron.OpenDialogOptions = { title, properties: ['openFile'], filters };
     const res = await (win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
     return res.canceled ? null : (res.filePaths[0] ?? null);
@@ -235,8 +251,8 @@ export function registerIpc({
     (a) => deskResult(() => desk.write(a.target, a.channel, a.processing)),
   );
   handle(Channels.deskChannels, DeskTarget, (t) => deskResult(() => desk.channels(t)));
-  handle(Channels.deskImportProfile, z.undefined(), async () => {
-    const file = await pickFile('Import a sound desk profile', [
+  handle(Channels.deskImportProfile, z.undefined(), async (_args, e) => {
+    const file = await pickFile(e, 'Import a sound desk profile', [
       { name: 'Desk profile', extensions: ['json'] },
     ]);
     if (!file) return { profile: null, file: null };
@@ -251,8 +267,8 @@ export function registerIpc({
       presets: z.array(ProcessingPresetSchema).min(1).max(500),
       name: z.string().max(80),
     }),
-    async ({ presets, name }) => {
-      const win = BrowserWindow.getFocusedWindow();
+    async ({ presets, name }, e) => {
+      const win = windowOf(e);
       const safe = name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Onda presets';
       const options: Electron.SaveDialogOptions = {
         title: 'Export presets',
@@ -267,8 +283,8 @@ export function registerIpc({
       return true;
     },
   );
-  handle(Channels.presetsImport, z.undefined(), async (): Promise<PresetImport> => {
-    const file = await pickFile('Import presets or an EQ', [
+  handle(Channels.presetsImport, z.undefined(), async (_args, e): Promise<PresetImport> => {
+    const file = await pickFile(e, 'Import presets or an EQ', [
       { name: 'Presets or EQ (Onda, Lampstand, Equalizer APO, REW)', extensions: ['json', 'txt'] },
       { name: 'All files', extensions: ['*'] },
     ]);
@@ -283,8 +299,8 @@ export function registerIpc({
   });
 
   handle(Channels.mediaList, z.undefined(), () => media.list());
-  handle(Channels.mediaPick, z.undefined(), async () => {
-    const win = BrowserWindow.getFocusedWindow();
+  handle(Channels.mediaPick, z.undefined(), async (_args, e) => {
+    const win = windowOf(e);
     const options: Electron.OpenDialogOptions = {
       title: 'Add media',
       properties: ['openFile', 'multiSelections'],
@@ -292,9 +308,12 @@ export function registerIpc({
         { name: 'Video, audio and pictures', extensions: MEDIA_EXTENSIONS.map((e) => e.slice(1)) },
       ],
     };
+    // Whether the picker opened, and on which window, says where a "nothing happens" is.
+    log.info('media picker opened', { onWindow: Boolean(win), visible: win?.isVisible() ?? false });
     const picked = await (win
       ? dialog.showOpenDialog(win, options)
       : dialog.showOpenDialog(options));
+    log.info('media picker closed', { cancelled: picked.canceled, files: picked.filePaths.length });
     return picked.canceled ? [] : media.add(picked.filePaths);
   });
   // Dropped files arrive as paths (the preload reads them from the File objects); the library
@@ -314,6 +333,8 @@ export function registerIpc({
     return Promise.resolve(true);
   });
   handle(Channels.accountStatus, z.undefined(), () => accounts.status());
+  // The Facebook Pages a destination can go live on (ids and names; tokens stay here).
+  handle(Channels.facebookPages, z.undefined(), () => facebook.pages().catch(() => []));
   handle(
     Channels.accountDisconnect,
     z.object({ platform: Platform, id: ChannelId }),
@@ -332,8 +353,21 @@ export function registerIpc({
   );
 
   // Going live and recording: the studio asks, main runs ffmpeg (keys never leave main).
-  handle(Channels.sessionStart, SessionRequestSchema, (req) => {
+  handle(Channels.sessionStart, SessionRequestSchema, async (req) => {
     const wasStreaming = session.current.streaming;
+    // Facebook Pages first: each gets its live video, whose address is where ffmpeg sends it.
+    if (req.stream) {
+      const targets = req.destinations.flatMap((d) =>
+        d.enabled && d.platform === 'facebook' && d.page
+          ? [{ destinationId: d.id, pageId: d.page.id, pageName: d.page.name }]
+          : [],
+      );
+      if (targets.length)
+        await facebookLive.prepare(targets, {
+          title: req.broadcast?.title ?? '',
+          description: req.broadcast?.description ?? '',
+        });
+    }
     // Where recordings go is main's to decide (the page never chooses a path): Movies/Videos.
     session.start({
       ...req,
@@ -346,7 +380,7 @@ export function registerIpc({
         req.broadcast,
         (id) => req.broadcast?.events[id] ?? DEFAULT_BROADCAST,
       );
-    return Promise.resolve(session.current);
+    return session.current;
   });
   handle(Channels.sessionStop, SessionStopSchema, (what) => {
     session.stop(what);
@@ -369,10 +403,28 @@ export function registerIpc({
         thumbnailId: z.string().max(64).nullable(),
       }),
       destinations: Ids,
+      /** Facebook destinations going live on a Page (each with its Page). */
+      facebook: z
+        .array(z.object({ id: DestinationId, pageId: z.string().min(1).max(64) }))
+        .max(8)
+        .default([]),
       waitForBroadcast: z.boolean(),
     }),
-    ({ info, destinations, waitForBroadcast }) =>
-      liveInfo.apply(info, { destinations, waitForBroadcast }),
+    async ({ info, destinations, facebook: pages, waitForBroadcast }) => [
+      ...(destinations.length
+        ? await liveInfo.apply(info, { destinations, waitForBroadcast })
+        : []),
+      ...(pages.length
+        ? await facebookLive.update(
+            pages.map((p) => ({ destinationId: p.id, pageId: p.pageId })),
+            info,
+            async (id) => {
+              const found = await media.resolve(id);
+              return found ? thumbnailFrom(found.path) : null;
+            },
+          )
+        : []),
+    ],
   );
 
   handle(Channels.forgetStreamKey, DestinationId, async (id) => {
