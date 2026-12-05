@@ -293,6 +293,8 @@ export interface LiveInfoResult {
   applied: ('title' | 'description' | 'thumbnail')[];
   /** Why something didn't (in words for the creator). */
   reason?: string;
+  /** Facebook, before going live: it went on an unpublished draft (and where to see it). */
+  draft?: { link: string | null };
 }
 
 /**

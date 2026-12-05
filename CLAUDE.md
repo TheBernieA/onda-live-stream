@@ -112,7 +112,9 @@ src/electron/facebook/ Facebook sign-in and live videos. deviceLogin.ts (Login f
                        the page gets ids and names), liveVideos.ts (FacebookLive: at go-live, before
                        ffmpeg, POST /{page}/live_videos status=LIVE_NOW; the key in its
                        secure_stream_url is the destination's key for the session (getKey), never
-                       saved; end_live_video when the stream ends), graph.ts (Graph v27.0, token in the
+                       saved; end_live_video when the stream ends; Apply before going live makes it
+                       an UNPUBLISHED draft (title, description, thumbnail, read back; a permalink
+                       to check it) that going live publishes, and quitting deletes if unused), graph.ts (Graph v27.0, token in the
                        Authorization header, GraphError, facebookFailure). A destination's `page`
                        (DestinationDialog's "Go live on") replaces its key. App ID / client token from
                        MAIN_VITE_FACEBOOK_APP_ID / MAIN_VITE_FACEBOOK_CLIENT_TOKEN

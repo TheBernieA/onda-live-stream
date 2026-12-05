@@ -203,6 +203,7 @@ void app.whenReady().then(() => {
   });
   endYouTubeEvents = () =>
     Promise.all([autoBroadcast.finish(), facebookLive.finish()]).then(() => undefined);
+  discardFacebookDrafts = () => (facebookLive.hasDrafts ? facebookLive.discardDrafts() : null);
   const liveStats = new LiveStatsService({
     onUnbound: (channel, streamId) => autoBroadcast.heal(channel, streamId),
     channels: () =>
@@ -320,6 +321,8 @@ let session: Session | null = null;
 
 /** Ends the YouTube events Onda made for the stream (set once the app is ready). */
 let endYouTubeEvents: (() => Promise<void>) | null = null;
+/** Deletes the Facebook drafts that never went live; null when there are none. */
+let discardFacebookDrafts: (() => Promise<void> | null) | null = null;
 /** At most this long to finish up before quitting anyway. */
 const QUIT_GRACE_MS = 8000;
 
@@ -328,10 +331,16 @@ const QUIT_GRACE_MS = 8000;
 let finishing = false;
 app.on('before-quit', (e) => {
   const s = session?.current;
-  if (finishing || !session || !(s?.recording || s?.streaming)) return;
+  const running = Boolean(session && (s?.recording || s?.streaming));
+  const drafts = discardFacebookDrafts?.() ?? null;
+  if (finishing || (!running && !drafts)) return;
   e.preventDefault();
   finishing = true;
-  const done = Promise.all([session.shutdown(), endYouTubeEvents?.()]);
+  const done = Promise.all([
+    running ? session?.shutdown() : null,
+    running ? endYouTubeEvents?.() : null,
+    drafts,
+  ]);
   const grace = new Promise((r) => setTimeout(r, QUIT_GRACE_MS));
   void Promise.race([done, grace]).finally(() => app.quit());
 });
