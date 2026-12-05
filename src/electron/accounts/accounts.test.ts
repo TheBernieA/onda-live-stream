@@ -26,7 +26,9 @@ const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 /** Google as seen by Onda: token endpoint, channels list, revoke. */
-function fakeGoogle(o: { scope?: string; refresh?: boolean; channels?: unknown[] } = {}) {
+function fakeGoogle(
+  o: { scope?: string; refresh?: boolean; channels?: unknown[]; channelsRefused?: string } = {},
+) {
   const calls: string[] = [];
   const fetchFn = vi.fn((input: string, init?: { body?: URLSearchParams }) => {
     const url = input;
@@ -44,6 +46,10 @@ function fakeGoogle(o: { scope?: string; refresh?: boolean; channels?: unknown[]
       );
     }
     if (url.startsWith('https://www.googleapis.com/youtube/v3/channels')) {
+      if (o.channelsRefused)
+        return Promise.resolve(
+          json({ error: { code: 403, errors: [{ reason: o.channelsRefused }] } }, 403),
+        );
       return Promise.resolve(
         json({ items: o.channels ?? [{ id: 'UC1', snippet: { title: 'My Channel' } }] }),
       );
@@ -152,6 +158,12 @@ describe('Accounts.connect (YouTube)', () => {
     const t = setup({ kind: 'code', code: 'c' }, fakeGoogle({ scope: 'openid' }));
     expect(await t.accounts.connect('youtube')).toEqual({ ok: false, reason: 'scopes' });
     expect(t.calls).toContain(GOOGLE.revoke);
+    expect(t.secrets.all.size).toBe(0);
+  });
+
+  it('says YouTube refused the channel (with its reason in the log), not "check your connection"', async () => {
+    const t = setup({ kind: 'code', code: 'c' }, fakeGoogle({ channelsRefused: 'forbidden' }));
+    expect(await t.accounts.connect('youtube')).toEqual({ ok: false, reason: 'channelRefused' });
     expect(t.secrets.all.size).toBe(0);
   });
 

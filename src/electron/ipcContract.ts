@@ -187,7 +187,9 @@ export type ConnectFailure =
   /** Facebook won't give the Page permissions through code sign-in. */
   | 'devicePermissions'
   | 'timeout'
-  | 'failed';
+  | 'failed'
+  /** Signed in, but YouTube refused to show the account's channel (403: the account's restrictions). */
+  | 'channelRefused';
 export type ConnectResult =
   { ok: true; account: ConnectedAccount } | { ok: false; reason: ConnectFailure };
 

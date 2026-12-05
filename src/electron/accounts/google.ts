@@ -1,4 +1,4 @@
-import { YOUTUBE_API } from '../youtube/client';
+import { reasonOf, YouTubeError, YOUTUBE_API } from '../youtube/client';
 import { z } from 'zod';
 import { TokenResponseSchema, type TokenResponse } from './oauth';
 
@@ -86,7 +86,8 @@ export async function youtubeChannel(
   const res = await fetchFn(`${YOUTUBE_API}/channels?part=snippet&mine=true`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
-  if (!res.ok) throw new Error(`channel lookup: ${res.status} ${await errorCode(res)}`);
+  // YouTube's own reason (its error shape, not the sign-in's), for the log and the message.
+  if (!res.ok) throw new YouTubeError(res.status, await reasonOf(res));
   const first = ChannelsSchema.parse(await res.json()).items?.[0];
   return first ? { id: first.id, name: first.snippet.title } : null;
 }
