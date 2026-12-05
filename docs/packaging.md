@@ -84,6 +84,8 @@ Repository secrets (Settings › Secrets and variables › Actions):
 
 - `GOOGLE_CLIENT_SECRET`: Google sign-in (the value in `.env.local`). Without it the builds work
   but YouTube sign-in doesn't.
+- `FACEBOOK_APP_ID`, `FACEBOOK_CLIENT_TOKEN`: Facebook sign-in (the values in `.env.local`).
+  Without them the builds work but Facebook sign-in doesn't. Never the App Secret.
 - For signed Mac builds: `CSC_LINK` (the .p12, base64-encoded), `CSC_KEY_PASSWORD`, `APPLE_ID`,
   `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`. Without them the Mac builds are ad-hoc signed.
 - For a signed Windows build: `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD`.
