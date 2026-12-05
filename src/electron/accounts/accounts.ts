@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { YouTubeError } from '../youtube/client';
 import type { Logger } from '../../engine/logger';
 import type {
   AccountPlatform,
@@ -136,8 +137,16 @@ export class Accounts {
       // Messages carry status codes and Google's error names, never a token.
       this.d.log.warn('sign-in failed', {
         platform,
-        reason: err instanceof Error ? err.message : 'unknown',
+        reason:
+          err instanceof YouTubeError
+            ? `channel lookup: ${err.status} ${err.reason}`
+            : err instanceof Error
+              ? err.message
+              : 'unknown',
       });
+      // Google said yes, YouTube won't show the account's channel: the account's doing.
+      if (err instanceof YouTubeError && err.status === 403)
+        return { ok: false, reason: 'channelRefused' };
       return { ok: false, reason: 'failed' };
     }
   }
